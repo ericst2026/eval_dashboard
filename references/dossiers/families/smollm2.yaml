@@ -1,0 +1,104 @@
+# Family dossier: SmolLM2. Curated from fetched sources; every quote verified by scripts/reference-sources/dossiers.py check.
+family: SmolLM2
+organization: Hugging Face (HuggingFaceTB)
+license:
+  value: Apache 2.0
+  source: https://huggingface.co/HuggingFaceTB/SmolLM2-1.7B/raw/main/README.md
+  quote: "license: apache-2.0"
+paper:
+  title: 'SmolLM2: When Smol Goes Big - Data-Centric Training of a Small Language Model'
+  url: https://arxiv.org/abs/2502.02737
+models: [SmolLM2-135M, SmolLM2-135M-Instruct, SmolLM2-360M, SmolLM2-360M-Instruct, SmolLM2-1.7B, SmolLM2-1.7B-Instruct]
+architecture:
+  summary: >-
+    Small Llama-2-style dense decoder. SmolLM2-1.7B: 24 layers, model dim 2,048, FFN dim 8,192, 32 attention heads, SwiGLU,
+    RoPE (theta 10,000, raised to 130k for the 2k->8k context extension), tied embeddings, 49,152-token tokenizer.
+  facts:
+  - fact: Follows the Llama 2 architecture.
+    source: https://arxiv.org/html/2502.02737
+    quote: "Our base model contains 1.7B parameters and follows the LLama2 (Touvron et al., 2023) architecture, outlined in Appendix A."
+  - fact: '1.7B: 24 layers, dim 2,048, FFN 8,192, 32 heads, sequence length 2,048 (before extension), 2M tokens/batch, tied embeddings, RoPE theta 10,000, SwiGLU.'
+    source: https://arxiv.org/html/2502.02737
+    quote: "Layers 24 Model Dimension 2,048 FFN Dimension 8,192 Attention Heads 32 Sequence Length 2,048"
+  - fact: Tied input/output embeddings.
+    source: https://arxiv.org/html/2502.02737
+    quote: "Tied embedding Yes"
+  - fact: SwiGLU activation.
+    source: https://arxiv.org/html/2502.02737
+    quote: "Activation Function SwiGLU"
+  - fact: Tokenizer vocabulary of 49,152 tokens.
+    source: https://arxiv.org/html/2502.02737
+    quote: "which has a vocabulary size of 49,152 tokens"
+  - fact: Context extended from 2k to 8k with RoPE value 130k.
+    source: https://arxiv.org/html/2502.02737
+    quote: "extended the context length from 2k to 8k tokens, by taking an intermediate checkpoint from stage 4 (before the final 75 billion tokens of training) and continuing training with a different data mixture and a RoPE value of 130k."
+training:
+  pretraining:
+    tokens: 11T (1.7B), 4T (360M), 2T (135M)
+    data: FineWeb-Edu, DCLM, The Stack / Stack-Edu, FineMath, InfiWebMath, Cosmopedia v2, ...
+    stages: Multi-stage (4 stages) with WSD schedule, upsampling high-quality math and code in the annealing phase; final 10% linear decay; then long-context extension.
+    facts:
+    - fact: 11T tokens with a multi-stage process.
+      source: https://arxiv.org/html/2502.02737
+      quote: "When building SmolLM2, we trained on 11 trillion tokens (approximately two epochs on our collected datasets), employing a multi-stage training approach instead of a fixed dataset mixture throughout pretraining."
+    - fact: Smaller models' token budgets.
+      source: https://arxiv.org/html/2502.02737
+      quote: "SmolLM2-360M (360M parameters, trained on 4T tokens) and SmolLM2-135M (135M parameters, trained on 2T tokens)"
+    - fact: WSD learning-rate schedule with AdamW, nanotron, 256 H100s.
+      source: https://arxiv.org/html/2502.02737
+      quote: "We trained the model on 256 H100s using the nanotron framework"
+    - fact: Final stage decays LR linearly to 0 from 10T to 11T tokens.
+      source: https://arxiv.org/html/2502.02737
+      quote: "The final stage consisted of decaying the learning rate linearly to 0 for 10% of the total training duration (from 10T to 11T tokens)"
+  post_training:
+    sft: SmolTalk (1.7B; 2 epochs, seq len 8192); smol-smoltalk (filtered) for 135M/360M
+    rl: DPO on UltraFeedback
+    facts:
+    - fact: SFT on SmolTalk for 2 epochs at sequence length 8192.
+      source: https://arxiv.org/html/2502.02737
+      quote: "We performed supervised fine-tuning of our base SmolLM2 on SmolTalk for 2 epochs, using a global batch size of 128, sequence length of 8192"
+    - fact: Preference learning with DPO.
+      source: https://arxiv.org/html/2502.02737
+      quote: "For preference learning, we used Direct Preference Optimization (DPO) (Rafailov et al., 2024)."
+    - fact: UltraFeedback was the most effective preference dataset.
+      source: https://arxiv.org/html/2502.02737
+      quote: "UltraFeedback proved the most consistently effective across benchmarks, improving MT-Bench, MMLU-Pro, and MATH."
+  compute:
+    summary: 256 H100 GPUs, bfloat16.
+    facts:
+    - fact: 256 H100 GPUs.
+      source: https://huggingface.co/HuggingFaceTB/SmolLM2-1.7B/raw/main/README.md
+      quote: "GPUs: 256 H100"
+datasets:
+- name: FineMath
+  description: Up to 54B tokens of classifier-filtered math web data (FineMath4+ 10B, FineMath3+ 34B).
+  source: https://arxiv.org/html/2502.02737
+  quote: "a collection of up to 54B tokens of math data focusing on mathematical deduction and reasoning through classifier-based filtering."
+- name: Stack-Edu
+  description: Educational-code filtered subset of StarCoder2Data, ~125B tokens across 15 languages.
+  source: https://arxiv.org/html/2502.02737
+  quote: "The resulting Stack-Edu dataset contains ˜125B tokens across its 15 languages"
+- name: FineWeb-Edu
+  description: 1.3T educational web tokens.
+  source: https://arxiv.org/html/2502.02737
+  quote: "FineWeb-Edu consists of 1.3T tokens that were deemed “educational” by a classifier trained on annotations generated by Llama3-70B-Instruct"
+- name: DCLM
+  description: 3.8T fastText-filtered web tokens.
+  source: https://arxiv.org/html/2502.02737
+  quote: "DCLM comprises 3.8T tokens filtered using a fastText classifier"
+- name: SmolTalk
+  description: New instruction-following dataset combining existing and new synthetic data (Magpie-Ultra etc.).
+  source: https://arxiv.org/html/2502.02737
+  quote: "For post-training, we leveraged existing datasets in addition to a new instruction tuning dataset called SmolTalk."
+evaluation_notes:
+  summary: Evaluations run with lighteval, zero-shot unless otherwise specified; math/code datasets decontaminated against GSM8K, MATH, MMLU with 13-gram matching.
+  facts:
+  - fact: lighteval, zero-shot by default.
+    source: https://arxiv.org/html/2502.02737
+    quote: "Evaluations are conducted using lighteval and in a zero-shot setting unless otherwise specified."
+  - fact: Decontamination with 13-gram matching.
+    source: https://arxiv.org/html/2502.02737
+    quote: "we decontaminate each dataset against GSM8K, MATH and MMLU using 13-gram matching"
+sources:
+- https://arxiv.org/html/2502.02737
+- https://huggingface.co/HuggingFaceTB/SmolLM2-1.7B/raw/main/README.md

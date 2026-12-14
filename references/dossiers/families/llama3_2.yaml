@@ -1,0 +1,96 @@
+# Family dossier: Llama 3.2 (1B / 3B text models). Curated from fetched sources; every quote verified by scripts/reference-sources/dossiers.py check.
+family: Llama 3.2
+organization: Meta
+release_date:
+  value: 2024-09-25
+  source: https://ai.meta.com/blog/llama-3-2-connect-2024-vision-edge-mobile-devices/
+  quote: "September 25, 2024"
+license:
+  value: Llama 3.2 Community License
+  source: https://raw.githubusercontent.com/meta-llama/llama-models/main/models/llama3_2/MODEL_CARD.md
+  quote: "License: Use of Llama 3.2 is governed by the Llama 3.2 Community License (a custom, commercial license agreement)."
+models: [Llama-3.2-1B, Llama-3.2-1B-Instruct, Llama-3.2-3B, Llama-3.2-3B-Instruct]
+architecture:
+  summary: >-
+    Lightweight 1B and 3B text models derived from Llama 3.1 8B by single-shot structured pruning, then trained with
+    logit distillation from Llama 3.1 8B/70B. Auto-regressive optimized transformer with GQA and shared (tied)
+    embeddings; 128K context (8K for the quantized variants); multilingual (8 officially supported languages).
+  facts:
+    - fact: Auto-regressive optimized transformer
+      source: https://raw.githubusercontent.com/meta-llama/llama-models/main/models/llama3_2/MODEL_CARD.md
+      quote: "Model Architecture: Llama 3.2 is an auto-regressive language model that uses an optimized transformer architecture."
+    - fact: GQA in all versions
+      source: https://raw.githubusercontent.com/meta-llama/llama-models/main/models/llama3_2/MODEL_CARD.md
+      quote: "All model versions use Grouped-Query Attention (GQA) for improved inference scalability."
+    - fact: Text 1B row - 128k context, GQA, shared embeddings, up to 9T tokens, December 2023 cutoff
+      source: https://raw.githubusercontent.com/meta-llama/llama-models/main/models/llama3_2/MODEL_CARD.md
+      quote: "| Llama 3.2 (text only) | A new mix of publicly available online data. | 1B (1.23B) | Multilingual Text | Multilingual Text and code | 128k | Yes | Yes | Up to 9T tokens | December 2023 |"
+    - fact: Quantized variants use 8k context
+      source: https://raw.githubusercontent.com/meta-llama/llama-models/main/models/llama3_2/MODEL_CARD.md
+      quote: "| Llama 3.2 Quantized (text only) | A new mix of publicly available online data. | 1B (1.23B) | Multilingual Text | Multilingual Text and code | 8k | Yes | Yes | Up to 9T tokens | December 2023 |"
+    - fact: 128K context for 1B and 3B
+      source: https://ai.meta.com/blog/llama-3-2-connect-2024-vision-edge-mobile-devices/
+      quote: "The Llama 3.2 1B and 3B models support context length of 128K tokens"
+    - fact: Supported languages
+      source: https://raw.githubusercontent.com/meta-llama/llama-models/main/models/llama3_2/MODEL_CARD.md
+      quote: "Supported Languages: English, German, French, Italian, Portuguese, Hindi, Spanish, and Thai are officially supported."
+training:
+  pretraining:
+    tokens: up to 9T
+    data: publicly available sources, cutoff December 2023
+    stages: structured pruning from Llama 3.1 8B, then pre-training with logits of Llama 3.1 8B/70B as token-level targets (knowledge distillation)
+    facts:
+      - fact: Up to 9T tokens
+        source: https://raw.githubusercontent.com/meta-llama/llama-models/main/models/llama3_2/MODEL_CARD.md
+        quote: "Overview: Llama 3.2 was pretrained on up to 9 trillion tokens of data from publicly available sources."
+      - fact: Pruning and distillation used for 1B/3B
+        source: https://ai.meta.com/blog/llama-3-2-connect-2024-vision-edge-mobile-devices/
+        quote: "We used two methods—pruning and distillation—on the 1B and 3B models, making them the first highly capable lightweight Llama models that can fit on devices efficiently."
+      - fact: Single-shot structured pruning from Llama 3.1 8B
+        source: https://ai.meta.com/blog/llama-3-2-connect-2024-vision-edge-mobile-devices/
+        quote: "For the 1B and 3B models, we took the approach of using structured pruning in a single shot manner from the Llama 3.1 8B."
+      - fact: Logits of Llama 3.1 8B and 70B as token-level targets
+        source: https://raw.githubusercontent.com/meta-llama/llama-models/main/models/llama3_2/MODEL_CARD.md
+        quote: "For the 1B and 3B Llama 3.2 models, we incorporated logits from the Llama 3.1 8B and 70B models into the pretraining stage of the model development, where outputs (logits) from these larger models were used as token-level targets."
+      - fact: Distillation after pruning
+        source: https://raw.githubusercontent.com/meta-llama/llama-models/main/models/llama3_2/MODEL_CARD.md
+        quote: "Knowledge distillation was used after pruning to recover performance."
+  post_training:
+    sft: several rounds of SFT, rejection sampling, DPO (Llama 3.1 recipe); synthetic data
+    rl: DPO
+    facts:
+      - fact: Same recipe as Llama 3.1, several alignment rounds
+        source: https://raw.githubusercontent.com/meta-llama/llama-models/main/models/llama3_2/MODEL_CARD.md
+        quote: "In post-training we used a similar recipe as Llama 3.1 and produced final chat models by doing several rounds of alignment on top of the pre-trained model."
+      - fact: Each round SFT, RS, DPO
+        source: https://raw.githubusercontent.com/meta-llama/llama-models/main/models/llama3_2/MODEL_CARD.md
+        quote: "Each round involved Supervised Fine-Tuning (SFT), Rejection Sampling (RS), and Direct Preference Optimization (DPO)."
+      - fact: Context support scaled to 128K in post-training
+        source: https://ai.meta.com/blog/llama-3-2-connect-2024-vision-edge-mobile-devices/
+        quote: "In post-training, we scale context length support to 128K tokens, while maintaining the same quality as the pre-trained model."
+      - fact: Quantization-aware training (QAT) started from SFT checkpoints
+        source: https://raw.githubusercontent.com/meta-llama/llama-models/main/models/llama3_2/MODEL_CARD.md
+        quote: "To initialize QAT, we utilize BF16 Llama 3.2 model checkpoints obtained after supervised fine-tuning (SFT) and perform an additional full round of SFT training with QAT."
+  compute:
+    summary: 916k H100-80GB GPU hours; 240 t CO2eq location-based
+    facts:
+      - fact: 916k GPU hours
+        source: https://raw.githubusercontent.com/meta-llama/llama-models/main/models/llama3_2/MODEL_CARD.md
+        quote: "Training Energy Use: Training utilized a cumulative of 916k GPU hours of computation on H100-80GB (TDP of 700W) type hardware"
+      - fact: Emissions
+        source: https://raw.githubusercontent.com/meta-llama/llama-models/main/models/llama3_2/MODEL_CARD.md
+        quote: "Estimated total location-based greenhouse gas emissions were 240 tons CO2eq for training."
+datasets:
+  - name: Llama 3.2 pretraining corpus
+    description: up to 9T tokens of publicly available data; logits from Llama 3.1 8B/70B as targets
+    source: https://raw.githubusercontent.com/meta-llama/llama-models/main/models/llama3_2/MODEL_CARD.md
+    quote: "Llama 3.2 was pretrained on up to 9 trillion tokens of data from publicly available sources."
+evaluation_notes:
+  summary: Internal evaluation library (same as Llama 3.1).
+  facts:
+    - fact: Internal evaluations library
+      source: https://raw.githubusercontent.com/meta-llama/llama-models/main/models/llama3_2/MODEL_CARD.md
+      quote: "For all these evaluations, we used our internal evaluations library."
+sources:
+  - https://raw.githubusercontent.com/meta-llama/llama-models/main/models/llama3_2/MODEL_CARD.md
+  - https://ai.meta.com/blog/llama-3-2-connect-2024-vision-edge-mobile-devices/

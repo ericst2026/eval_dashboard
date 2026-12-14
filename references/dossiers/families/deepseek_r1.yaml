@@ -1,0 +1,80 @@
+# Family dossier: DeepSeek-R1 (incl. R1-Zero, R1-0528, R1-Distill). Curated from fetched sources; every quote verified by scripts/reference-sources/dossiers.py check.
+family: DeepSeek-R1
+organization: DeepSeek-AI
+release_date:
+  value: "2025-01-20 (DeepSeek-R1); DeepSeek-R1-0528 on 2025-05-28"
+  source: https://api-docs.deepseek.com/updates
+  quote: "Date: 2025-01-20 deepseek-reasoner deepseek-reasoner is our new model DeepSeek-R1."
+  other:
+  - {fact: R1-0528 released 2025-05-28, source: https://api-docs.deepseek.com/updates, quote: "Date: 2025-05-28 deepseek-reasoner deepseek-reasoner Model Upgraded to DeepSeek-R1-0528:"}
+license:
+  value: "MIT (code and weights); R1-Distill models also carry the licenses of their Qwen2.5 (Apache 2.0) / Llama 3.1 / Llama 3.3 bases"
+  source: https://huggingface.co/deepseek-ai/DeepSeek-R1/raw/main/README.md
+  quote: "This code repository and the model weights are licensed under the [MIT License](https://github.com/deepseek-ai/DeepSeek-R1/blob/main/LICENSE)."
+  other:
+  - {fact: Commercial use and distillation allowed, source: https://huggingface.co/deepseek-ai/DeepSeek-R1/raw/main/README.md, quote: "DeepSeek-R1 series support commercial use, allow for any modifications and derivative works, including, but not limited to, distillation for training other LLMs."}
+paper: {title: "DeepSeek-R1: Incentivizing Reasoning Capability in LLMs via Reinforcement Learning", url: "https://arxiv.org/abs/2501.12948"}
+models: [DeepSeek-R1, DeepSeek-R1-0528, DeepSeek-R1-Distill-Qwen-1.5B, DeepSeek-R1-Distill-Qwen-7B, DeepSeek-R1-Distill-Qwen-14B, DeepSeek-R1-Distill-Qwen-32B, DeepSeek-R1-Distill-Llama-8B, DeepSeek-R1-Distill-Llama-70B]
+architecture:
+  summary: >-
+    DeepSeek-R1 and R1-Zero are trained from DeepSeek-V3-Base and share its architecture (671B total / 37B activated MoE,
+    128K context). The R1-Distill models are dense models fine-tuned from Qwen2.5 (1.5B, 7B, 14B, 32B), Llama-3.1-8B and
+    Llama-3.3-70B-Instruct on DeepSeek-R1 generated samples, so they keep their base models' architectures.
+  facts:
+  - {fact: R1 and R1-Zero trained from DeepSeek-V3-Base, source: https://huggingface.co/deepseek-ai/DeepSeek-R1/raw/main/README.md, quote: "DeepSeek-R1-Zero & DeepSeek-R1 are trained based on DeepSeek-V3-Base."}
+  - {fact: R1 is 671B total / 37B active with 128K context, source: https://huggingface.co/deepseek-ai/DeepSeek-R1/raw/main/README.md, quote: "| DeepSeek-R1 | 671B | 37B | 128K |"}
+  - {fact: Distilled checkpoints at 1.5B-70B based on Qwen2.5 and Llama3, source: https://huggingface.co/deepseek-ai/DeepSeek-R1/raw/main/README.md, quote: "We open-source distilled 1.5B, 7B, 8B, 14B, 32B, and 70B checkpoints based on Qwen2.5 and Llama3 series to the community."}
+  - {fact: Distill-Qwen models derived from Qwen-2.5 and fine-tuned on 800k R1 samples, source: https://huggingface.co/deepseek-ai/DeepSeek-R1/raw/main/README.md, quote: "DeepSeek-R1-Distill-Qwen-1.5B, DeepSeek-R1-Distill-Qwen-7B, DeepSeek-R1-Distill-Qwen-14B and DeepSeek-R1-Distill-Qwen-32B are derived from [Qwen-2.5 series](https://github.com/QwenLM/Qwen2.5)"}
+  - {fact: Distill-Llama-8B derived from Llama3.1-8B-Base, source: https://huggingface.co/deepseek-ai/DeepSeek-R1/raw/main/README.md, quote: "DeepSeek-R1-Distill-Llama-8B is derived from Llama3.1-8B-Base and is originally licensed under [llama3.1 license](https://huggingface.co/meta-llama/Llama-3.1-8B/blob/main/LICENSE)."}
+  - {fact: Distill-Llama-70B derived from Llama3.3-70B-Instruct, source: https://huggingface.co/deepseek-ai/DeepSeek-R1/raw/main/README.md, quote: "DeepSeek-R1-Distill-Llama-70B is derived from Llama3.3-70B-Instruct and is originally licensed under [llama3.3 license](https://huggingface.co/meta-llama/Llama-3.3-70B-Instruct/blob/main/LICENSE)."}
+training:
+  pretraining:
+    data: No new pre-training; R1/R1-Zero start from DeepSeek-V3-Base (pre-trained on plain web pages and e-books, no synthetic data, per the R1 paper).
+    facts:
+    - {fact: V3-Base pre-training data has no synthetic data, source: https://arxiv.org/html/2501.12948, quote: "For the training data of DeepSeek-V3-Base, we exclusively use plain web pages and e-books, without incorporating any synthetic data."}
+  post_training:
+    rl: >-
+      R1-Zero: pure RL with GRPO from V3-Base with rule-based rewards (accuracy + format). R1: multi-stage pipeline with
+      cold-start data, two RL stages and two SFT stages, plus a language-consistency reward. Distill models: SFT only on
+      800k R1-curated samples (2-3 epochs). R1-0528: post-training update with more compute.
+    sft: ~600k reasoning samples plus non-reasoning data from DeepSeek-V3 SFT data (800k total for distillation).
+    facts:
+    - {fact: GRPO on DeepSeek-V3-Base, source: https://arxiv.org/html/2501.12948, quote: "Specifically, we build upon DeepSeek-V3-Base (DeepSeek-AI, 2024b) and employ Group Relative Policy Optimization (GRPO) (Shao et al., 2024) as our RL framework."}
+    - {fact: "R1-Zero rewards: accuracy and format (rule-based)", source: https://arxiv.org/html/2501.12948, quote: "Our rule-based reward system mainly consists of two types of rewards: accuracy rewards and format rewards."}
+    - {fact: R1-Zero issues (readability, language mixing), source: https://arxiv.org/html/2501.12948, quote: "Although DeepSeek-R1-Zero demonstrates excellent reasoning capabilities, it faces challenges such as poor readability and language mixing, occasionally combining English and Chinese within a single chain-of-thought response."}
+    - {fact: R1-Zero AIME 2024 pass@1 rose 15.6% to 77.9% during RL, source: https://arxiv.org/html/2501.12948, quote: "the average pass@1 score on AIME 2024 shows a significant increase, jumping from an initial 15.6% to 77.9%."}
+    - {fact: Multi-stage pipeline (rejection sampling, RL, SFT), source: https://arxiv.org/html/2501.12948, quote: "To address these challenges, we introduce DeepSeek-R1, a model trained through a multi-stage learning framework that integrates rejection sampling, reinforcement learning, and supervised fine-tuning, detailed in Section 3."}
+    - {fact: Two RL stages + two SFT stages, source: https://huggingface.co/deepseek-ai/DeepSeek-R1/raw/main/README.md, quote: "The pipeline incorporates two RL stages aimed at discovering improved reasoning patterns and aligning with human preferences, as well as two SFT stages that serve as the seed for the model's reasoning and non-reasoning capabilities."}
+    - {fact: Cold-start data, source: https://arxiv.org/html/2501.12948, quote: "In the initial stage, we collect thousands of cold-start data that exhibits a conversational, human-aligned thinking process."}
+    - {fact: Language consistency reward, source: https://arxiv.org/html/2501.12948, quote: "However, to mitigate the issue of language mixing, we introduce a language consistency reward during RL training, which is calculated as the proportion of target language words in the CoT."}
+    - {fact: ~600k reasoning SFT samples, source: https://arxiv.org/html/2501.12948, quote: "In total, we collect about 600k reasoning-related training samples."}
+    - {fact: Non-reasoning data from DeepSeek-V3 SFT data, source: https://arxiv.org/html/2501.12948, quote: "Notably, DeepSeek-R1 and DeepSeek-R1-Zero are trained on top of DeepSeek-V3-Base and DeepSeek-R1 leverages non-reasoning data from DeepSeek-V3 SFT data."}
+    - {fact: Distillation = 2-3 epochs SFT on 800k data, source: https://arxiv.org/html/2501.12948, quote: "For distillation, we fine-tune the corresponding base model for 2–3 epochs using the 800k data described in Section B.3.3."}
+    - {fact: Distill models are SFT on R1 samples, source: https://huggingface.co/deepseek-ai/DeepSeek-R1/raw/main/README.md, quote: "DeepSeek-R1-Distill models are fine-tuned based on open-source models, using samples generated by DeepSeek-R1."}
+    - {fact: "R1-Zero RL hyper-parameters (lr 3e-6, KL 0.001, temperature 1)", source: https://arxiv.org/html/2501.12948, quote: "To train DeepSeek-R1-Zero, we set the learning rate to 3e-6, the KL coefficient to 0.001, and the sampling temperature to 1 for rollout."}
+    - {fact: R1-0528 is a post-training upgrade with more compute, source: https://huggingface.co/deepseek-ai/DeepSeek-R1-0528/raw/main/README.md, quote: "In the latest update, DeepSeek R1 has significantly improved its depth of reasoning and inference capabilities by leveraging increased computational resources and introducing algorithmic optimization mechanisms during post-training."}
+    - {fact: R1-0528 uses ~23K vs 12K tokens per AIME question, source: https://huggingface.co/deepseek-ai/DeepSeek-R1-0528/raw/main/README.md, quote: "in the AIME test set, the previous model used an average of 12K tokens per question, whereas the new version averages 23K tokens per question."}
+    - {fact: R1-0528 AIME 2025 70% -> 87.5%, source: https://huggingface.co/deepseek-ai/DeepSeek-R1-0528/raw/main/README.md, quote: "For instance, in the AIME 2025 test, the model’s accuracy has increased from 70% in the previous version to 87.5% in the current version."}
+    - {fact: R1-0528 CoT distilled into Qwen3-8B Base, source: https://huggingface.co/deepseek-ai/DeepSeek-R1-0528/raw/main/README.md, quote: "Meanwhile, we distilled the chain-of-thought from DeepSeek-R1-0528 to post-train Qwen3 8B Base, obtaining DeepSeek-R1-0528-Qwen3-8B."}
+  compute:
+    summary: R1-Zero ~198 h on 64x8 H800; R1 ~80 h on the same 512 GPUs; 5K GPU hours to create SFT data.
+    facts:
+    - {fact: R1-Zero compute, source: https://arxiv.org/html/2501.12948, quote: "For the training of DeepSeek-R1-Zero, we employed 64*8 H800 GPUs, and the process required approximately 198 hours."}
+    - {fact: R1 compute, source: https://arxiv.org/html/2501.12948, quote: "Additionally, during the training phase of DeepSeek-R1, we utilized the same 64*8 H800 GPUs, completing the process in about 4 days, or roughly 80 hours."}
+    - {fact: SFT data creation compute, source: https://arxiv.org/html/2501.12948, quote: "To create the SFT datasets, we use 5K GPU hours."}
+datasets:
+- {name: R1 800K supervised data, description: "~600k reasoning + non-reasoning samples, used for R1 SFT and for distillation", source: https://arxiv.org/html/2501.12948, quote: "For distillation, we fine-tune the corresponding base model for 2–3 epochs using the 800k data described in Section B.3.3."}
+evaluation_notes:
+  summary: Sampling evaluation with temperature 0.6, top-p 0.95, 64 responses per query to estimate pass@1; outputs capped at 32,768 tokens. Recommended usage temperature 0.5-0.7.
+  facts:
+  - {fact: Sampling settings for pass@1, source: https://huggingface.co/deepseek-ai/DeepSeek-R1/raw/main/README.md, quote: "For benchmarks requiring sampling, we use a temperature of $0.6$, a top-p value of $0.95$, and generate 64 responses per query to estimate pass@1."}
+  - {fact: Outputs capped at 32,768 tokens, source: https://arxiv.org/html/2501.12948, quote: "DeepSeek-R1 outputs are capped at a maximum of 32,768 tokens for each benchmark."}
+  - {fact: Recommended temperature, source: https://huggingface.co/deepseek-ai/DeepSeek-R1/raw/main/README.md, quote: "Set the temperature within the range of 0.5-0.7 (0.6 is recommended) to prevent endless repetitions or incoherent outputs."}
+sources:
+- https://arxiv.org/abs/2501.12948
+- https://arxiv.org/html/2501.12948
+- https://huggingface.co/deepseek-ai/DeepSeek-R1/raw/main/README.md
+- https://huggingface.co/deepseek-ai/DeepSeek-R1-0528/raw/main/README.md
+- https://api-docs.deepseek.com/news/news250120
+- https://api-docs.deepseek.com/news/news250528
+- https://api-docs.deepseek.com/updates

@@ -1,0 +1,65 @@
+# Family dossier: Yi-1.5. Curated from fetched sources; every quote verified by scripts/reference-sources/dossiers.py check.
+# Yi-1.5 has no technical report of its own; architecture facts come from the Yi (1.0) paper, which Yi-1.5 continues pre-training from.
+family: Yi-1.5
+organization: 01.AI
+license:
+  value: Apache 2.0
+  source: https://huggingface.co/01-ai/Yi-1.5-34B/raw/main/README.md
+  quote: "license: apache-2.0"
+paper:
+  title: 'Yi: Open Foundation Models by 01.AI (covers the original Yi; Yi-1.5 is documented only in model cards)'
+  url: https://arxiv.org/abs/2403.04652
+models: [Yi-1.5-6B, Yi-1.5-6B-Chat, Yi-1.5-9B, Yi-1.5-9B-32K, Yi-1.5-9B-Chat, Yi-1.5-9B-Chat-16K, Yi-1.5-34B, Yi-1.5-34B-32K, Yi-1.5-34B-Chat, Yi-1.5-34B-Chat-16K]
+architecture:
+  summary: >-
+    Yi-1.5 is Yi continued-pretrained on 500B more tokens. Yi (per its paper): standard transformer with GQA in all sizes,
+    SwiGLU FFN (8/3 h), RoPE with adjusted base frequency (ABF), 64,000-token vocabulary, full attention (no sliding window).
+    Yi-9B was depth-upscaled from the 32-layer Yi-6B to 48 layers. Yi-1.5 variants ship with 4K, 16K or 32K context.
+  facts:
+  - fact: Yi-1.5 is continued pretraining of Yi on 500B tokens plus 3M fine-tuning samples.
+    source: https://huggingface.co/01-ai/Yi-1.5-34B/raw/main/README.md
+    quote: "It is continuously pre-trained on Yi with a high-quality corpus of 500B tokens and fine-tuned on 3M diverse fine-tuning samples."
+  - fact: 'Yi-1.5 context lengths 4K/16K/32K; 3.6T pre-trained tokens in total.'
+    source: https://huggingface.co/01-ai/Yi-1.5-34B/raw/main/README.md
+    quote: "| Yi-1.5 | 4K, 16K, 32K | 3.6T"
+  - fact: (Yi) GQA, SwiGLU, RoPE ABF.
+    source: https://arxiv.org/html/2403.04652
+    quote: "Regarding the model architecture, we use standard implementation of the Transformer architecture with Grouped-Query Attention (GQA) [1], SwiGLU [68] activation, and RoPE with an adjusted base frequency (RoPE ABF) [82]."
+  - fact: (Yi) GQA used in both 6B and 34B.
+    source: https://arxiv.org/html/2403.04652
+    quote: "We incorporate GQA in both Yi-6B and Yi-34B."
+  - fact: (Yi) SwiGLU with activation size 8/3 h.
+    source: https://arxiv.org/html/2403.04652
+    quote: "We use SwiGLU [68] as Yi’s post-attention layer, reducing its activation size from 4h to 8/3h ( h denotes hidden size) to be consistent with the normal post-attention layer."
+  - fact: (Yi) vocabulary 64,000.
+    source: https://arxiv.org/html/2403.04652
+    quote: "The vocabulary size of Yi is set to 64,000 to balance computational efficiency and word comprehension."
+  - fact: (Yi) long context keeps full attention (no sparse/local/sliding window).
+    source: https://arxiv.org/html/2403.04652
+    quote: "the model remains using the full attention even the input is 200K."
+  - fact: (Yi) Yi-9B depth-upscaled from 32-layer Yi-6B to 48 layers.
+    source: https://arxiv.org/html/2403.04652
+    quote: "our goal is to upscale our Yi-6B base model, which has 32 layers, to a 9B model named the Yi-9B base model, featuring 48 layers, by duplicating the original 16 middle layers 12-28."
+training:
+  pretraining:
+    tokens: Yi 3.1T + 500B continued pretraining (card total 3.6T)
+    data: English and Chinese corpora (Yi); "high-quality corpus" for the 500B continuation (not detailed)
+    facts:
+    - fact: (Yi) 3.1T tokens of English and Chinese corpora.
+      source: https://arxiv.org/html/2403.04652
+      quote: "For pretraining, we construct 3.1 trillion tokens of English and Chinese corpora using a cascaded data deduplication and quality filtering pipeline."
+  post_training:
+    sft: Yi-1.5 chat models fine-tuned on 3M diverse samples (card); the original Yi chat used <10K handcrafted instructions.
+    facts:
+    - fact: (Yi) original Yi fine-tuning used fewer than 10K verified instructions.
+      source: https://arxiv.org/html/2403.04652
+      quote: "For finetuning, we polish a small scale (less than 10K) instruction dataset over multiple iterations such that every single instance has been verified directly by our machine learning engineers."
+evaluation_notes:
+  summary: The Yi-1.5 cards report comparisons only as charts; capability claims are relative to Yi.
+  facts:
+  - fact: Stronger coding, math, reasoning and instruction following than Yi.
+    source: https://huggingface.co/01-ai/Yi-1.5-34B/raw/main/README.md
+    quote: "Compared with Yi, Yi-1.5 delivers stronger performance in coding, math, reasoning, and instruction-following capability"
+sources:
+- https://huggingface.co/01-ai/Yi-1.5-34B/raw/main/README.md
+- https://arxiv.org/html/2403.04652

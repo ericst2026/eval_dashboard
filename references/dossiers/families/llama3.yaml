@@ -1,0 +1,127 @@
+# Family dossier: Llama 3. Curated from fetched sources; every quote verified by scripts/reference-sources/dossiers.py check.
+family: Llama 3
+organization: Meta
+release_date:
+  value: 2024-04-18
+  source: https://raw.githubusercontent.com/meta-llama/llama3/main/MODEL_CARD.md
+  quote: "Model Release Date April 18, 2024."
+license:
+  value: Meta Llama 3 Community License
+  source: https://raw.githubusercontent.com/meta-llama/llama3/main/MODEL_CARD.md
+  quote: "A custom commercial license is available at: https://llama.meta.com/llama3/license"
+paper:
+  title: "The Llama 3 Herd of Models (covers the Llama 3 / 3.1 herd)"
+  url: https://arxiv.org/abs/2407.21783
+models: [Meta-Llama-3-8B, Meta-Llama-3-8B-Instruct, Meta-Llama-3-70B, Meta-Llama-3-70B-Instruct, Llama3-8B-base, Llama3-8B-instruct, Llama3-70B-instruct]
+architecture:
+  summary: >-
+    Relatively standard decoder-only transformer in 8B and 70B sizes. Grouped-query attention for both sizes, a new
+    128K-token tokenizer (up to 15% fewer tokens than Llama 2), 8,192-token training sequences with a document mask
+    so self-attention does not cross document boundaries.
+  facts:
+    - fact: Decoder-only transformer
+      source: https://ai.meta.com/blog/meta-llama-3/
+      quote: "In line with our design philosophy, we opted for a relatively standard decoder-only transformer architecture in Llama 3."
+    - fact: Two sizes, pretrained and instruction-tuned
+      source: https://raw.githubusercontent.com/meta-llama/llama3/main/MODEL_CARD.md
+      quote: "Llama 3 comes in two sizes — 8B and 70B parameters — in pre-trained and instruction tuned variants."
+    - fact: 128K vocabulary, 8,192-token sequences, GQA for all models
+      source: https://raw.githubusercontent.com/meta-llama/llama3/main/MODEL_CARD.md
+      quote: "Llama 3 uses a tokenizer with a vocabulary of 128K tokens, and was trained on on sequences of 8,192 tokens."
+    - fact: GQA in both sizes
+      source: https://raw.githubusercontent.com/meta-llama/llama3/main/MODEL_CARD.md
+      quote: "Grouped-Query Attention (GQA) is used for all models to improve inference efficiency."
+    - fact: Tokenizer up to 15% fewer tokens than Llama 2
+      source: https://ai.meta.com/blog/meta-llama-3/
+      quote: "Our benchmarks show the tokenizer offers improved token efficiency, yielding up to 15% fewer tokens compared to Llama 2."
+    - fact: Document-boundary attention mask
+      source: https://ai.meta.com/blog/meta-llama-3/
+      quote: "We trained the models on sequences of 8,192 tokens, using a mask to ensure self-attention does not cross document boundaries."
+training:
+  pretraining:
+    tokens: 15T+
+    data: publicly available sources; 7x Llama 2 data, 4x more code, >5% non-English (30+ languages); knowledge cutoff March 2023 (8B) / December 2023 (70B)
+    facts:
+      - fact: Over 15T tokens from public sources
+        source: https://ai.meta.com/blog/meta-llama-3/
+        quote: "Llama 3 is pretrained on over 15T tokens that were all collected from publicly available sources."
+      - fact: Seven times Llama 2's dataset, four times more code
+        source: https://ai.meta.com/blog/meta-llama-3/
+        quote: "Our training dataset is seven times larger than that used for Llama 2, and it includes four times more code."
+      - fact: Over 5% non-English data covering 30+ languages
+        source: https://ai.meta.com/blog/meta-llama-3/
+        quote: "To prepare for upcoming multilingual use cases, over 5% of the Llama 3 pretraining dataset consists of high-quality non-English data that covers over 30 languages."
+      - fact: Filtering pipeline (heuristics, NSFW, semantic dedup, quality classifiers)
+        source: https://ai.meta.com/blog/meta-llama-3/
+        quote: "These pipelines include using heuristic filters, NSFW filters, semantic deduplication approaches, and text classifiers to predict data quality."
+      - fact: Llama 2 generated training data for the quality classifiers
+        source: https://ai.meta.com/blog/meta-llama-3/
+        quote: "hence we used Llama 2 to generate the training data for the text-quality classifiers that are powering Llama 3."
+      - fact: Knowledge cutoffs
+        source: https://raw.githubusercontent.com/meta-llama/llama3/main/MODEL_CARD.md
+        quote: "The pretraining data has a cutoff of March 2023 for the 8B and December 2023 for the 70B models respectively."
+      - fact: Log-linear improvement up to 15T tokens
+        source: https://ai.meta.com/blog/meta-llama-3/
+        quote: "Both our 8B and 70B parameter models continued to improve log-linearly after we trained them on up to 15T tokens."
+  post_training:
+    sft: SFT on public instruction data plus over 10M human-annotated examples
+    rl: rejection sampling, PPO and DPO
+    facts:
+      - fact: Post-training combines SFT, rejection sampling, PPO and DPO
+        source: https://ai.meta.com/blog/meta-llama-3/
+        quote: "Our approach to post-training is a combination of supervised fine-tuning (SFT), rejection sampling, proximal policy optimization (PPO), and direct preference optimization (DPO)."
+      - fact: Over 10M human-annotated fine-tuning examples
+        source: https://raw.githubusercontent.com/meta-llama/llama3/main/MODEL_CARD.md
+        quote: "The fine-tuning data includes publicly available instruction datasets, as well as over 10M human-annotated examples."
+  compute:
+    summary: Two custom 24K-GPU clusters; >400 TFLOPS/GPU on 16K GPUs; 7.7M H100-80GB GPU hours; 2290 tCO2eq
+    facts:
+      - fact: Two 24K GPU clusters
+        source: https://ai.meta.com/blog/meta-llama-3/
+        quote: "We performed training runs on two custom-built 24K GPU clusters."
+      - fact: Over 400 TFLOPS per GPU on 16K GPUs
+        source: https://ai.meta.com/blog/meta-llama-3/
+        quote: "Our most efficient implementation achieves a compute utilization of over 400 TFLOPS per GPU when trained on 16K GPUs simultaneously."
+      - fact: 7.7M H100-80GB GPU hours
+        source: https://raw.githubusercontent.com/meta-llama/llama3/main/MODEL_CARD.md
+        quote: "7.7M GPU hours of computation on hardware of type H100-80GB (TDP of 700W)."
+      - fact: Estimated emissions
+        source: https://raw.githubusercontent.com/meta-llama/llama3/main/MODEL_CARD.md
+        quote: "Estimated total emissions were 2290 tCO2eq, 100% of which were offset by Meta's sustainability program."
+datasets:
+  - name: Llama 3 pretraining corpus
+    description: over 15T tokens from publicly available sources; no Meta user data
+    source: https://raw.githubusercontent.com/meta-llama/llama3/main/MODEL_CARD.md
+    quote: "Neither the pretraining nor the fine-tuning datasets include Meta user data."
+evaluation_notes:
+  summary: >-
+    Internal evaluation library; details in eval_details.md. MMLU macro average; pretrained models scored by choice
+    likelihood, instruct models generate the choice character with a dialogue prompt; BBH 3-shot CoT; ARC-Challenge
+    25-shot; Winogrande 5-shot choice-based; HumanEval pass@1; GPQA 0-shot.
+  facts:
+    - fact: Internal evaluations library
+      source: https://raw.githubusercontent.com/meta-llama/llama3/main/MODEL_CARD.md
+      quote: "For all the evaluations, we use our internal evaluations library."
+    - fact: MMLU reported as macro average
+      source: https://raw.githubusercontent.com/meta-llama/llama3/main/eval_details.md
+      quote: "We are reporting macro averages for MMLU benchmarks."
+    - fact: Pretrained vs instruct MMLU scoring
+      source: https://raw.githubusercontent.com/meta-llama/llama3/main/eval_details.md
+      quote: "The pre-trained models are evaluated in the standard way by calculating the likelihood of each choice character."
+    - fact: BBH 3-shot CoT
+      source: https://raw.githubusercontent.com/meta-llama/llama3/main/eval_details.md
+      quote: "We use a 3-shot chain of thought style prompting and compute the average exact match over the subsets in this task."
+    - fact: ARC-Challenge 25-shot with MMLU-style setup
+      source: https://raw.githubusercontent.com/meta-llama/llama3/main/eval_details.md
+      quote: "We use 25 shots and use the MMLU setup for evaluation where we provide all the choices in the prompt and calculate likelihood over choice characters"
+    - fact: Winogrande 5-shot
+      source: https://raw.githubusercontent.com/meta-llama/llama3/main/eval_details.md
+      quote: "We use 5 shots for evaluation."
+    - fact: GPQA 0-shot exact match on Main subset
+      source: https://raw.githubusercontent.com/meta-llama/llama3/main/eval_details.md
+      quote: "We report 0-shot exact match scores over the possible options using the Main subset for our models and other open-source models (Mistral, Gemma)."
+sources:
+  - https://raw.githubusercontent.com/meta-llama/llama3/main/MODEL_CARD.md
+  - https://ai.meta.com/blog/meta-llama-3/
+  - https://raw.githubusercontent.com/meta-llama/llama3/main/eval_details.md
+  - https://arxiv.org/abs/2407.21783

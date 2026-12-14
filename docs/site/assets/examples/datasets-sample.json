@@ -1,0 +1,27 @@
+{
+  "datasets": [
+    {
+      "name": "gsm8k",
+      "description": "Grade-school math word problems; our standard maths check (8-shot)"
+    },
+    {
+      "name": "arc_challenge",
+      "description": "Hard science multiple choice (ARC-Challenge)"
+    },
+    {
+      "name": "my_support_qa",
+      "kind": "task",
+      "description": "Internal customer-support QA set (500 questions, exact match)",
+      "request_types": [
+        "GEN"
+      ],
+      "n_docs": 500,
+      "dataset_path": "my-org/support-qa",
+      "dataset_name": "v2",
+      "license": "internal",
+      "family": "tasks/my_org",
+      "default_num_fewshot": 0,
+      "top_level": true
+    }
+  ]
+}

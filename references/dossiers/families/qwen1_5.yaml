@@ -1,0 +1,97 @@
+# Family dossier: Qwen1.5. Curated from fetched sources; every quote verified by scripts/reference-sources/dossiers.py check.
+family: Qwen1.5
+organization: Alibaba Cloud (Qwen team)
+release_date:
+  value: 2024-02-04
+  source: https://qwenlm.github.io/blog/qwen1.5/
+  quote: "February 4, 2024 · 14 min · 2895 words · Qwen Team"
+license:
+  value: "tongyi-qianwen (license: other)"
+  source: https://huggingface.co/Qwen/Qwen1.5-7B/raw/main/README.md
+  quote: "license_name: tongyi-qianwen"
+models: [Qwen1.5-0.5B, Qwen1.5-0.5B-Chat, Qwen1.5-1.8B, Qwen1.5-1.8B-Chat, Qwen1.5-4B, Qwen1.5-4B-Chat, Qwen1.5-7B,
+  Qwen1.5-7B-Chat, Qwen1.5-14B, Qwen1.5-14B-Chat, Qwen1.5-32B, Qwen1.5-32B-Chat, Qwen1.5-72B, Qwen1.5-72B-Chat, Qwen1.5-110B,
+  Qwen1.5-110B-Chat, Qwen1.5-MoE-A2.7B, Qwen1.5-MoE-A2.7B-Chat, CodeQwen1.5-7B, CodeQwen1.5-7B-Chat]
+architecture:
+  summary: >-
+    Qwen1.5 is described as the beta version of Qwen2: a decoder-only Transformer with SwiGLU activation and QKV bias.
+    GQA and the mixture of sliding-window/full attention were not included in the beta (GQA only for 32B). All sizes
+    support a 32K (32768-token) context. Qwen1.5-MoE-A2.7B is upcycled from Qwen-1.8B and uses fine-grained experts with
+    4 always-active shared experts plus 60 routed experts (4 activated). CodeQwen1.5-7B is a code model built on Qwen1.5
+    with 64K context.
+  facts:
+  - fact: Decoder-only Transformer; beta version of Qwen2.
+    source: https://huggingface.co/Qwen/Qwen1.5-7B/raw/main/README.md
+    quote: "Qwen1.5 is the beta version of Qwen2, a transformer-based decoder-only language model pretrained on a large amount of data."
+  - fact: SwiGLU activation, attention QKV bias, GQA, mixture of sliding-window and full attention (design of the series).
+    source: https://huggingface.co/Qwen/Qwen1.5-7B/raw/main/README.md
+    quote: "It is based on the Transformer architecture with SwiGLU activation, attention QKV bias, group query attention, mixture of sliding window attention and full attention, etc."
+  - fact: In the beta release GQA is used only by the 32B model and SWA/full mixture is not included.
+    source: https://huggingface.co/Qwen/Qwen1.5-7B/raw/main/README.md
+    quote: "For the beta version, temporarily we did not include GQA (except for 32B) and the mixture of SWA and full attention."
+  - fact: Tokenizer adapted to multiple natural languages and code.
+    source: https://huggingface.co/Qwen/Qwen1.5-7B/raw/main/README.md
+    quote: "Additionally, we have an improved tokenizer adaptive to multiple natural languages and codes."
+  - fact: 32K context for all sizes.
+    source: https://qwenlm.github.io/blog/qwen1.5/
+    quote: "All models now uniformly support a context length of up to 32768 tokens."
+  - fact: Sizes 0.5B-110B dense plus an MoE model.
+    source: https://qwenlm.github.io/blog/qwen1.5/
+    quote: "With Qwen1.5, we are open-sourcing base and chat models across six sizes: 0.5B, 1.8B, 4B, 7B, 14B, 32B, 72B, and 110B, and also an MoE model (see blog for more information)."
+  - fact: MoE model has 14B total parameters with 2.7B activated.
+    source: https://huggingface.co/Qwen/Qwen1.5-7B/raw/main/README.md
+    quote: "8 model sizes, including 0.5B, 1.8B, 4B, 7B, 14B, 32B and 72B dense models, and an MoE model of 14B with 2.7B activated;"
+  - fact: Qwen1.5-MoE-A2.7B routing - 4 shared experts always active, 60 routed experts with 4 activated.
+    source: https://qwenlm.github.io/blog/qwen-moe/
+    quote: "In the case of Qwen1.5-MoE-A2.7B model, we have incorporated 4 shared experts to be always activated alongside 60 routing experts with 4 to be activated."
+  - fact: Qwen1.5-MoE-A2.7B is upcycled from Qwen-1.8B.
+    source: https://qwenlm.github.io/blog/qwen-moe/
+    quote: "Instead, we start by repurposing our existing Qwen-1.8B, transforming it into Qwen1.5-MoE-A2.7B."
+  - fact: Qwen1.5-MoE-A2.7B has 2.0B non-embedding parameters vs 6.5B for Qwen1.5-7B.
+    source: https://qwenlm.github.io/blog/qwen-moe/
+    quote: "Compared to Qwen1.5-7B, which contains 6.5 billion non-embedding parameters, Qwen1.5-MoE-A2.7B contains only 2.0 billion non-embedding parameters, approximately one-third of Qwen1.5-7B’s size."
+  - fact: Fine-grained experts, upcycling initialization and shared+routing experts are the MoE design elements.
+    source: https://qwenlm.github.io/blog/qwen-moe/
+    quote: "Routing mechanism, with shared and routing experts"
+  - fact: CodeQwen1.5-7B supports 92 programming languages and 64K-token context.
+    source: https://qwenlm.github.io/blog/codeqwen1.5/
+    quote: "It supports an extensive repertoire of 92 programming languages, and it exhibits exceptional capacity in long-context understanding and generation with the ability to process information of 64K tokens."
+training:
+  pretraining:
+    tokens: not stated for the general models; CodeQwen1.5-7B ~3T tokens of code-related data
+    facts:
+    - fact: CodeQwen1.5-7B pretrained on around 3 trillion tokens of code-related data.
+      source: https://qwenlm.github.io/blog/codeqwen1.5/
+      quote: "CodeQwen1.5-7B has been pretrained with around 3 trillion tokens of code-related data."
+    - fact: CodeQwen1.5 uses repository-level long-sequence code data for pretraining.
+      source: https://qwenlm.github.io/blog/codeqwen1.5/
+      quote: "To achieve this, we have collected and constructed long sequence code data at the repository level for pre-training."
+    - fact: Random noise in the MoE upcycling initialization speeds convergence.
+      source: https://qwenlm.github.io/blog/qwen-moe/
+      quote: "A noteworthy finding is that introducing randomness during initialization significantly expedites convergence and results in superior overall performance throughout the pre-training process."
+    - fact: MoE training cost is 75% lower than Qwen1.5-7B.
+      source: https://qwenlm.github.io/blog/qwen-moe/
+      quote: "In our practical implementation, we have observed a remarkable reduction of 75% in training costs when using Qwen1.5-MoE-A2.7B in comparison to Qwen1.5-7B."
+  post_training:
+    rl: DPO and PPO
+    facts:
+    - fact: Chat models aligned with DPO and PPO.
+      source: https://qwenlm.github.io/blog/qwen1.5/
+      quote: "Recognizing the significance of integrating human preferences into the learning process, we effectively employed techniques such as Direct Policy Optimization (DPO) and Proximal Policy Optimization (PPO) in aligning the latest Qwen series."
+evaluation_notes:
+  summary: The blog evaluates multilingual ability on 12 languages (Exams, Understanding, Translation, Math), long context on L-Eval, and chat models on MT-Bench / Alpaca-Eval v2.
+  facts:
+  - fact: Multilingual evaluation over 12 languages and four dimensions with community test sets.
+    source: https://qwenlm.github.io/blog/qwen1.5/
+    quote: "In order to accomplish this, we have curated test sets from the community’s open-source repositories, covering four distinct dimensions: Exams, Understanding, Translation, and Math."
+  - fact: Long-context evaluation on L-Eval.
+    source: https://qwenlm.github.io/blog/qwen1.5/
+    quote: "We have evaluated the performance of Qwen1.5 models on the L-Eval benchmark, which measures the ability of models to generate responses based on long context."
+  - fact: Inference speed measured with vLLM on a single A100-80G, 1000 input / 1000 output tokens.
+    source: https://qwenlm.github.io/blog/qwen-moe/
+    quote: "Under the experimental setup where the input token count was set at 1000 and the output tokens at 1000, we measured the performance in terms of throughput (requests processed per second) and tokens per second (TPS):"
+sources:
+- https://qwenlm.github.io/blog/qwen1.5/
+- https://qwenlm.github.io/blog/qwen-moe/
+- https://qwenlm.github.io/blog/codeqwen1.5/
+- https://huggingface.co/Qwen/Qwen1.5-7B/raw/main/README.md

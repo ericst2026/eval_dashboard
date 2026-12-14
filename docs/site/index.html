@@ -1,0 +1,364 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>eval_dashboard docs</title>
+<meta name="description" content="Documentation for eval_dashboard, the web platform for eval_project (evalkit) LLM evaluations.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%231668dc'/%3E%3Cpath d='M7 17V12M12 17V7M17 17v-7' stroke='white' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E">
+<script>try{var t=localStorage.getItem('docs-theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<header class="site-header">
+  <a class="brand" href="index.html"><svg viewBox="0 0 24 24" fill="none"><rect width="24" height="24" rx="6" fill="currentColor"/><path d="M7 17V12M12 17V7M17 17v-7" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/></svg>eval_dashboard <small>docs</small></a>
+  <nav class="top-nav" aria-label="Main">
+    <a href="index.html" aria-current="page">Home</a>
+    <a href="user-guide.html">User guide</a>
+    <a href="developer-guide.html">Developer guide</a>
+    <a href="../papers/index.html">Benchmark papers</a>
+    <a href="../lecture/technical-notes.html">Lecture notes</a>
+    <a href="../lecture/lecture-script.html">Lecture script</a>
+  </nav>
+  <div class="header-spacer"></div>
+  <div class="search" role="search">
+    <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+    <input id="search" type="search" placeholder="Search the docs" autocomplete="off" aria-label="Search the docs"><kbd>/</kbd>
+    <div id="search-results" class="search-results"></div>
+  </div>
+  <button class="icon-btn" id="theme-btn" type="button" aria-label="Change theme"></button>
+</header>
+
+<section class="hero">
+  <div class="inner">
+    <div>
+      <div class="eyebrow">LLM evaluation platform</div>
+      <h1>Run, watch and analyse eval_project evaluations in the browser</h1>
+      <p class="lead">eval_dashboard turns eval_project's command-line evaluations into a web service:
+        configure models and test suites, start runs, follow them live, keep every result in MongoDB,
+        compare models with proper statistics, track a model across training checkpoints and get an AI-written
+        progress review — in English or Japanese.</p>
+      <div class="pill-row">
+        <span class="tag blue">React 18 + Ant Design 5</span><span class="tag green">Node.js 22 · Express</span>
+        <span class="tag orange">MongoDB 4.4</span><span class="tag purple">evalkit / lm-eval</span>
+      </div>
+      <div class="btn-row">
+        <a class="btn primary" href="user-guide.html">Read the User guide
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+        <a class="btn" href="developer-guide.html">Developer guide</a>
+        <a class="btn" href="#quick-start">Quick start</a>
+      </div>
+    </div>
+    <div class="shot-frame">
+      <div class="bar"><i></i><i></i><i></i><span>localhost:4000</span></div>
+      <img src="assets/img/overview.png" alt="The dashboard's Overview page: counters, running evaluations, recent evaluations and a chart of evaluations per day">
+    </div>
+  </div>
+</section>
+
+<section class="home-section">
+  <div class="inner">
+    <h2 id="features">What you can do</h2>
+    <p class="muted">Everything eval_project can do from the command line, plus a database of all results and analysis on top.</p>
+    <div class="grid c4">
+      <a class="card" href="user-guide.html#models">
+        <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="5" width="16" height="14" rx="3"/><circle cx="9" cy="11" r="1.4"/><circle cx="15" cy="11" r="1.4"/><path d="M9 15h6M12 2v3"/></svg></div>
+        <h3 id="card-model-profiles">Model profiles</h3><p>Import <code>configs/models</code>, add and edit profiles with a live YAML preview and evalkit's validation, and check that servers answer.</p>
+      </a>
+      <a class="card" href="user-guide.html#datasets">
+        <div class="ico g"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><ellipse cx="12" cy="6" rx="7" ry="3"/><path d="M5 6v6c0 1.7 3.1 3 7 3s7-1.3 7-3V6M5 12v6c0 1.7 3.1 3 7 3s7-1.3 7-3v-6"/></svg></div>
+        <h3 id="card-1-400-datasets">1,400+ datasets</h3><p>Every task, group and tag eval_project can run from local data. The ones your suites use are <i>in use</i>; the rest are candidates you can add.</p>
+      </a>
+      <a class="card" href="user-guide.html#suites">
+        <div class="ico p"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg></div>
+        <h3 id="card-test-suites">Test suites</h3><p>Group datasets with few-shot counts, document limits and generation settings. Project suites are imported as-is.</p>
+      </a>
+      <a class="card" href="user-guide.html#live">
+        <div class="ico w"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg></div>
+        <h3 id="card-live-monitoring">Live monitoring</h3><p>Current dataset, datasets done / total, what remains, request progress and the live log, pushed over Socket.IO.</p>
+      </a>
+      <a class="card" href="user-guide.html#compare">
+        <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg></div>
+        <h3 id="card-analysis-with-statistics">Analysis with statistics</h3><p>Leaderboard, paired significance tests (exact McNemar, Holm-corrected), trends with regression alerts.</p>
+      </a>
+      <a class="card" href="user-guide.html#import">
+        <div class="ico r"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3v12M7 10l5 5 5-5M4 21h16"/></svg></div>
+        <h3 id="card-import-cli-jobs">Import CLI jobs</h3><p>Jobs you ran with <code>python main.py run</code> become evaluations with all results and samples.</p>
+      </a>
+      <a class="card" href="user-guide.html#reference">
+        <div class="ico p"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2V5z"/><path d="M4 19a2 2 0 0 1 2-2h13M9 8h6M9 12h4"/></svg></div>
+        <h3 id="card-reference-models">Reference models</h3><p>Published scores of ~720 models (Open LLM Leaderboard, Gemma, Llama 4, gpt-oss, DeepSeek, Qwen3 model cards) to compare your runs with.</p>
+      </a>
+      <a class="card" href="user-guide.html#accounts">
+        <div class="ico g"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg></div>
+        <h3 id="card-accounts-private-models">Accounts &amp; private models</h3><p>Sign-in, public or private models: private models and their results are visible only to their owner.</p>
+      </a>
+      <a class="card" href="user-guide.html#model-progress">
+        <div class="ico w"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 18l5-6 4 3 6-8 3 3"/><circle cx="8" cy="12" r="1.2"/><circle cx="12" cy="15" r="1.2"/><circle cx="18" cy="7" r="1.2"/></svg></div>
+        <h3 id="card-training-checkpoints">Training checkpoints</h3><p>Label runs with a checkpoint and step; Model progress shows what improved or regressed between checkpoints, with findings and alerts.</p>
+      </a>
+      <a class="card" href="user-guide.html#benchmark-view">
+        <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r="1"/></svg></div>
+        <h3 id="card-benchmark-view-overview">Benchmark view &amp; overview</h3><p>One benchmark across every model, and a training overview of all models: first → latest, trend and state.</p>
+      </a>
+      <a class="card" href="user-guide.html#ai-analysis">
+        <div class="ico p"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="7" width="16" height="12" rx="3"/><path d="M12 3v4M9 12h.01M15 12h.01M9 16h6"/></svg></div>
+        <h3 id="card-ai-analysis">AI analysis</h3><p>A configurable LLM (Claude, or your own OpenAI-compatible server) writes a progress review with next steps. Keys stay in <code>.env</code>.</p>
+      </a>
+      <a class="card" href="user-guide.html#language">
+        <div class="ico g"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.5 3.8 5.5 3.8 9s-1.3 6.5-3.8 9c-2.5-2.5-3.8-5.5-3.8-9S9.5 5.5 12 3z"/></svg></div>
+        <h3 id="card-english">English / 日本語</h3><p>The whole interface, including the automatic findings, in English or Japanese; chosen per browser.</p>
+      </a>
+    </div>
+  </div>
+</section>
+
+<section class="home-section" style="padding-top:8px">
+  <div class="inner">
+    <h2 id="how">How it works</h2>
+    <div class="diagram" role="img" aria-label="Architecture: the browser talks to the Express server over REST and Socket.IO; the server stores data in MongoDB, starts eval_project's main.py and imports the job folder it writes.">
+      <svg viewBox="0 0 1000 300">
+        <defs>
+          <marker id="h1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="d-head" d="M0 0L10 5L0 10z"/></marker>
+          <marker id="h1a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="d-head acc" d="M0 0L10 5L0 10z"/></marker>
+        </defs>
+        <rect class="d-zone" x="235" y="8" width="755" height="284" rx="14"/>
+        <text class="d-z" x="252" y="30">your machine · eval_dashboard writes only inside its own folder</text>
+
+        <rect class="d-box acc" x="10" y="105" width="170" height="90" rx="10"/>
+        <text class="d-t" x="95" y="142" text-anchor="middle">Browser</text>
+        <text class="d-s" x="95" y="162" text-anchor="middle">React + antd UI</text>
+
+        <rect class="d-box" x="265" y="70" width="230" height="160" rx="10"/>
+        <text class="d-t" x="380" y="100" text-anchor="middle">Express server</text>
+        <text class="d-s" x="380" y="119" text-anchor="middle">Node.js 22 · Socket.IO</text>
+        <rect class="d-box plain" x="283" y="134" width="94" height="30" rx="6"/><text class="d-m" x="330" y="153" text-anchor="middle">runner</text>
+        <rect class="d-box plain" x="383" y="134" width="94" height="30" rx="6"/><text class="d-m" x="430" y="153" text-anchor="middle">importer</text>
+        <rect class="d-box plain" x="283" y="172" width="94" height="30" rx="6"/><text class="d-m" x="330" y="191" text-anchor="middle">routes</text>
+        <rect class="d-box plain" x="383" y="172" width="94" height="30" rx="6"/><text class="d-m" x="430" y="191" text-anchor="middle">analysis</text>
+
+        <rect class="d-box good" x="580" y="40" width="180" height="72" rx="10"/>
+        <text class="d-t" x="670" y="70" text-anchor="middle">MongoDB 4.4</text>
+        <text class="d-s" x="670" y="90" text-anchor="middle">configs · results · samples</text>
+
+        <rect class="d-box pur" x="580" y="170" width="180" height="90" rx="10"/>
+        <text class="d-t" x="670" y="200" text-anchor="middle">eval_project</text>
+        <text class="d-s" x="670" y="220" text-anchor="middle">main.py · evalkit + lm-eval</text>
+        <text class="d-s" x="670" y="240" text-anchor="middle">(read-only)</text>
+
+        <rect class="d-box warn" x="820" y="170" width="160" height="90" rx="10"/>
+        <text class="d-t" x="900" y="200" text-anchor="middle">Job folder</text>
+        <text class="d-m" x="900" y="221" text-anchor="middle">result.json</text>
+        <text class="d-m" x="900" y="238" text-anchor="middle">samples.jsonl</text>
+
+        <path class="d-line acc" d="M180 135H265" marker-end="url(#h1a)" marker-start="url(#h1a)"/>
+        <text class="d-l" x="222" y="126" text-anchor="middle">REST</text>
+        <path class="d-line acc dash" d="M265 170H180" marker-end="url(#h1a)"/>
+        <text class="d-l" x="222" y="186" text-anchor="middle">live updates</text>
+
+        <path class="d-line" d="M495 100H580" marker-end="url(#h1)"/>
+        <path class="d-line" d="M495 195H580" marker-end="url(#h1)"/>
+        <text class="d-l" x="537" y="186" text-anchor="middle">spawn</text>
+        <path class="d-line dash" d="M580 225H495" marker-end="url(#h1)"/>
+        <text class="d-l" x="537" y="242" text-anchor="middle">log lines</text>
+        <path class="d-line" d="M760 215H820" marker-end="url(#h1)"/>
+        <text class="d-l" x="790" y="206" text-anchor="middle">writes</text>
+        <path class="d-line" d="M900 260V282H430V202" marker-end="url(#h1)"/>
+        <text class="d-l" x="665" y="277" text-anchor="middle">imported after each dataset finishes</text>
+      </svg>
+    </div>
+    <div class="grid c3">
+      <div class="card"><h4>1 · Configure</h4><p>Pick or edit a model profile and a test suite. Both map one-to-one to evalkit's YAML files.</p></div>
+      <div class="card"><h4>2 · Run</h4><p>Start writes the YAML (or reuses an identical file), runs <code>main.py</code> and parses its progress log lines live.</p></div>
+      <div class="card"><h4>3 · Analyse</h4><p>Each finished dataset is imported into MongoDB right away: scores, every metric and every answer.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="home-section" style="padding-top:8px">
+  <div class="inner">
+    <h2 id="quick-start">Quick start</h2>
+    <div class="grid c2">
+      <div>
+        <ol class="steps">
+          <li><strong>Install once</strong>Downloads portable Node.js 22 and MongoDB 4.4 into <code>.tools/</code> and installs packages.
+            <pre><code class="lang-ps">.\scripts\setup.ps1</code></pre></li>
+          <li><strong>Start everything</strong>MongoDB, the API and the UI dev server, each in its own window.
+            <pre><code class="lang-ps">.\scripts\dev.ps1</code></pre></li>
+          <li><strong>Open the UI</strong><a href="http://localhost:5173">localhost:5173</a> (dev) or <a href="http://localhost:4000">localhost:4000</a> (built UI). Then try the
+            <a href="user-guide.html#first-run">five-minute first evaluation</a> on the mock model.</li>
+        </ol>
+      </div>
+      <div>
+        <div class="callout note">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 8h.01M11 12h1v5h1"/></svg>
+          <div><div class="title">Needs Python for eval_project</div>
+            <p>The Python 3.12 that runs eval_project (with <code>lm_eval</code> installed) must be on the machine. Set <code>PYTHON</code> in <code>.env</code> if <code>python</code> is a different interpreter.</p></div>
+        </div>
+        <div class="callout tip">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/></svg>
+          <div><div class="title">eval_project is never modified</div>
+            <p>The dashboard reads its configs and data and runs its <code>main.py</code>. Job outputs of dashboard runs go to <code>eval_dashboard/runtime/outputs</code>.</p></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="home-section" style="padding-top:8px">
+  <div class="inner">
+    <h2 id="tour">A tour of the screens</h2>
+    <div class="grid c3">
+      <a class="card" href="user-guide.html#live"><figure class="shot" style="margin:0 0 10px"><img src="assets/img/eval-progress.png" alt="Progress tab" loading="lazy"></figure><h4>Progress</h4><p>Datasets done / total, the one running now and what remains.</p></a>
+      <a class="card" href="user-guide.html#results"><figure class="shot" style="margin:0 0 10px"><img src="assets/img/eval-results.png" alt="Results tab" loading="lazy"></figure><h4>Results</h4><p>Headline score per benchmark with 95% intervals and subtasks.</p></a>
+      <a class="card" href="user-guide.html#samples"><figure class="shot" style="margin:0 0 10px"><img src="assets/img/eval-samples.png" alt="Samples tab" loading="lazy"></figure><h4>Samples</h4><p>Every prompt, expected answer, output and score.</p></a>
+      <a class="card" href="user-guide.html#leaderboard"><figure class="shot" style="margin:0 0 10px"><img src="assets/img/leaderboard.png" alt="Leaderboard" loading="lazy"></figure><h4>Leaderboard</h4><p>Models × benchmarks, shaded per column, with ranks.</p></a>
+      <a class="card" href="user-guide.html#compare"><figure class="shot" style="margin:0 0 10px"><img src="assets/img/compare.png" alt="Compare" loading="lazy"></figure><h4>Compare</h4><p>Paired significance tests against a baseline.</p></a>
+      <a class="card" href="user-guide.html#model-progress"><figure class="shot" style="margin:0 0 10px"><img src="assets/img/model-progress.png" alt="Model progress" loading="lazy"></figure><h4>Model progress</h4><p>One model across its checkpoints: what changed, findings, AI analysis.</p></a>
+      <a class="card" href="user-guide.html#benchmark-view"><figure class="shot" style="margin:0 0 10px"><img src="assets/img/benchmark-view.png" alt="Benchmark view" loading="lazy"></figure><h4>Benchmark view</h4><p>One benchmark across all models over time.</p></a>
+      <a class="card" href="user-guide.html#training-overview"><figure class="shot" style="margin:0 0 10px"><img src="assets/img/training-overview.png" alt="Training overview" loading="lazy"></figure><h4>Training overview</h4><p>Every model's first → latest checkpoint, trend and state.</p></a>
+      <a class="card" href="user-guide.html#history"><figure class="shot" style="margin:0 0 10px"><img src="assets/img/history.png" alt="Trends" loading="lazy"></figure><h4>Trends &amp; regressions</h4><p>Scores over time with alerts for significant drops.</p></a>
+      <a class="card" href="user-guide.html#ref-models"><figure class="shot" style="margin:0 0 10px"><img src="assets/img/reference-models.png" alt="Reference models" loading="lazy"></figure><h4>Reference models</h4><p>Every published model with all its scores.</p></a>
+      <a class="card" href="user-guide.html#ref-scores"><figure class="shot" style="margin:0 0 10px"><img src="assets/img/reference-scores.png" alt="Published scores" loading="lazy"></figure><h4>Published scores</h4><p>One source as a heat-shaded table.</p></a>
+      <a class="card" href="user-guide.html#ref-compare"><figure class="shot" style="margin:0 0 10px"><img src="assets/img/reference-compare.png" alt="Compare with references" loading="lazy"></figure><h4>Compare with mine</h4><p>Your run among published models, with intervals and ranks.</p></a>
+    </div>
+  </div>
+</section>
+
+<section class="home-section" style="padding-top:8px">
+  <div class="inner">
+    <h2 id="guides">Choose your guide</h2>
+    <div class="grid c2">
+      <a class="card" href="user-guide.html">
+        <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2V5z"/><path d="M4 19a2 2 0 0 1 2-2h13"/></svg></div>
+        <h3 id="card-user-guide">User guide</h3>
+        <p>For people who run evaluations: concepts, models, datasets, suites, starting and following runs, checkpoints, reading results, every analysis page
+          (incl. tracking a model through training), AI analysis, language, troubleshooting.</p>
+        <span class="more">Open the User guide →</span>
+      </a>
+      <a class="card" href="developer-guide.html">
+        <div class="ico p"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m8 8-5 4 5 4M16 8l5 4-5 4M14 4l-4 16"/></svg></div>
+        <h3 id="card-developer-guide">Developer guide</h3>
+        <p>For people who maintain the code: setup, configuration, debugging, a codebase tour, request flows, the eval_project integration, data model, statistics,
+          training-progress analysis, analysis LLM, i18n, API, conventions and how-to recipes.</p>
+        <span class="more">Open the Developer guide →</span>
+      </a>
+    </div>
+  </div>
+</section>
+
+<section class="home-section" style="padding-top:8px">
+  <div class="inner">
+    <h2 id="projects-lecture">Lecture v2: eval_project and eval_dashboard</h2>
+    <p>A ~65-minute lecture (56 slides) on the two projects: purpose and scope, structure and components, benchmarks and metrics, the
+      execution workflow, analysis methods, and the state of the art with a table and a chart for each of 15 benchmarks, and the newest benchmarks explained with which of them our system can run. Files live in
+      <code>docs/projects-lecture/</code>; the running server serves them under <code>/projects-lecture/</code>.</p>
+    <div class="grid c3">
+      <a class="card" href="../projects-lecture/eval-projects-lecture-v2.pptx" download>
+        <figure class="shot" style="margin:0 0 10px"><img src="assets/img/lecture2-slide-layers.png" alt="Slide: six layers, two projects" loading="lazy"></figure>
+        <h3 id="card-lecture2-deck">Slide deck (PowerPoint)</h3>
+        <p>56 slides with speaker notes; diagrams, Office equations, native charts and tables.</p>
+        <span class="more">Download the .pptx →</span>
+      </a>
+      <a class="card" href="../projects-lecture/lecture-script.html">
+        <figure class="shot" style="margin:0 0 10px"><img src="assets/img/lecture2-slide-gpqa.png" alt="Slide: GPQA Diamond, published scores" loading="lazy"></figure>
+        <h3 id="card-lecture2-script">Lecture script</h3>
+        <p>For every slide: what to say, planned time and start time (66 minutes in total), and the transition (~7,600 words).</p>
+        <span class="more">Open the script →</span>
+      </a>
+      <div class="card">
+        <h3 id="card-lecture2-parts">Structure</h3>
+        <p><b>1</b> purpose and scope (2–4) · <b>2</b> structure and components (5–9) · <b>3</b> benchmarks and metrics (10–14) ·
+          <b>4</b> execution workflow (15–19) · <b>5</b> analyzing results (20–25) · <b>6</b> state of the art (26–55: classic benchmarks, the 2026 frontier on 29–36, latest benchmarks and what our system can run on 52–55).</p>
+        <p>State-of-the-art data: <code>python docs/projects-lecture/build/sota.py</code> (from <code>references/*.yaml</code> and the EvalPlus
+          cache); deck: <code>build-lecture.js</code> + <code>scripts/office-equations/inject_equations.py</code> (formulas as Office equations); script: <code>build-script.py</code>.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="home-section" style="padding-top:8px">
+  <div class="inner">
+    <h2 id="training">Training session: eval_project and eval_dashboard</h2>
+    <p>A ~30-minute hands-on introduction for users and developers (17 slides): what the two projects do, the dashboard workflow from
+      registering a model to comparing with published models, then architecture, extending and running the system. Files live in
+      <code>docs/training/</code>; the running server serves them under <code>/training/</code>.</p>
+    <div class="grid c3">
+      <a class="card" href="../training/eval-training.pptx" download>
+        <figure class="shot" style="margin:0 0 10px"><img src="assets/img/training-slide-split.png" alt="Slide: evalkit measures; the dashboard runs, stores and explains" loading="lazy"></figure>
+        <h3 id="card-training-deck">Slide deck (PowerPoint)</h3>
+        <p>17 slides with speaker notes; fresh screenshots of every step of the workflow.</p>
+        <span class="more">Download the .pptx →</span>
+      </a>
+      <a class="card" href="../training/training-script.html">
+        <figure class="shot" style="margin:0 0 10px"><img src="assets/img/training-slide-step.png" alt="Slide: Step 1, register a model" loading="lazy"></figure>
+        <h3 id="card-training-script">Training script</h3>
+        <p>For every slide: what to say, planned time and start time (28 minutes in total), and the transition to the next slide.</p>
+        <span class="more">Open the script →</span>
+      </a>
+      <div class="card">
+        <h3 id="card-training-parts">Structure</h3>
+        <p><b>Part 1</b> (slides 3–5) two projects, one system · <b>Part 2</b> (6–12) using the dashboard in six steps ·
+          <b>Part 3</b> (13–16) architecture, extending, development workflow, running and backups · wrap-up with three exercises.
+          Users can leave after slide 12.</p>
+        <p>Rebuild: <code>node docs/training/build/build-training.js</code> then <code>python docs/training/build/build-script.py</code>.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="home-section" style="padding-top:8px">
+  <div class="inner">
+    <h2 id="lecture">Lecture: Building an LLM evaluation system</h2>
+    <p>A ~43-minute talk (41 slides) on model evaluation, from the fundamentals to this project, with a full spoken script and a detailed
+      technical companion. Files live in <code>docs/lecture/</code>; the running server serves them under <code>/lecture/</code>.</p>
+    <div class="grid c3">
+      <a class="card" href="../lecture/llm-evaluation-lecture.pptx" download>
+        <figure class="shot" style="margin:0 0 10px"><img src="assets/img/lecture-slide-why.png" alt="Slide: why model evaluation is necessary" loading="lazy"></figure>
+        <h3 id="card-lecture-deck">Slide deck (PowerPoint)</h3>
+        <p>41 slides with speaker notes on every slide; diagrams, formulas as Office equations, tables and native charts.</p>
+        <span class="more">Download the .pptx →</span>
+      </a>
+      <a class="card" href="../lecture/lecture-script.html">
+        <figure class="shot" style="margin:0 0 10px"><img src="assets/img/lecture-slide-passk.png" alt="Slide: pass@k worked example" loading="lazy"></figure>
+        <h3 id="card-lecture-script">Lecture script</h3>
+        <p>For every slide: what to say, planned time and start time, and the transition to the next slide (~4,800 words).</p>
+        <span class="more">Open the script →</span>
+      </a>
+      <a class="card" href="../lecture/technical-notes.html">
+        <figure class="shot" style="margin:0 0 10px"><img src="assets/img/lecture-slide-gpqa.png" alt="Slide: GPQA Diamond results of the latest models" loading="lazy"></figure>
+        <h3 id="card-lecture-notes">Technical notes</h3>
+        <p>One section per slide with the technical detail behind it, every challenge met in eval_project / eval_dashboard and how it was
+          solved (file paths, formulas, numbers); appendices with formulas, glossary and an index of 97 development issues.</p>
+        <span class="more">Open the technical notes →</span>
+      </a>
+    </div>
+    <div class="table-wrap" style="margin-top:16px"><table>
+      <tr><th>Part</th><th>Slides</th><th>Content</th></tr>
+      <tr><td>1 · Overview of model evaluation</td><td>2–7</td><td>Why evaluation is necessary (the decisions it drives, real bugs it caught); ten technical challenges, each with its solution
+        and how evalkit / eval_dashboard solve it; concepts and methods (base vs instruct, shots, CoT, log-likelihood vs generation scoring, LLM judges, pairwise
+        comparison, partial seeded runs).</td></tr>
+      <tr><td>2 · Metrics and benchmarks</td><td>8–17</td><td>Every metric with a worked numeric example: accuracy / acc_norm, perplexity / bits-per-byte, exact match
+        (strict vs flexible extraction) and F1, unbiased pass@k, win rate and Elo / Bradley–Terry, judge scores, standard error and Wilson intervals, paired McNemar
+        test and Holm correction; benchmarks grouped by the metric they use, with the settings of our suites.</td></tr>
+      <tr><td>3 · eval_project and eval_dashboard</td><td>18–26</td><td>System architecture and the role of each component; what is distinctive compared with
+        lm-evaluation-harness, OpenCompass, HELM, lighteval and others; step-by-step use with screenshots (setup, models, suites, runs, live progress, compare,
+        model progress and training report, published-model comparison, importing jobs).</td></tr>
+      <tr><td>4 · Trends and state of the art</td><td>27–40</td><td>How evaluation evolved (from GLUE to saturation, contamination, harder sets, arenas and
+        agentic benchmarks); the latest models' published results by benchmark — MMLU-Pro, GPQA Diamond, AIME 2025, LiveCodeBench, SWE-bench Verified, Humanity's
+        Last Exam — as tables and bar charts, each with its source and setting (numbers from the dashboard's stored published scores); the 2026 frontier (Claude Fable 5.2 and Opus 5.5, GPT-6 Astra, Gemini 4 Argon and Hydrogen) from the vendors' official launch tables; the newest benchmarks (HLE, SuperGPQA, HMMT, SWE-bench Pro, Terminal-Bench, BFCL, τ²-bench, BrowseComp, IFBench, Arena-Hard v2, MRCR, MMMU) explained, with which of them our system runs today, which only lack data, and what the rest would need.</td></tr>
+      <tr><td>Summary</td><td>41</td><td>Key takeaways and questions.</td></tr>
+    </table></div>
+    <p style="font-size:13px;color:var(--muted, #666)">Regenerate after editing: <code>node docs/lecture/build/build-deck.js</code> (deck, uses pptxgenjs in
+      <code>.tools/lecture-node</code>) followed by <code>python scripts/office-equations/inject_equations.py docs/lecture/llm-evaluation-lecture.pptx docs/lecture/build/equations.json</code> (formulas as Office equations; see the developer guide), <code>python docs/lecture/build/build-script.py</code> (script) and <code>python docs/lecture/build/build-notes.py</code> (notes HTML).
+      The slide text and speaker notes come from <code>docs/lecture/build/slides.json</code>. The first version of the deck is kept in
+      <code>docs/lecture/build/llm-evaluation-lecture-v1.pptx</code>.</p>
+  </div>
+</section>
+
+<footer class="site-footer">eval_dashboard documentation · also served by the running server at <code>/docs</code> · source in <code>docs/site/</code></footer>
+<button class="icon-btn back-top" type="button" aria-label="Back to top"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 19V5M6 11l6-6 6 6"/></svg></button>
+<script src="assets/search-index.js"></script>
+<script src="assets/site.js"></script>
+</body>
+</html>

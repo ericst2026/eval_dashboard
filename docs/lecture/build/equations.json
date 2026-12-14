@@ -1,0 +1,102 @@
+{
+ "subset": {
+  "lines": [
+   {
+    "text": "indices = sorted( Random(\"{seed}:{task}\").sample(range(n_total), k) )",
+    "font": "Courier New"
+   },
+   {
+    "math": "k=min⁡(n_\"total\",\"count\")\"    or    \"k=max⁡(1,⌈n_\"total\"⋅\"fraction\"⌉)"
+   }
+  ]
+ },
+ "ppl": {
+  "lines": [
+   {
+    "math": "\"PPL\"=exp⁡(−(∑▒log⁡p)/\"#units\")"
+   }
+  ]
+ },
+ "bpb": {
+  "lines": [
+   {
+    "math": "\"BPB\"=(−∑▒log⁡p)/(\"#bytes\"⋅ln⁡2)"
+   }
+  ]
+ },
+ "em": {
+  "lines": [
+   {
+    "math": "\"EM\"=max_(g∈G) 𝟙[\"norm\"(ŷ)=\"norm\"(g)]"
+   },
+   {
+    "text": "normalise both sides (ignore regexes, case, punctuation); any of several golds g ∈ G"
+   }
+  ]
+ },
+ "f1ex": {
+  "lines": [
+   {
+    "math": "F_1=2PR/(P+R)=(2⋅1⋅0.5)/1.5=0.67"
+   }
+  ]
+ },
+ "passk": {
+  "lines": [
+   {
+    "math": "\"pass@\"k=1−((〖n−c〗¦k))/((n¦k)) \"    (= 1 if \"n−c<k\")\""
+   }
+  ]
+ },
+ "passkex": {
+  "lines": [
+   {
+    "math": "\"pass@\"1=1−((7¦1))/((10¦1))=1−7/10=0.30"
+   },
+   {
+    "math": "\"pass@\"5=1−((7¦5))/((10¦5))=1−21/252=0.917"
+   },
+   {
+    "math": "\"naive: \"1−(1−3/10)^5=0.832\"   (biased low)\""
+   }
+  ]
+ },
+ "elo": {
+  "lines": [
+   {
+    "math": "P(A\" beats \"B)=1/(1+10^((R_B−R_A)/400))"
+   },
+   {
+    "math": "R_A^′=R_A+K⋅(S−P)"
+   }
+  ]
+ },
+ "se": {
+  "lines": [
+   {
+    "math": "\"SE\"=√(p(1−p)/n) \"        95 % CI: \"p±1.96⋅\"SE\""
+   }
+  ]
+ },
+ "seex": {
+  "lines": [
+   {
+    "math": "\"SE\"=√(0.21/500)=0.0205 → 70.0±4.0 → [66.0, 74.0]"
+   }
+  ]
+ },
+ "wilson": {
+  "lines": [
+   {
+    "math": "(p+z^2/(2n)±z√(p(1−p)/n+z^2/(4n^2)))/(1+z^2/n)"
+   }
+  ]
+ },
+ "mcnemar": {
+  "lines": [
+   {
+    "math": "p=min⁡(1,(2∑_(i=0)^k▒〖(n¦i)〗)/2^n ),  n=b+c,  k=min⁡(b,c)"
+   }
+  ]
+ }
+}

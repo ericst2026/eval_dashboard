@@ -1,0 +1,82 @@
+# Family dossier: DeepSeek-V2 / V2.5. Curated from fetched sources; every quote verified by scripts/reference-sources/dossiers.py check.
+family: DeepSeek-V2 / V2.5
+organization: DeepSeek-AI
+release_date:
+  value: "2024-05-17 (DeepSeek-V2-0517 on the deepseek-chat API)"
+  source: https://api-docs.deepseek.com/updates
+  quote: "Date: 2024-05-17 deepseek-chat The deepseek-chat model has been upgraded to DeepSeek-V2-0517."
+  other:
+  - {fact: "DeepSeek-V2.5 released 2024-09-05", source: https://api-docs.deepseek.com/updates, quote: "Date: 2024-09-05 deepseek-coder & deepseek-chat Upgraded to DeepSeek V2.5 Model"}
+  - {fact: "DeepSeek-V2.5-1210 released 2024-12-10", source: https://api-docs.deepseek.com/updates, quote: "Date: 2024-12-10 deepseek-chat The deepseek-chat model has been upgraded to DeepSeek-V2.5-1210"}
+license:
+  value: "Code: MIT; weights: DeepSeek Model License (commercial use permitted)"
+  source: https://huggingface.co/deepseek-ai/DeepSeek-V2/raw/main/README.md
+  quote: "DeepSeek-V2 series (including Base and Chat) supports commercial use."
+  other:
+  - {fact: Weights under the DeepSeek Model License, source: https://huggingface.co/deepseek-ai/DeepSeek-V2/raw/main/README.md, quote: "The use of DeepSeek-V2 Base/Chat models is subject to [the Model License](LICENSE)."}
+paper: {title: "DeepSeek-V2: A Strong, Economical, and Efficient Mixture-of-Experts Language Model", url: "https://arxiv.org/abs/2405.04434"}
+models: [DeepSeek-V2-Base, DeepSeek-V2-0506, DeepSeek-V2.5-0905, DeepSeek-V2.5 (Nov 2024)]
+architecture:
+  summary: >-
+    Decoder-only MoE Transformer with 236B total / 21B activated parameters, 60 layers, hidden size 5120. Attention is
+    Multi-head Latent Attention (MLA: KV compression dimension 512, query compression 1536, 128 heads of dim 128), which
+    reduces the KV cache by 93.3% vs. DeepSeek 67B. All FFNs except the first layer are DeepSeekMoE layers with 2 shared +
+    160 routed experts (6 routed active, expert hidden dim 1536). Byte-level BPE tokenizer with 100K vocabulary.
+    Pre-trained at 4K context, extended to 128K with YaRN. DeepSeek-V2-Lite: 15.7B total / 2.4B active, 27 layers.
+    DeepSeek-V2.5 combines DeepSeek-V2-Chat and DeepSeek-Coder-V2-Instruct (V2-0628 + Coder-V2-0724).
+  facts:
+  - {fact: 236B total / 21B active parameters, 128K context, source: https://arxiv.org/html/2405.04434, quote: "It comprises 236B total parameters, of which 21B are activated for each token, and supports a context length of 128K tokens."}
+  - {fact: Uses MLA and DeepSeekMoE, source: https://arxiv.org/html/2405.04434, quote: "DeepSeek-V2 adopts innovative architectures including Multi-head Latent Attention (MLA) and DeepSeekMoE."}
+  - {fact: 60 layers, hidden dimension 5120, source: https://arxiv.org/html/2405.04434, quote: "We set the number of Transformer layers to 60 and the hidden dimension to 5120."}
+  - {fact: MLA with 128 heads, source: https://arxiv.org/html/2405.04434, quote: "In MLA, we set the number of attention heads n_{h} to 128 and the per-head dimension d_{h} to 128."}
+  - {fact: "KV compression dim 512 (kv_lora_rank), query compression dim 1536 (q_lora_rank)", source: https://arxiv.org/html/2405.04434, quote: "The KV compression dimension d_{c} is set to 512, and the query compression dimension"}
+  - {fact: 2 shared + 160 routed experts per MoE layer, expert intermediate dim 1536, source: https://arxiv.org/html/2405.04434, quote: "Each MoE layer consists of 2 shared experts and 160 routed experts, where the intermediate hidden dimension of each expert is 1536."}
+  - {fact: 6 routed experts activated per token, source: https://arxiv.org/html/2405.04434, quote: "Among the routed experts, 6 experts will be activated for each token."}
+  - {fact: All FFNs except the first layer are MoE, source: https://arxiv.org/html/2405.04434, quote: "we substitute all FFNs except for the first layer with MoE layers."}
+  - {fact: DeepSeekMoE uses fine-grained experts plus shared-expert isolation, source: https://arxiv.org/html/2405.04434, quote: "which adopts fine-grained expert segmentation and shared expert isolation for higher potential in expert specialization."}
+  - {fact: KV cache reduced by 93.3% vs DeepSeek 67B, 42.5% lower training cost, source: https://arxiv.org/html/2405.04434, quote: "DeepSeek-V2 achieves significantly stronger performance, and meanwhile saves 42.5% of training costs, reduces the KV cache by 93.3%, and boosts the maximum generation throughput to 5.76 times."}
+  - {fact: Byte-level BPE tokenizer, 100K vocabulary (same as DeepSeek 67B), source: https://arxiv.org/html/2405.04434, quote: "We adopt the same tokenizer as used in DeepSeek 67B, which is built based on the Byte-level Byte-Pair Encoding (BBPE) algorithm and has a vocabulary size of 100K."}
+  - {fact: YaRN extends context from 4K to 128K, source: https://arxiv.org/html/2405.04434, quote: "After the initial pre-training of DeepSeek-V2, we employ YaRN (Peng et al., 2023) to extend the default context window length from 4K to 128K."}
+  - {fact: DeepSeek-V2-Lite has 15.7B total / 2.4B active parameters, source: https://arxiv.org/html/2405.04434, quote: "It has a total of 15.7B parameters, where 2.4B are activated for each token."}
+  - {fact: DeepSeek-V2-Lite has 27 layers, hidden 2048, source: https://arxiv.org/html/2405.04434, quote: "DeepSeek-V2-Lite has 27 layers and a hidden dimension of 2048."}
+  - {fact: DeepSeek-V2.5 combines DeepSeek-V2-Chat and DeepSeek-Coder-V2-Instruct, source: https://huggingface.co/deepseek-ai/DeepSeek-V2.5/raw/main/README.md, quote: "DeepSeek-V2.5 is an upgraded version that combines DeepSeek-V2-Chat and DeepSeek-Coder-V2-Instruct."}
+  - {fact: V2.5 merges DeepSeek-V2-0628 and DeepSeek-Coder-V2-0724, source: https://api-docs.deepseek.com/news/news0905, quote: "a powerful combination of DeepSeek-V2-0628 and DeepSeek-Coder-V2-0724!"}
+  - {fact: V2-Chat-0628 replaced its base model with Coder-V2-base, source: https://api-docs.deepseek.com/news/news0905, quote: "In June, we upgraded DeepSeek-V2-Chat by replacing its base model with the Coder-V2-base, significantly enhancing its code generation and reasoning capabilities."}
+  - {fact: V2.5-1210 is an upgraded V2.5, source: https://huggingface.co/deepseek-ai/DeepSeek-V2.5-1210/raw/main/README.md, quote: "DeepSeek-V2.5-1210 is an upgraded version of [DeepSeek-V2.5](https://huggingface.co/deepseek-ai/DeepSeek-V2.5), with improvements across various capabilities:"}
+training:
+  pretraining:
+    tokens: 8.1T
+    data: Multi-source corpus with more Chinese data than DeepSeek 67B; Chinese tokens ~12% more than English.
+    stages: 4K sequence length pre-training, then YaRN extension to 128K.
+    facts:
+    - {fact: 8.1T-token pre-training corpus, source: https://arxiv.org/html/2405.04434, quote: "We construct a high-quality and multi-source pre-training corpus consisting of 8.1T tokens."}
+    - {fact: Chinese tokens ~12% more than English, source: https://arxiv.org/html/2405.04434, quote: "Our tokenized pre-training corpus contains 8.1T tokens, where Chinese tokens are approximately 12% more than English ones."}
+    - {fact: Max sequence length 4K during pre-training, source: https://arxiv.org/html/2405.04434, quote: "We set the maximum sequence length to 4K, and train DeepSeek-V2 on 8.1T tokens."}
+    - {fact: No SFT data in pre-training, source: https://arxiv.org/html/2405.04434, quote: "DeepSeek-V2 has never been exposed to SFT data during pre-training."}
+  post_training:
+    sft: 1.5M conversational sessions (math, code, writing, reasoning, safety, ...)
+    rl: GRPO, two stages (reasoning alignment, then human-preference alignment with helpful / safety / rule-based reward models)
+    facts:
+    - {fact: SFT on 1.5M sessions, source: https://arxiv.org/html/2405.04434, quote: "Then, we collect 1.5M conversational sessions, which encompass various domains such as math, code, writing, reasoning, safety, and more, to perform Supervised Fine-Tuning (SFT) for DeepSeek-V2 Chat (SFT)."}
+    - {fact: RL with GRPO, source: https://arxiv.org/html/2405.04434, quote: "Finally, we follow DeepSeekMath (Shao et al., 2024) to employ Group Relative Policy Optimization (GRPO) to further align the model with human preference and produce DeepSeek-V2 Chat (RL)."}
+    - {fact: Two-stage RL, source: https://arxiv.org/html/2405.04434, quote: "Therefore, we employ a two-stage RL training strategy, which first performs reasoning alignment, and then performs human preference alignment."}
+  compute:
+    summary: H800 cluster; 172.8K GPU hours per trillion tokens (vs 300.6K for DeepSeek 67B).
+    facts:
+    - {fact: H800 cluster, source: https://arxiv.org/html/2405.04434, quote: "We conduct all experiments on a cluster equipped with NVIDIA H800 GPUs."}
+    - {fact: 172.8K GPU hours per trillion tokens, source: https://arxiv.org/html/2405.04434, quote: "for training on each trillion tokens, DeepSeek 67B requires 300.6K GPU hours, while DeepSeek-V2 needs only 172.8K GPU hours"}
+datasets:
+- {name: DeepSeek-V2 pre-training corpus, description: "8.1T tokens; more Chinese data and higher quality than the DeepSeek 67B corpus", source: https://arxiv.org/html/2405.04434, quote: "this corpus features an extended amount of data, especially Chinese data, and higher data quality."}
+evaluation_notes:
+  summary: Base and chat models evaluated in DeepSeek's internal framework (HAI-LLM), with the same settings for all compared models, on English and Chinese benchmarks.
+  facts:
+  - {fact: Internal evaluation framework, source: https://arxiv.org/html/2405.04434, quote: "Our evaluation is based on our internal evaluation framework integrated in our HAI-LLM framework."}
+  - {fact: Same setting for all compared models, source: https://arxiv.org/html/2405.04434, quote: "We evaluate all these models with our internal evaluation framework, and ensure that they share the same evaluation setting."}
+sources:
+- https://arxiv.org/abs/2405.04434
+- https://arxiv.org/html/2405.04434
+- https://huggingface.co/deepseek-ai/DeepSeek-V2/raw/main/README.md
+- https://huggingface.co/deepseek-ai/DeepSeek-V2.5/raw/main/README.md
+- https://huggingface.co/deepseek-ai/DeepSeek-V2.5-1210/raw/main/README.md
+- https://api-docs.deepseek.com/news/news0905
+- https://api-docs.deepseek.com/updates

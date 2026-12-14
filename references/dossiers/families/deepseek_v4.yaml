@@ -1,0 +1,71 @@
+# Family dossier: DeepSeek-V4 (preview: V4-Pro, V4-Flash). Curated from fetched sources; every quote verified by scripts/reference-sources/dossiers.py check.
+family: DeepSeek-V4
+organization: DeepSeek-AI
+release_date:
+  value: "2026-04-24 (V4-Pro / V4-Flash on the API)"
+  source: https://api-docs.deepseek.com/updates
+  quote: "Date: 2026-04-24 DeepSeek-V4 The DeepSeek API now supports V4-Pro and V4-Flash"
+license:
+  value: MIT (model card metadata)
+  source: https://huggingface.co/deepseek-ai/DeepSeek-V4-Pro/raw/main/README.md
+  quote: "license: mit"
+paper: {title: "DeepSeek-V4: Towards Highly Efficient Million-Token Context Intelligence", url: "https://arxiv.org/abs/2606.19348"}
+models: [DeepSeek-V4-Flash-Base, "DeepSeek-V4-Flash (non-think)", "DeepSeek-V4-Flash (high)", "DeepSeek-V4-Flash (max)", DeepSeek-V4-Pro-Base, "DeepSeek-V4-Pro (non-think)", "DeepSeek-V4-Pro (high)", "DeepSeek-V4-Pro (max)"]
+architecture:
+  summary: >-
+    Preview MoE models with 1M-token context: V4-Pro 1.6T total / 49B activated (61 layers, hidden 7168, 1 shared + 384
+    routed experts of dim 3072, 6 active) and V4-Flash 284B / 13B (43 layers, hidden 4096, 1 shared + 256 routed experts of
+    dim 2048, 6 active). Attention is an interleaved hybrid of Compressed Sparse Attention (CSA: sequence-compressed KV +
+    DeepSeek Sparse Attention) and Heavily Compressed Attention (HCA); residuals use Manifold-Constrained Hyper-Connections
+    (mHC); MTP kept as in V3; first 3 MoE layers use hash routing; tokenizer keeps the 128K V3 vocabulary. Released weights
+    use FP4 for MoE expert parameters and FP8 for most others. Trained with the Muon optimizer.
+  facts:
+  - {fact: "V4-Pro 1.6T (49B active), V4-Flash 284B (13B active), 1M context", source: https://arxiv.org/abs/2606.19348, quote: "DeepSeek-V4-Pro with 1.6T parameters (49B activated) and DeepSeek-V4-Flash with 284B parameters (13B activated) -- both supporting a context length of one million tokens."}
+  - {fact: Hybrid CSA + HCA attention, DeepSeekMoE FFNs, mHC residuals, source: https://arxiv.org/html/2606.19348, quote: "We use hybrid CSA (Compressed Sparse Attention) and HCA (Heavily Compressed Attention) for attention layers, DeepSeekMoE for feed-forward layers, and strengthen conventional residual connections with mHC."}
+  - {fact: CSA vs HCA, source: https://arxiv.org/html/2606.19348, quote: "CSA compresses the KV caches along the sequence dimension and then performs DeepSeek Sparse Attention (DSA) (DeepSeek-AI, 2025b), whereas HCA applies more aggressive compression to the KV caches but keeps dense attention."}
+  - {fact: Keeps DeepSeekMoE and MTP from V3, source: https://arxiv.org/html/2606.19348, quote: "Compared with the DeepSeek-V3 architecture (DeepSeek-AI, 2024c), DeepSeek-V4 series retain the DeepSeekMoE framework (Dai et al., 2024) and Multi-Token Prediction (MTP) strategy, while introducing several key innovations in architecture and optimization."}
+  - {fact: "V4-Flash: 43 layers, hidden 4096", source: https://arxiv.org/html/2606.19348, quote: "DeepSeek-V4-Flash. We set the number of Transformer layers to 43 and the hidden dimension d to 4096."}
+  - {fact: "V4-Flash: 1 shared + 256 routed experts (dim 2048), 6 active", source: https://arxiv.org/html/2606.19348, quote: "Each MoE layer consists of 1 shared expert and 256 routed experts, where the intermediate hidden dimension of each expert is 2048. Among the routed experts, 6 experts will be activated for each token."}
+  - {fact: "V4-Pro: 61 layers, hidden 7168", source: https://arxiv.org/html/2606.19348, quote: "DeepSeek-V4-Pro. We set the number of Transformer layers to 61 and the hidden dimension d to 7168."}
+  - {fact: "V4-Pro: 1 shared + 384 routed experts (dim 3072), 6 active", source: https://arxiv.org/html/2606.19348, quote: "Each MoE layer consists of 1 shared expert and 384 routed experts, where the intermediate hidden dimension of each expert is 3072. Among the routed experts, 6 experts will be activated for each token."}
+  - {fact: MoE in all blocks, hash routing for first 3 MoE layers, source: https://arxiv.org/html/2606.19348, quote: "We employ MoE layers in all Transformer blocks, but use the Hash routing strategy for the first 3 MoE layers."}
+  - {fact: 128K vocabulary (V3 tokenizer + special tokens), source: https://arxiv.org/html/2606.19348, quote: "For tokenization, on top of the DeepSeek-V3 tokenizer, we introduce a few special tokens for context construction, and still remain the vocabulary size to be 128K."}
+  - {fact: Routed experts in FP4, source: https://arxiv.org/html/2606.19348, quote: "Additionally, for DeepSeek-V4 series, the routed expert parameters utilize FP4 precision."}
+  - {fact: Released precision FP4 + FP8 mixed, source: https://huggingface.co/deepseek-ai/DeepSeek-V4-Pro/raw/main/README.md, quote: "FP4 + FP8 Mixed: MoE expert parameters use FP4 precision; most other parameters use FP8."}
+  - {fact: "At 1M context V4-Pro needs 27% of FLOPs and 10% of KV cache vs V3.2", source: https://arxiv.org/abs/2606.19348, quote: "In the one-million-token context setting, DeepSeek-V4-Pro requires only 27% of single-token inference FLOPs and 10% of KV cache compared with DeepSeek-V3.2."}
+training:
+  pretraining:
+    tokens: "V4-Flash 32T, V4-Pro 33T"
+    data: Math, code, web pages, long documents and other high-quality categories (>32T tokens).
+    stages: Sequence length 4K -> 16K -> 64K -> 1M; dense attention for the first 1T tokens, sparse attention from 64K.
+    facts:
+    - {fact: Token counts, source: https://arxiv.org/html/2606.19348, quote: "During pre-training, we train DeepSeek-V4-Flash on 32T tokens and DeepSeek-V4-Pro on 33T tokens, respectively."}
+    - {fact: Corpus composition, source: https://arxiv.org/html/2606.19348, quote: "Combining all the above, our pre-training corpus comprises more than 32T tokens, containing mathematical contents, codes, web pages, long documents, and other high-quality categories."}
+    - {fact: Progressive sequence length, source: https://arxiv.org/html/2606.19348, quote: "The training starts with a sequence length of 4K, and we gradually extend the training sequence length to 16K, 64K, and 1M."}
+    - {fact: Dense warm-up then sparse attention, source: https://arxiv.org/html/2606.19348, quote: "As for the setups of sparse attention, we first warmup the model with dense attention for the first 1T tokens, and introduce sparse attention at the sequence length of 64K and keep sparse attention during the rest of the training."}
+    - {fact: Muon optimizer, source: https://arxiv.org/html/2606.19348, quote: "Additionally, we introduce the Muon (Jordan et al., 2024; Liu et al., 2025) optimizer to the training of DeepSeek-V4 series, leading to faster convergence and improved training stability."}
+  post_training:
+    rl: Domain specialists trained with SFT + GRPO, consolidated into one model by on-policy distillation (replacing V3.2's mixed RL stage); FP4 quantization-aware training for experts.
+    facts:
+    - {fact: Two-stage paradigm, source: https://arxiv.org/html/2606.19348, quote: "The post-training pipeline of DeepSeek-V4 series features a two-stage paradigm: the independent cultivation of domain-specific experts, followed by unified model consolidation via on-policy distillation (Lu and Lab, 2025; Gu et al., 2024)."}
+    - {fact: GRPO for specialists, source: https://arxiv.org/html/2606.19348, quote: "Subsequently, Reinforcement Learning (RL) is applied using Group Relative Policy Optimization (GRPO) (DeepSeek-AI, 2025a), which further optimizes the model for domain-aligned behaviors guided by reward models tailored to specific success criteria."}
+    - {fact: Mixed RL replaced by on-policy distillation, source: https://arxiv.org/html/2606.19348, quote: "the mixed Reinforcement Learning (RL) stage was entirely replaced by On-Policy Distillation (OPD; Lu and Lab, 2025; Gu et al., 2024)."}
+    - {fact: FP4 QAT in post-training, source: https://arxiv.org/html/2606.19348, quote: "In addition, during the post-training stage, we incorporate FP4 quantization-aware training for MoE expert weights and the indexer QK path to reduce memory and computation."}
+    - {fact: Three reasoning effort modes, source: https://arxiv.org/html/2606.19348, quote: "As detailed in Table 2, DeepSeek-V4-Pro and DeepSeek-V4-Flash both support three specific reasoning effort modes."}
+datasets:
+- {name: DeepSeek-V4 pre-training corpus, description: ">32T tokens: math, code, web pages, long documents", source: https://arxiv.org/html/2606.19348, quote: "our pre-training corpus comprises more than 32T tokens, containing mathematical contents, codes, web pages, long documents, and other high-quality categories."}
+evaluation_notes:
+  summary: >-
+    Internal evaluation framework with shared settings; reasoning/knowledge tasks at temperature 1.0 with context windows
+    of 8K / 128K / 384K for Non-think / High / Max. The DB's (non-think)/(high)/(max) variants are these reasoning modes.
+    The paper describes the preview release; later API updates (V4-Flash-0731, V4-Pro GA, V4.1-Flash) are post-training
+    updates announced on the API changelog.
+  facts:
+  - {fact: Per-mode evaluation settings, source: https://arxiv.org/html/2606.19348, quote: "For reasoning and knowledge tasks, we set the temperature to 1.0 and the context window to 8K, 128K, and 384K tokens for the Non-think, High, and Max modes, respectively."}
+  - {fact: Internal framework, same settings, source: https://arxiv.org/html/2606.19348, quote: "All models are evaluated in our internal framework and share the same evaluation setting."}
+  - {fact: V4-Flash-0731 only re-post-trained, source: https://api-docs.deepseek.com/updates, quote: "DeepSeek-V4-Flash-0731 keeps the same model architecture and size as DeepSeek-V4-Flash-Preview, and was only re-post-trained."}
+sources:
+- https://arxiv.org/abs/2606.19348
+- https://arxiv.org/html/2606.19348
+- https://huggingface.co/deepseek-ai/DeepSeek-V4-Pro/raw/main/README.md
+- https://api-docs.deepseek.com/updates

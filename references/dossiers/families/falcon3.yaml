@@ -1,0 +1,106 @@
+# Family dossier: Falcon3. Curated from fetched sources; every quote verified by scripts/reference-sources/dossiers.py check.
+family: Falcon3
+organization: Technology Innovation Institute (TII)
+release_date:
+  value: '2024-12-17'
+  source: https://huggingface.co/blog/falcon3
+  quote: "December 17, 2024"
+license:
+  value: TII Falcon-LLM License 2.0
+  source: https://huggingface.co/tiiuae/Falcon3-7B-Base/raw/main/README.md
+  quote: "License: TII Falcon-LLM License 2.0"
+models: [Falcon3-1B-Base, Falcon3-1B-Instruct, Falcon3-3B-Base, Falcon3-3B-Instruct, Falcon3-7B-Base, Falcon3-7B-Instruct, Falcon3-10B-Base, Falcon3-10B-Instruct, Falcon3-Mamba-7B-Base, Falcon3-Mamba-7B-Instruct]
+architecture:
+  summary: >-
+    Transformer decoder-only models (18-40 layers) with GQA (12 query / 4 KV heads; 8/4 for 1B), wide head dimension 256,
+    RoPE base 1000042, SwiGLU, RMSNorm and a 131K vocabulary. 7B is the single large pretraining run (14T tokens);
+    10B is depth-up-scaled from 7B (+2T tokens); 1B and 3B are pruned and distilled. Context: 32K (7B, 10B), 8K (3B), 4K (1B card).
+    Falcon3-Mamba-7B is a pure SSM (64 layers, 65K vocab, 32K context).
+  facts:
+  - fact: Layer range, SwiGLU, 131K vocab (65K for Mamba).
+    source: https://huggingface.co/blog/falcon3
+    quote: "These decoder-only models span 18 to 40 layers for the transformer-based ones, and 64 layers for the mamba one, all models share the SwiGLU activation function, with vocabulary size of 131K tokens (65Kfor Mamba-7B)."
+  - fact: '7B: 28 decoder blocks.'
+    source: https://huggingface.co/tiiuae/Falcon3-7B-Base/raw/main/README.md
+    quote: "28 decoder blocks"
+  - fact: '7B: GQA with 12 query heads and 4 KV heads.'
+    source: https://huggingface.co/tiiuae/Falcon3-7B-Base/raw/main/README.md
+    quote: "grouped query attention (GQA) for faster inference: 12 query heads and 4 KV heads"
+  - fact: Head dimension 256.
+    source: https://huggingface.co/tiiuae/Falcon3-7B-Base/raw/main/README.md
+    quote: "wider head dimension: 256"
+  - fact: RoPE value 1000042.
+    source: https://huggingface.co/tiiuae/Falcon3-7B-Base/raw/main/README.md
+    quote: "high RoPE value to support long context understanding: 1000042"
+  - fact: 'Uses SwiGLU and RMSNorm (stated on the 10B card).'
+    source: https://huggingface.co/tiiuae/Falcon3-10B-Base/raw/main/README.md
+    quote: "Uses SwiGLu and RMSNorm"
+  - fact: '10B: 40 decoder blocks.'
+    source: https://huggingface.co/tiiuae/Falcon3-10B-Base/raw/main/README.md
+    quote: "40 decoder blocks"
+  - fact: '3B: 22 decoder blocks.'
+    source: https://huggingface.co/tiiuae/Falcon3-3B-Base/raw/main/README.md
+    quote: "22 decoder blocks"
+  - fact: '1B: 18 decoder blocks.'
+    source: https://huggingface.co/tiiuae/Falcon3-1B-Base/raw/main/README.md
+    quote: "18 decoder blocks"
+  - fact: '3B: 8K context.'
+    source: https://huggingface.co/tiiuae/Falcon3-3B-Base/raw/main/README.md
+    quote: "Falcon3-3B-Base supports 4 languages (English, French, Spanish, Portuguese) and a context length of up to 8K."
+  - fact: '1B: GQA 8 query / 4 KV heads.'
+    source: https://huggingface.co/tiiuae/Falcon3-1B-Base/raw/main/README.md
+    quote: "Grouped Query Attention (GQA) for faster inference: 8 query heads and 4 key-value heads"
+  - fact: '1B card states a 4K context (the blog says up to 8k for 1B - sources disagree).'
+    source: https://huggingface.co/tiiuae/Falcon3-1B-Base/raw/main/README.md
+    quote: "Falcon3-1B-Base supports 4 languages (English, French, Spanish, Portuguese) and a context length of up to 4K."
+  - fact: Blog context statement (32k except the 1B at 8k).
+    source: https://huggingface.co/blog/falcon3
+    quote: "Models in the Falcon3 family support up to 32k tokens (except the 1B supporting up to 8k context)"
+  - fact: Falcon3-Mamba-7B has the same architecture as Falcon Mamba 7B and supports 32K context.
+    source: https://huggingface.co/blog/falcon3
+    quote: "Having the same architecture as the original Falcon Mamba 7B, users can integrate Falcon3-Mamba-7B seamlessly without any additional effort."
+training:
+  pretraining:
+    tokens: 14T (7B); +2T (10B); <100GT distillation (1B/3B); +1.5T (Mamba)
+    stages: 7B single large run; 10B depth up-scaling; 1B/3B pruning + knowledge distillation
+    facts:
+    - fact: Single large pretraining run on 7B, 14T tokens, 1024 H100.
+      source: https://huggingface.co/blog/falcon3
+      quote: "We conducted a single large-scale pretraining run on the 7B model, using 1024 H100 GPU chips, leveraging 14 trillion tokens featuring web, code, STEM, and curated high-quality and multilingual data."
+    - fact: 10B depth up-scaled from 7B with 2T more tokens.
+      source: https://huggingface.co/blog/falcon3
+      quote: "we upscaled the 7B model to a 10B parameters model by duplicating the redundant layers and continuing pre-training with 2 trillion tokens of high-quality data."
+    - fact: 1B/3B via pruning and knowledge distillation with <100GT.
+      source: https://huggingface.co/blog/falcon3
+      quote: "we developed Falcon3-1B-Base and Falcon3-3B-Base by leveraging pruning and knowledge distillation techniques, using less than 100GT of curated high-quality data"
+    - fact: 1B pruned from 3B and distilled on 80 GT.
+      source: https://huggingface.co/tiiuae/Falcon3-1B-Base/raw/main/README.md
+      quote: "It was pruned in terms of depth, width, number of heads, and embedding channels from a larger 3B Falcon model, and was efficiently trained on only 80 GT using a knowledge distillation objective."
+    - fact: Mamba 7B trained on an additional 1.5T tokens.
+      source: https://huggingface.co/blog/falcon3
+      quote: "We have further enhanced Falcon Mamba 7B by training on an additional 1.5 trillion tokens of high-quality data, resulting in Falcon3-Mamba-7B-Base."
+  post_training:
+    sft: Instruct models post-trained on 1.2M samples (STEM, conversations, code, safety, function calling); method details not stated.
+    facts:
+    - fact: Post-training data.
+      source: https://huggingface.co/tiiuae/Falcon3-7B-Instruct/raw/main/README.md
+      quote: "Postrained on 1.2 million samples of STEM, conversations, code, safety and function call data"
+  compute:
+    summary: 1024 H100 for 7B/10B/3B; 256 H100 for 1B.
+    facts:
+    - fact: 1B used 256 H100.
+      source: https://huggingface.co/tiiuae/Falcon3-1B-Base/raw/main/README.md
+      quote: "using 256 H100 GPU chips"
+evaluation_notes:
+  summary: Card benchmark tables are produced with EleutherAI lm-evaluation-harness.
+  facts:
+  - fact: lm-evaluation-harness.
+    source: https://huggingface.co/tiiuae/Falcon3-7B-Base/raw/main/README.md
+    quote: "We use lm-evaluation harness."
+sources:
+- https://huggingface.co/blog/falcon3
+- https://huggingface.co/tiiuae/Falcon3-7B-Base/raw/main/README.md
+- https://huggingface.co/tiiuae/Falcon3-10B-Base/raw/main/README.md
+- https://huggingface.co/tiiuae/Falcon3-3B-Base/raw/main/README.md
+- https://huggingface.co/tiiuae/Falcon3-1B-Base/raw/main/README.md
+- https://huggingface.co/tiiuae/Falcon3-7B-Instruct/raw/main/README.md

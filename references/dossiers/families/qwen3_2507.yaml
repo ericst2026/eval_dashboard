@@ -1,0 +1,104 @@
+# Family dossier: Qwen3-2507. Curated from fetched sources; every quote verified by scripts/reference-sources/dossiers.py check.
+family: Qwen3-2507
+organization: Alibaba Cloud (Qwen team)
+release_date:
+  value: 2025-07-21 (creation date of the Qwen3-235B-A22B-Instruct-2507 repository on Hugging Face; no announcement date was fetched)
+  source: https://huggingface.co/api/models/Qwen/Qwen3-235B-A22B-Instruct-2507
+  quote: '"createdAt":"2025-07-21T06:46:56.000Z"'
+license:
+  value: apache-2.0
+  source: https://huggingface.co/Qwen/Qwen3-235B-A22B-Instruct-2507/raw/main/README.md
+  quote: "license: apache-2.0"
+models: [Qwen3-235B-A22B-Instruct-2507, Qwen3-235B-A22B-Thinking-2507, Qwen3-30B-A3B-Instruct-2507, Qwen3-30B-A3B-Thinking-2507,
+  Qwen3-4B-Instruct-2507, Qwen3-4B-Thinking-2507]
+architecture:
+  summary: >-
+    Updated Qwen3 checkpoints (same architecture as Qwen3, see qwen3.yaml) split into separate non-thinking (Instruct-2507)
+    and thinking-only (Thinking-2507) models instead of one hybrid model. Native context 262,144 tokens; the 235B Instruct
+    card describes extension to ~1M tokens with Dual Chunk Attention and MInference sparse attention (techniques from the
+    Qwen2.5-1M report). No technical report for the 2507 update; facts come from the model cards.
+  facts:
+  - fact: Instruct-2507 is the updated non-thinking mode of Qwen3-235B-A22B.
+    source: https://huggingface.co/Qwen/Qwen3-235B-A22B-Instruct-2507/raw/main/README.md
+    quote: "We introduce the updated version of the Qwen3-235B-A22B non-thinking mode, named Qwen3-235B-A22B-Instruct-2507, featuring the following key enhancements:"
+  - fact: Instruct-2507 supports only non-thinking mode.
+    source: https://huggingface.co/Qwen/Qwen3-235B-A22B-Instruct-2507/raw/main/README.md
+    quote: "This model supports only non-thinking mode and does not generate <think></think> blocks in its output."
+  - fact: Thinking-2507 supports only thinking mode.
+    source: https://huggingface.co/Qwen/Qwen3-235B-A22B-Thinking-2507/raw/main/README.md
+    quote: "NOTE: This model supports only thinking mode."
+  - fact: Thinking-2507 scales thinking capability; increased thinking length.
+    source: https://huggingface.co/Qwen/Qwen3-235B-A22B-Thinking-2507/raw/main/README.md
+    quote: "NOTE: This version has an increased thinking length."
+  - fact: 235B-A22B - 235B total, 22B activated.
+    source: https://huggingface.co/Qwen/Qwen3-235B-A22B-Instruct-2507/raw/main/README.md
+    quote: "Number of Parameters: 235B in total and 22B activated"
+  - fact: 235B-A22B - 94 layers.
+    source: https://huggingface.co/Qwen/Qwen3-235B-A22B-Instruct-2507/raw/main/README.md
+    quote: "Number of Layers: 94"
+  - fact: 235B-A22B - GQA with 64 query heads and 4 KV heads.
+    source: https://huggingface.co/Qwen/Qwen3-235B-A22B-Instruct-2507/raw/main/README.md
+    quote: "Number of Attention Heads (GQA): 64 for Q and 4 for KV"
+  - fact: 128 experts with 8 activated.
+    source: https://huggingface.co/Qwen/Qwen3-235B-A22B-Instruct-2507/raw/main/README.md
+    quote: "Number of Activated Experts: 8"
+  - fact: 235B Instruct context 262,144 natively, extendable to 1,010,000 tokens.
+    source: https://huggingface.co/Qwen/Qwen3-235B-A22B-Instruct-2507/raw/main/README.md
+    quote: "Context Length: 262,144 natively and extendable up to 1,010,000 tokens"
+  - fact: Long-context extension uses Dual Chunk Attention.
+    source: https://huggingface.co/Qwen/Qwen3-235B-A22B-Instruct-2507/raw/main/README.md
+    quote: "Dual Chunk Attention (DCA): A length extrapolation method that splits long sequences into manageable chunks while preserving global coherence."
+  - fact: Long-context extension uses MInference sparse attention.
+    source: https://huggingface.co/Qwen/Qwen3-235B-A22B-Instruct-2507/raw/main/README.md
+    quote: "MInference: A sparse attention mechanism that reduces computational overhead by focusing on critical token interactions."
+  - fact: 30B-A3B - 30.5B total, 3.3B activated, 48 layers, 32 Q / 4 KV heads.
+    source: https://huggingface.co/Qwen/Qwen3-30B-A3B-Thinking-2507/raw/main/README.md
+    quote: "Number of Parameters: 30.5B in total and 3.3B activated"
+  - fact: 30B-A3B - GQA 32 query / 4 KV heads.
+    source: https://huggingface.co/Qwen/Qwen3-30B-A3B-Thinking-2507/raw/main/README.md
+    quote: "Number of Attention Heads (GQA): 32 for Q and 4 for KV"
+  - fact: 4B - 36 layers, GQA 32 query / 8 KV heads.
+    source: https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507/raw/main/README.md
+    quote: "Number of Attention Heads (GQA): 32 for Q and 8 for KV"
+  - fact: 4B - 4.0B parameters, 3.6B non-embedding.
+    source: https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507/raw/main/README.md
+    quote: "Number of Paramaters (Non-Embedding): 3.6B"
+  - fact: 4B / 30B models have 262,144-token native context.
+    source: https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507/raw/main/README.md
+    quote: "Context Length: 262,144 natively."
+training:
+  post_training:
+    summary: The cards state only that the models were further trained (pretraining & post-training) to improve reasoning, general ability and 256K long-context understanding; no recipe is published.
+    facts:
+    - fact: Thinking-2507 continued scaling of reasoning over three months.
+      source: https://huggingface.co/Qwen/Qwen3-235B-A22B-Thinking-2507/raw/main/README.md
+      quote: "Over the past three months, we have continued to scale the thinking capability of Qwen3-235B-A22B, improving both the quality and depth of reasoning."
+    - fact: Enhanced 256K long-context understanding.
+      source: https://huggingface.co/Qwen/Qwen3-235B-A22B-Instruct-2507/raw/main/README.md
+      quote: "Enhanced capabilities in 256K long-context understanding."
+evaluation_notes:
+  summary: >-
+    Recommended/used decoding: Instruct temperature 0.7, top-p 0.8, top-k 20, output 16,384 tokens; Thinking temperature
+    0.6, top-p 0.95, top-k 20, output 32,768 tokens (81,920 for hard reasoning/coding benchmarks).
+  facts:
+  - fact: Instruct sampling recommendation.
+    source: https://huggingface.co/Qwen/Qwen3-235B-A22B-Instruct-2507/raw/main/README.md
+    quote: "We suggest using Temperature=0.7, TopP=0.8, TopK=20, and MinP=0."
+  - fact: Instruct output length.
+    source: https://huggingface.co/Qwen/Qwen3-235B-A22B-Instruct-2507/raw/main/README.md
+    quote: "We recommend using an output length of 16,384 tokens for most queries, which is adequate for instruct models."
+  - fact: Thinking sampling recommendation.
+    source: https://huggingface.co/Qwen/Qwen3-235B-A22B-Thinking-2507/raw/main/README.md
+    quote: "We suggest using Temperature=0.6, TopP=0.95, TopK=20, and MinP=0."
+  - fact: Thinking benchmark output lengths.
+    source: https://huggingface.co/Qwen/Qwen3-235B-A22B-Thinking-2507/raw/main/README.md
+    quote: "For highly challenging tasks (including PolyMATH and all reasoning and coding tasks), we use an output length of 81,920 tokens."
+  - fact: 1M RULER evaluation with DCA enabled.
+    source: https://huggingface.co/Qwen/Qwen3-235B-A22B-Instruct-2507/raw/main/README.md
+    quote: "All models are evaluated with Dual Chunk Attention enabled."
+sources:
+- https://huggingface.co/Qwen/Qwen3-235B-A22B-Instruct-2507/raw/main/README.md
+- https://huggingface.co/Qwen/Qwen3-235B-A22B-Thinking-2507/raw/main/README.md
+- https://huggingface.co/Qwen/Qwen3-30B-A3B-Thinking-2507/raw/main/README.md
+- https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507/raw/main/README.md
+- https://huggingface.co/api/models/Qwen/Qwen3-235B-A22B-Instruct-2507

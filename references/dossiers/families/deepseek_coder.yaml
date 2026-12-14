@@ -1,0 +1,62 @@
+# Family dossier: DeepSeek-Coder (V1 and v1.5). Curated from fetched sources; every quote verified by scripts/reference-sources/dossiers.py check.
+family: DeepSeek-Coder
+organization: DeepSeek-AI
+release_date:
+  value: "2024-01-25 (technical report v1 submitted to arXiv; the weights were published earlier, date not stated in the fetched sources)"
+  source: https://arxiv.org/abs/2401.14196
+  quote: "[Submitted on 25 Jan 2024 (v1), last revised 26 Jan 2024 (this version, v2)]"
+license:
+  value: "Code: MIT; weights: DeepSeek Model License (permits commercial use)"
+  source: https://huggingface.co/deepseek-ai/deepseek-coder-6.7b-base/raw/main/README.md
+  quote: "The use of DeepSeek Coder models is subject to the Model License."
+  other:
+  - {fact: Permissive license with commercial use, source: https://arxiv.org/html/2401.14196, quote: "Furthermore, DeepSeek-Coder models are under a permissive license that allows for both research and unrestricted commercial use."}
+paper: {title: "DeepSeek-Coder: When the Large Language Model Meets Programming -- The Rise of Code Intelligence", url: "https://arxiv.org/abs/2401.14196"}
+models: [DeepSeek-Coder-1.3B-base, DeepSeek-Coder-1.3B-instruct, DeepSeek-Coder-6.7B-base, DeepSeek-Coder-6.7B-instruct, DeepSeek-Coder-33B-base, DeepSeek-Coder-33B-instruct, DeepSeek-Coder-7B-instruct-v1.5, deepseek-coder-1.3b-base, deepseek-coder-1.3b-instruct, deepseek-coder-6.7b-base, deepseek-coder-6.7b-instruct, deepseek-coder-33b-base, deepseek-coder-33b-instruct, deepseek-coder-7b-instruct-v1.5]
+architecture:
+  summary: >-
+    Dense decoder-only Transformers (1.3B, 6.7B, 33B) with RoPE; the 33B model uses GQA with group size 8. BPE tokenizer
+    with a 32,000 vocabulary. Context window 16K, obtained by linear RoPE scaling (factor 1 -> 4, base 10000 -> 100000).
+    DeepSeek-Coder-v1.5 7B is instead continued from DeepSeek-LLM-7B Base with next-token prediction only at 4K context.
+  facts:
+  - {fact: Sizes 1.3B-33B trained from scratch on 2T tokens, source: https://arxiv.org/html/2401.14196, quote: "To address this, we introduce the DeepSeek-Coder series, a range of open-source code models with sizes from 1.3B to 33B, trained from scratch on 2 trillion tokens."}
+  - {fact: Decoder-only Transformer with RoPE, source: https://arxiv.org/html/2401.14196, quote: "Each model is a decoder-only Transformer, incorporating Rotary Position Embedding (RoPE) as described by Su et al."}
+  - {fact: 33B uses GQA with group size 8, source: https://arxiv.org/html/2401.14196, quote: "Notably, the DeepSeek 33B model integrates Grouped-Query-Attention (GQA) with a group size of 8, enhancing both training and inference efficiency."}
+  - {fact: BPE tokenizer, vocabulary 32,000, source: https://arxiv.org/html/2401.14196, quote: "Ultimately, we utilize a tokenizer configured with a vocabulary size of 32,000."}
+  - {fact: Context 16K, source: https://arxiv.org/html/2401.14196, quote: "A significant advancement is the extension of the models’ context window to 16,384 tokens, thereby greatly improving their effectiveness in handling extensive code generation tasks."}
+  - {fact: "Linear RoPE scaling: factor 4, base 100000", source: https://arxiv.org/html/2401.14196, quote: "we employed a linear scaling strategy, increasing the scaling factor from 1 to 4 and altering the base frequency from 10000 to 100000 ."}
+  - {fact: v1.5 7B continued from DeepSeek-LLM-7B Base on 2T tokens, source: https://arxiv.org/html/2401.14196, quote: "we perform additional pre-training from the general language model DeepSeek-LLM-7B Base (DeepSeek-AI, 2024) on 2 trillion tokens, resulting in DeepSeek-Coder-v1.5 7B."}
+  - {fact: v1.5 uses next-token prediction only, 4K context, source: https://arxiv.org/html/2401.14196, quote: "Unlike DeepSeek-Coder, DeepSeek-Coder-v1.5 employs solely a next token prediction objective with a 4K context length during its pre-training phase."}
+training:
+  pretraining:
+    tokens: 2T
+    data: "87% source code, 10% English code-related natural language, 3% Chinese natural language; GitHub repositories created before Feb 2023, 87 languages; repository-level organisation (dependency parsing) and repo-level near-deduplication."
+    stages: Next-token prediction + FIM (PSM) objective, 16K window.
+    facts:
+    - {fact: Data composition, source: https://arxiv.org/html/2401.14196, quote: "The training dataset of DeepSeek-Coder is composed of 87% source code, 10% English code-related natural language corpus, and 3% code-unrelated Chinese natural language corpus."}
+    - {fact: GitHub repos before Feb 2023, 87 languages, source: https://arxiv.org/html/2401.14196, quote: "We collect public repositories created before February 2023 on GitHub and retain only 87 programming languages, as listed in Table 1."}
+    - {fact: Repository-level data construction, source: https://arxiv.org/html/2401.14196, quote: "We make the first attempt to incorporate repository-level data construction during the pre-training phase of our models."}
+    - {fact: Repo-level deduplication, source: https://arxiv.org/html/2401.14196, quote: "We perform deduplication at the repository level of code, rather than at the file level, as the latter approach may filter out certain files within a repository, potentially disrupting the structure of the repository."}
+    - {fact: FIM objective, source: https://arxiv.org/html/2401.14196, quote: "In addition to employing the next token prediction loss during pre-training, we have also incorporated the Fill-In-Middle (FIM) approach (Li et al., 2023; Bavarian et al., 2022)."}
+    - {fact: Project-level corpus, 16K window, fill-in-the-blank, source: https://huggingface.co/deepseek-ai/deepseek-coder-6.7b-base/raw/main/README.md, quote: "Each model is pre-trained on project-level code corpus by employing a window size of 16K and a extra fill-in-the-blank task, to support project-level code completion and infilling."}
+  post_training:
+    sft: "Instruction tuning on Alpaca-format instruction data, <|EOT|> turn delimiter, 2B tokens total (batch 4M tokens)."
+    facts:
+    - {fact: Instruct models via instruction fine-tuning, source: https://arxiv.org/html/2401.14196, quote: "We develop DeepSeek-Coder-Instruct by enhancing the DeepSeek-Coder-Base through instruction-based fine-tuning using high-quality data."}
+    - {fact: Alpaca instruction format, source: https://arxiv.org/html/2401.14196, quote: "This data comprises helpful and impartial human instructions, structured by the Alpaca Instruction format (Taori et al., 2023)."}
+    - {fact: 2B tokens of instruction tuning, source: https://arxiv.org/html/2401.14196, quote: "We also use a batch size of 4M tokens and 2B tokens in total."}
+  compute:
+    summary: NVIDIA A100 and H800 clusters.
+    facts:
+    - {fact: A100 and H800 clusters, source: https://arxiv.org/html/2401.14196, quote: "Our experiments utilize clusters outfitted with NVIDIA A100 and H800 GPUs."}
+datasets:
+- {name: DeepSeek-Coder GitHub corpus, description: "Public GitHub repositories (pre Feb 2023), 87 languages, rule-filtered, dependency-parsed, repo-level deduplicated", source: https://arxiv.org/html/2401.14196, quote: "This process involves data crawling, rule-based filtering, dependency parsing, repository-level deduplication, and quality screening, as illustrated in Figure 2."}
+evaluation_notes:
+  summary: HumanEval zero-shot and MBPP few-shot with greedy decoding; baselines re-run with the same scripts and environment.
+  facts:
+  - {fact: HumanEval zero-shot, MBPP few-shot, source: https://arxiv.org/html/2401.14196, quote: "HumanEval consists of 164 hand-written Python problems that are validated using test cases to assess the code generated by a Code LLM in a zero-shot setting, while the MBPP benchmark includes 500 problems in a few-shot setting."}
+  - {fact: Greedy decoding and re-implemented baselines, source: https://arxiv.org/html/2401.14196, quote: "For both benchmarks, We adopted a greedy search approach and re-implemented the baseline results using the same script and environment for fair comparison."}
+sources:
+- https://arxiv.org/abs/2401.14196
+- https://arxiv.org/html/2401.14196
+- https://huggingface.co/deepseek-ai/deepseek-coder-6.7b-base/raw/main/README.md

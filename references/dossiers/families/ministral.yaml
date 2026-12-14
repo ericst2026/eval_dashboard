@@ -1,0 +1,63 @@
+# Family dossier: Ministral (les Ministraux, 2410). Curated from fetched sources; every quote verified by scripts/reference-sources/dossiers.py check.
+family: Ministral
+organization: Mistral AI
+release_date:
+  value: '2024-10-16'
+  source: https://mistral.ai/news/ministraux
+  quote: "October 16, 2024"
+license:
+  value: Mistral Research License (Ministral 8B Instruct weights)
+  source: https://huggingface.co/mistralai/Ministral-8B-Instruct-2410/raw/main/README.md
+  quote: "The Ministral-8B-Instruct-2410 Language Model is an instruct fine-tuned model significantly outperforming existing models of similar size, released under the Mistral Research License."
+models: [Ministral-3B-Base, Ministral-3B-Instruct, Ministral-8B-Base, Ministral-8B-Instruct-2410]
+architecture:
+  summary: >-
+    Dense decoder-only transformers for edge use. Ministral 8B: 36 layers, dim 4096, 32 heads / 8 KV heads (GQA), head_dim 128,
+    FFN hidden dim 12288, 131,072-token V3-Tekken vocabulary, 128k context with an interleaved (ragged 128k,32k,32k,32k)
+    sliding-window attention pattern.
+  facts:
+  - fact: Both models support up to 128k context; Ministral 8B uses interleaved sliding-window attention.
+    source: https://mistral.ai/news/ministraux
+    quote: "Both models support up to 128k context length (currently 32k on vLLM) and Ministral 8B has a special interleaved sliding-window attention pattern for faster and memory-efficient inference."
+  - fact: Trained with 128k context and interleaved sliding-window attention.
+    source: https://huggingface.co/mistralai/Ministral-8B-Instruct-2410/raw/main/README.md
+    quote: "Trained with a 128k context window with interleaved sliding-window attention"
+  - fact: 131k vocabulary, V3-Tekken tokenizer.
+    source: https://huggingface.co/mistralai/Ministral-8B-Instruct-2410/raw/main/README.md
+    quote: "Vocabulary size of 131k, using the V3-Tekken tokenizer"
+  - fact: Dense transformer.
+    source: https://huggingface.co/mistralai/Ministral-8B-Instruct-2410/raw/main/README.md
+    quote: "| Architecture | Dense Transformer |"
+  - fact: 8,019,808,256 parameters.
+    source: https://huggingface.co/mistralai/Ministral-8B-Instruct-2410/raw/main/README.md
+    quote: "| Parameters | 8,019,808,256 |"
+  - fact: 36 layers, 32 heads, dim 4096.
+    source: https://huggingface.co/mistralai/Ministral-8B-Instruct-2410/raw/main/README.md
+    quote: "| Layers | 36 | | Heads | 32 | | Dim | 4096 |"
+  - fact: 8 KV heads (GQA), FFN hidden dim 12288, head dim 128.
+    source: https://huggingface.co/mistralai/Ministral-8B-Instruct-2410/raw/main/README.md
+    quote: "| KV Heads (GQA) | 8 | | Hidden Dim | 12288 | | Head Dim | 128 |"
+  - fact: Attention pattern ragged (128k,32k,32k,32k).
+    source: https://huggingface.co/mistralai/Ministral-8B-Instruct-2410/raw/main/README.md
+    quote: "| Attention Pattern | Ragged (128k,32k,32k,32k) |"
+training:
+  pretraining:
+    data: Large proportion of multilingual and code data (token count not stated).
+    facts:
+    - fact: Trained on a large proportion of multilingual and code data.
+      source: https://huggingface.co/mistralai/Ministral-8B-Instruct-2410/raw/main/README.md
+      quote: "Trained on a large proportion of multilingual and code data"
+  post_training:
+    sft: not described
+evaluation_notes:
+  summary: All compared models were re-evaluated with Mistral's internal framework.
+  facts:
+  - fact: Baselines re-evaluated with an internal framework.
+    source: https://mistral.ai/news/ministraux
+    quote: "We re-evaluated all models with our internal framework for fair comparison."
+  - fact: The 8B weights are available for research use only.
+    source: https://mistral.ai/news/ministraux
+    quote: "are available for research use."
+sources:
+- https://mistral.ai/news/ministraux
+- https://huggingface.co/mistralai/Ministral-8B-Instruct-2410/raw/main/README.md

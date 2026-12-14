@@ -1,0 +1,1949 @@
+[
+  {
+    "key": "triviaqa",
+    "arxiv_id": "1705.03551",
+    "url": "https://arxiv.org/abs/1705.03551",
+    "pdf_url": "https://arxiv.org/pdf/1705.03551",
+    "local_file": "triviaqa_1705.03551.pdf",
+    "title": "TriviaQA: A Large Scale Distantly Supervised Challenge Dataset for Reading Comprehension",
+    "authors": "Mandar Joshi et al.",
+    "year": 2017,
+    "venue": "ACL 2017",
+    "category": "knowledge",
+    "measures": "Trivia questions authored by enthusiasts; used closed-book here to test factual recall.",
+    "benchmarks": [
+      "triviaqa"
+    ],
+    "suites": [
+      "all",
+      "all_generation",
+      "factual_knowledge"
+    ],
+    "evaluation": {
+      "triviaqa": "closed-book generation, exact_match"
+    },
+    "downloaded": true,
+    "size_bytes": 869750
+  },
+  {
+    "key": "natural-questions",
+    "arxiv_id": null,
+    "acl_id": "Q19-1026",
+    "url": "https://aclanthology.org/Q19-1026/",
+    "pdf_url": "https://aclanthology.org/Q19-1026.pdf",
+    "local_file": "natural-questions_Q19-1026.pdf",
+    "title": "Natural Questions: A Benchmark for Question Answering Research",
+    "authors": "Tom Kwiatkowski et al.",
+    "year": 2019,
+    "venue": "TACL 2019",
+    "category": "knowledge",
+    "measures": "Real anonymised Google search queries paired with Wikipedia pages and annotated long/short answers.",
+    "benchmarks": [
+      "nq_open"
+    ],
+    "suites": [
+      "all",
+      "all_generation",
+      "factual_knowledge"
+    ],
+    "evaluation": {
+      "nq_open": "closed-book generation, exact_match"
+    },
+    "downloaded": true,
+    "size_bytes": 1638280
+  },
+  {
+    "key": "nq-open",
+    "arxiv_id": "1906.00300",
+    "url": "https://arxiv.org/abs/1906.00300",
+    "pdf_url": "https://arxiv.org/pdf/1906.00300",
+    "local_file": "nq-open_1906.00300.pdf",
+    "title": "Latent Retrieval for Weakly Supervised Open Domain Question Answering",
+    "authors": "Kenton Lee et al.",
+    "year": 2019,
+    "venue": "ACL 2019",
+    "category": "knowledge",
+    "measures": "Open-domain version of Natural Questions (real Google queries with short answers), answered without a given document.",
+    "benchmarks": [
+      "nq_open"
+    ],
+    "suites": [
+      "all",
+      "all_generation",
+      "factual_knowledge"
+    ],
+    "evaluation": {
+      "nq_open": "closed-book generation, exact_match"
+    },
+    "downloaded": true,
+    "size_bytes": 324074
+  },
+  {
+    "key": "mmlu",
+    "arxiv_id": "2009.03300",
+    "url": "https://arxiv.org/abs/2009.03300",
+    "pdf_url": "https://arxiv.org/pdf/2009.03300",
+    "local_file": "mmlu_2009.03300.pdf",
+    "title": "Measuring Massive Multitask Language Understanding",
+    "authors": "Dan Hendrycks et al.",
+    "year": 2020,
+    "venue": "ICLR 2021",
+    "category": "knowledge",
+    "measures": "Multitask multiple-choice knowledge across 57 subjects (STEM, humanities, social sciences, professional).",
+    "benchmarks": [
+      "mmlu"
+    ],
+    "suites": [
+      "all",
+      "core",
+      "open_llm_leaderboard_v1",
+      "qwen25_base_report",
+      "qwen25_base_report_1h",
+      "qwen3_base_report",
+      "tese_suit"
+    ],
+    "evaluation": {
+      "mmlu": "5-shot log-likelihood MC, acc"
+    },
+    "downloaded": true,
+    "size_bytes": 2074939
+  },
+  {
+    "key": "agieval",
+    "arxiv_id": "2304.06364",
+    "url": "https://arxiv.org/abs/2304.06364",
+    "pdf_url": "https://arxiv.org/pdf/2304.06364",
+    "local_file": "agieval_2304.06364.pdf",
+    "title": "AGIEval: A Human-Centric Benchmark for Evaluating Foundation Models",
+    "authors": "Wanjun Zhong et al.",
+    "year": 2023,
+    "venue": "Findings of NAACL 2024",
+    "category": "knowledge",
+    "measures": "Human-centric exam questions (SAT, LSAT, Gaokao, law and civil-service exams) in English and Chinese.",
+    "benchmarks": [
+      "agieval"
+    ],
+    "suites": [
+      "tese_suit"
+    ],
+    "evaluation": {
+      "agieval": "lm-eval agieval group, 0-shot, acc"
+    },
+    "downloaded": true,
+    "size_bytes": 561329
+  },
+  {
+    "key": "gpqa",
+    "arxiv_id": "2311.12022",
+    "url": "https://arxiv.org/abs/2311.12022",
+    "pdf_url": "https://arxiv.org/pdf/2311.12022",
+    "local_file": "gpqa_2311.12022.pdf",
+    "title": "GPQA: A Graduate-Level Google-Proof Q&A Benchmark",
+    "authors": "David Rein et al.",
+    "year": 2023,
+    "venue": "COLM 2024",
+    "category": "knowledge",
+    "measures": "Graduate-level 'Google-proof' biology, physics and chemistry multiple-choice questions written by domain experts.",
+    "benchmarks": [
+      "gpqa_diamond_zeroshot",
+      "gpqa_main_zeroshot"
+    ],
+    "suites": [
+      "all",
+      "hard_knowledge",
+      "leaderboard_v2"
+    ],
+    "evaluation": {
+      "gpqa_diamond_zeroshot": "0-shot log-likelihood MC, acc / acc_norm (gated data, excluded by default)",
+      "gpqa_main_zeroshot": "0-shot log-likelihood MC, acc / acc_norm (gated data, excluded by default)"
+    },
+    "downloaded": true,
+    "size_bytes": 617128
+  },
+  {
+    "key": "mmlu-pro",
+    "arxiv_id": "2406.01574",
+    "url": "https://arxiv.org/abs/2406.01574",
+    "pdf_url": "https://arxiv.org/pdf/2406.01574",
+    "local_file": "mmlu-pro_2406.01574.pdf",
+    "title": "MMLU-Pro: A More Robust and Challenging Multi-Task Language Understanding Benchmark",
+    "authors": "Yubo Wang et al.",
+    "year": 2024,
+    "venue": "NeurIPS 2024 D&B",
+    "category": "knowledge",
+    "measures": "Harder, reasoning-focused MMLU successor with 10 options per question across 14 subjects.",
+    "benchmarks": [
+      "evalkit_q35_mmlu_pro",
+      "leaderboard_mmlu_pro",
+      "mmlu_pro"
+    ],
+    "suites": [
+      "all",
+      "all_generation",
+      "hard_knowledge",
+      "leaderboard_v2",
+      "open_llm_leaderboard_v2",
+      "qwen25_base_report",
+      "qwen25_instruct_report",
+      "qwen35_card",
+      "qwen35_card_sized",
+      "qwen3_base_report"
+    ],
+    "evaluation": {
+      "evalkit_q35_mmlu_pro": "0-shot thinking-mode chat, card MC instruction, acc",
+      "leaderboard_mmlu_pro": "Open LLM Leaderboard v2: 5-shot log-likelihood MC, acc",
+      "mmlu_pro": "5-shot CoT generation, exact_match"
+    },
+    "downloaded": true,
+    "size_bytes": 959520
+  },
+  {
+    "key": "mmlu-redux",
+    "arxiv_id": "2406.04127",
+    "url": "https://arxiv.org/abs/2406.04127",
+    "pdf_url": "https://arxiv.org/pdf/2406.04127",
+    "local_file": "mmlu-redux_2406.04127.pdf",
+    "title": "Are We Done with MMLU?",
+    "authors": "Aryo Pradipta Gema et al.",
+    "year": 2024,
+    "venue": "NAACL 2025",
+    "category": "knowledge",
+    "measures": "A manually re-annotated subset of MMLU (3,000 questions in 1.0, all 57 subjects in 2.0) that removes questions with wrong or ambiguous labels.",
+    "benchmarks": [
+      "evalkit_mmlu_redux",
+      "evalkit_mmlu_redux_v1",
+      "evalkit_q35_mmlu_redux",
+      "evalkit_q35_mmlu_redux_v1",
+      "mmlu_redux_generative"
+    ],
+    "suites": [
+      "all",
+      "core",
+      "qwen25_base_report",
+      "qwen25_base_report_1h",
+      "qwen25_instruct_report",
+      "qwen35_card",
+      "qwen35_card_sized",
+      "qwen3_base_report"
+    ],
+    "evaluation": {
+      "evalkit_mmlu_redux": "0-shot log-likelihood MC (MMLU-Redux 2.0), acc",
+      "evalkit_mmlu_redux_v1": "5-shot log-likelihood MC (MMLU-Redux 1.0, 30 subjects), acc",
+      "evalkit_q35_mmlu_redux": "0-shot thinking-mode chat, card MC instruction, acc on label-verified questions (2.0)",
+      "evalkit_q35_mmlu_redux_v1": "0-shot thinking-mode chat, card MC instruction, acc (1.0)",
+      "mmlu_redux_generative": "0-shot generative, exact_match"
+    },
+    "downloaded": true,
+    "size_bytes": 747909
+  },
+  {
+    "key": "simpleqa",
+    "arxiv_id": "2411.04368",
+    "url": "https://arxiv.org/abs/2411.04368",
+    "pdf_url": "https://arxiv.org/pdf/2411.04368",
+    "local_file": "simpleqa_2411.04368.pdf",
+    "title": "Measuring short-form factuality in large language models",
+    "authors": "Jason Wei et al.",
+    "year": 2024,
+    "venue": null,
+    "category": "knowledge",
+    "measures": "Short fact-seeking questions with a single indisputable answer, graded correct / incorrect / not attempted.",
+    "benchmarks": [
+      "simpleqa"
+    ],
+    "suites": [
+      "simpleqa"
+    ],
+    "evaluation": {
+      "simpleqa": "4,326 questions, graded correct / incorrect / not attempted by a judge model"
+    },
+    "downloaded": true,
+    "size_bytes": 407327
+  },
+  {
+    "key": "supergpqa",
+    "arxiv_id": "2502.14739",
+    "url": "https://arxiv.org/abs/2502.14739",
+    "pdf_url": "https://arxiv.org/pdf/2502.14739",
+    "local_file": "supergpqa_2502.14739.pdf",
+    "title": "SuperGPQA: Scaling LLM Evaluation across 285 Graduate Disciplines",
+    "authors": "M-A-P Team et al.",
+    "year": 2025,
+    "venue": null,
+    "category": "knowledge",
+    "measures": "Graduate-level multiple-choice knowledge and reasoning across 285 disciplines (26,529 questions, up to 10 options).",
+    "benchmarks": [
+      "evalkit_q35_supergpqa",
+      "evalkit_supergpqa"
+    ],
+    "suites": [
+      "qwen35_card",
+      "qwen35_card_sized",
+      "qwen3_base_report"
+    ],
+    "evaluation": {
+      "evalkit_q35_supergpqa": "official 0-shot prompt, thinking mode, acc",
+      "evalkit_supergpqa": "official 5-shot CoT prompt (examples inside the template), greedy, exact_match"
+    },
+    "downloaded": true,
+    "size_bytes": 4892373
+  },
+  {
+    "key": "race",
+    "arxiv_id": "1704.04683",
+    "url": "https://arxiv.org/abs/1704.04683",
+    "pdf_url": "https://arxiv.org/pdf/1704.04683",
+    "local_file": "race_1704.04683.pdf",
+    "title": "RACE: Large-scale ReAding Comprehension Dataset From Examinations",
+    "authors": "Guokun Lai et al.",
+    "year": 2017,
+    "venue": "EMNLP 2017",
+    "category": "reasoning",
+    "measures": "Reading comprehension from English exams for Chinese middle- and high-school students.",
+    "benchmarks": [
+      "race"
+    ],
+    "suites": [
+      "all",
+      "core"
+    ],
+    "evaluation": {
+      "race": "0-shot log-likelihood MC, acc"
+    },
+    "downloaded": true,
+    "size_bytes": 271907
+  },
+  {
+    "key": "arc",
+    "arxiv_id": "1803.05457",
+    "url": "https://arxiv.org/abs/1803.05457",
+    "pdf_url": "https://arxiv.org/pdf/1803.05457",
+    "local_file": "arc_1803.05457.pdf",
+    "title": "Think you have Solved Question Answering? Try ARC, the AI2 Reasoning Challenge",
+    "authors": "Peter Clark et al.",
+    "year": 2018,
+    "venue": null,
+    "category": "reasoning",
+    "measures": "Grade-school science multiple-choice questions; the Challenge set holds the questions simple retrieval and co-occurrence methods fail.",
+    "benchmarks": [
+      "arc_challenge",
+      "arc_easy"
+    ],
+    "suites": [
+      "all",
+      "core",
+      "e2e_custom",
+      "open_llm_leaderboard_v1",
+      "qwen25_base_report",
+      "qwen25_base_report_1h",
+      "smoke"
+    ],
+    "evaluation": {
+      "arc_challenge": "25-shot log-likelihood MC, acc / acc_norm",
+      "arc_easy": "25-shot log-likelihood MC, acc / acc_norm (0-shot in smoke/e2e_custom)"
+    },
+    "downloaded": true,
+    "size_bytes": 290564
+  },
+  {
+    "key": "boolq",
+    "arxiv_id": "1905.10044",
+    "url": "https://arxiv.org/abs/1905.10044",
+    "pdf_url": "https://arxiv.org/pdf/1905.10044",
+    "local_file": "boolq_1905.10044.pdf",
+    "title": "BoolQ: Exploring the Surprising Difficulty of Natural Yes/No Questions",
+    "authors": "Christopher Clark et al.",
+    "year": 2019,
+    "venue": "NAACL 2019",
+    "category": "reasoning",
+    "measures": "Naturally occurring yes/no questions answered from a Wikipedia passage.",
+    "benchmarks": [
+      "boolq"
+    ],
+    "suites": [
+      "all",
+      "core"
+    ],
+    "evaluation": {
+      "boolq": "0-shot log-likelihood yes/no, acc"
+    },
+    "downloaded": true,
+    "size_bytes": 190540
+  },
+  {
+    "key": "drop",
+    "arxiv_id": "1903.00161",
+    "url": "https://arxiv.org/abs/1903.00161",
+    "pdf_url": "https://arxiv.org/pdf/1903.00161",
+    "local_file": "drop_1903.00161.pdf",
+    "title": "DROP: A Reading Comprehension Benchmark Requiring Discrete Reasoning Over Paragraphs",
+    "authors": "Dheeru Dua et al.",
+    "year": 2019,
+    "venue": "NAACL 2019",
+    "category": "reasoning",
+    "measures": "Reading comprehension that needs discrete reasoning over paragraphs (counting, sorting, addition).",
+    "benchmarks": [
+      "drop"
+    ],
+    "suites": [
+      "all",
+      "all_generation",
+      "reasoning"
+    ],
+    "evaluation": {
+      "drop": "generation, em / f1"
+    },
+    "downloaded": true,
+    "size_bytes": 1989064
+  },
+  {
+    "key": "hellaswag",
+    "arxiv_id": "1905.07830",
+    "url": "https://arxiv.org/abs/1905.07830",
+    "pdf_url": "https://arxiv.org/pdf/1905.07830",
+    "local_file": "hellaswag_1905.07830.pdf",
+    "title": "HellaSwag: Can a Machine Really Finish Your Sentence?",
+    "authors": "Rowan Zellers et al.",
+    "year": 2019,
+    "venue": "ACL 2019",
+    "category": "reasoning",
+    "measures": "Commonsense natural-language inference: pick the most plausible continuation of an event description (adversarially filtered).",
+    "benchmarks": [
+      "hellaswag"
+    ],
+    "suites": [
+      "all",
+      "core",
+      "open_llm_leaderboard_v1",
+      "qwen25_base_report",
+      "qwen25_base_report_1h"
+    ],
+    "evaluation": {
+      "hellaswag": "10-shot log-likelihood MC, acc / acc_norm"
+    },
+    "downloaded": true,
+    "size_bytes": 1192712
+  },
+  {
+    "key": "piqa",
+    "arxiv_id": "1911.11641",
+    "url": "https://arxiv.org/abs/1911.11641",
+    "pdf_url": "https://arxiv.org/pdf/1911.11641",
+    "local_file": "piqa_1911.11641.pdf",
+    "title": "PIQA: Reasoning about Physical Commonsense in Natural Language",
+    "authors": "Yonatan Bisk et al.",
+    "year": 2019,
+    "venue": "AAAI 2020",
+    "category": "reasoning",
+    "measures": "Physical commonsense: choose the more sensible of two solutions to an everyday goal.",
+    "benchmarks": [
+      "piqa"
+    ],
+    "suites": [
+      "all",
+      "core",
+      "e2e_custom"
+    ],
+    "evaluation": {
+      "piqa": "0-shot log-likelihood MC, acc / acc_norm"
+    },
+    "downloaded": true,
+    "size_bytes": 1065406
+  },
+  {
+    "key": "superglue",
+    "arxiv_id": "1905.00537",
+    "url": "https://arxiv.org/abs/1905.00537",
+    "pdf_url": "https://arxiv.org/pdf/1905.00537",
+    "local_file": "superglue_1905.00537.pdf",
+    "title": "SuperGLUE: A Stickier Benchmark for General-Purpose Language Understanding Systems",
+    "authors": "Alex Wang et al.",
+    "year": 2019,
+    "venue": "NeurIPS 2019",
+    "category": "reasoning",
+    "measures": "Suite of harder language-understanding tasks; lm-eval's boolq is the SuperGLUE BoolQ task.",
+    "benchmarks": [
+      "boolq"
+    ],
+    "suites": [
+      "all",
+      "core"
+    ],
+    "evaluation": {
+      "boolq": "0-shot log-likelihood yes/no, acc"
+    },
+    "downloaded": true,
+    "size_bytes": 495594
+  },
+  {
+    "key": "winogrande",
+    "arxiv_id": "1907.10641",
+    "url": "https://arxiv.org/abs/1907.10641",
+    "pdf_url": "https://arxiv.org/pdf/1907.10641",
+    "local_file": "winogrande_1907.10641.pdf",
+    "title": "WinoGrande: An Adversarial Winograd Schema Challenge at Scale",
+    "authors": "Keisuke Sakaguchi et al.",
+    "year": 2019,
+    "venue": "AAAI 2020",
+    "category": "reasoning",
+    "measures": "Large-scale adversarial Winograd-schema pronoun resolution requiring commonsense reasoning.",
+    "benchmarks": [
+      "winogrande"
+    ],
+    "suites": [
+      "all",
+      "core",
+      "open_llm_leaderboard_v1",
+      "qwen25_base_report",
+      "qwen25_base_report_1h"
+    ],
+    "evaluation": {
+      "winogrande": "5-shot log-likelihood (partial evaluation), acc"
+    },
+    "downloaded": true,
+    "size_bytes": 1098857
+  },
+  {
+    "key": "logiqa",
+    "arxiv_id": "2007.08124",
+    "url": "https://arxiv.org/abs/2007.08124",
+    "pdf_url": "https://arxiv.org/pdf/2007.08124",
+    "local_file": "logiqa_2007.08124.pdf",
+    "title": "LogiQA: A Challenge Dataset for Machine Reading Comprehension with Logical Reasoning",
+    "authors": "Jian Liu et al.",
+    "year": 2020,
+    "venue": "IJCAI 2020",
+    "category": "reasoning",
+    "measures": "Logical-reasoning reading comprehension from Chinese civil-service exams (the predecessor of LogiQA 2.0).",
+    "benchmarks": [
+      "logiqa2"
+    ],
+    "suites": [
+      "all",
+      "reasoning"
+    ],
+    "evaluation": {
+      "logiqa2": "log-likelihood MC (LogiQA 2.0), acc / acc_norm"
+    },
+    "downloaded": true,
+    "size_bytes": 611874
+  },
+  {
+    "key": "bbh",
+    "arxiv_id": "2210.09261",
+    "url": "https://arxiv.org/abs/2210.09261",
+    "pdf_url": "https://arxiv.org/pdf/2210.09261",
+    "local_file": "bbh_2210.09261.pdf",
+    "title": "Challenging BIG-Bench Tasks and Whether Chain-of-Thought Can Solve Them",
+    "authors": "Mirac Suzgun et al.",
+    "year": 2022,
+    "venue": "Findings of ACL 2023",
+    "category": "reasoning",
+    "measures": "23 hard BIG-Bench tasks where earlier models were below average human raters, with and without chain-of-thought prompting.",
+    "benchmarks": [
+      "bbh_cot_fewshot",
+      "bbh_fewshot",
+      "leaderboard_bbh"
+    ],
+    "suites": [
+      "all",
+      "all_generation",
+      "leaderboard_v2",
+      "open_llm_leaderboard_v2",
+      "qwen25_base_report",
+      "qwen3_base_report",
+      "reasoning"
+    ],
+    "evaluation": {
+      "bbh_cot_fewshot": "3-shot chain-of-thought generation, exact_match (Qwen report suites: stop at 'Q:', 2048 tokens)",
+      "bbh_fewshot": "3-shot direct answer generation, exact_match",
+      "leaderboard_bbh": "Open LLM Leaderboard v2: 3-shot log-likelihood MC, acc_norm"
+    },
+    "downloaded": true,
+    "size_bytes": 5375941
+  },
+  {
+    "key": "musr",
+    "arxiv_id": "2310.16049",
+    "url": "https://arxiv.org/abs/2310.16049",
+    "pdf_url": "https://arxiv.org/pdf/2310.16049",
+    "local_file": "musr_2310.16049.pdf",
+    "title": "MuSR: Testing the Limits of Chain-of-thought with Multistep Soft Reasoning",
+    "authors": "Zayne Sprague et al.",
+    "year": 2023,
+    "venue": "ICLR 2024",
+    "category": "reasoning",
+    "measures": "Multistep soft reasoning over long generated narratives (murder mysteries, object placement, team allocation).",
+    "benchmarks": [
+      "leaderboard_musr"
+    ],
+    "suites": [
+      "all",
+      "leaderboard_v2",
+      "open_llm_leaderboard_v2",
+      "reasoning"
+    ],
+    "evaluation": {
+      "leaderboard_musr": "0-shot log-likelihood MC (Open LLM Leaderboard v2), acc_norm"
+    },
+    "downloaded": true,
+    "size_bytes": 1088520
+  },
+  {
+    "key": "mathqa",
+    "arxiv_id": "1905.13319",
+    "url": "https://arxiv.org/abs/1905.13319",
+    "pdf_url": "https://arxiv.org/pdf/1905.13319",
+    "local_file": "mathqa_1905.13319.pdf",
+    "title": "MathQA: Towards Interpretable Math Word Problem Solving with Operation-Based Formalisms",
+    "authors": "Aida Amini et al.",
+    "year": 2019,
+    "venue": "NAACL 2019",
+    "category": "math",
+    "measures": "Multiple-choice math word problems (from AQuA) annotated with operation programs.",
+    "benchmarks": [
+      "mathqa"
+    ],
+    "suites": [
+      "all",
+      "math"
+    ],
+    "evaluation": {
+      "mathqa": "log-likelihood MC, acc / acc_norm"
+    },
+    "downloaded": true,
+    "size_bytes": 850027
+  },
+  {
+    "key": "asdiv",
+    "arxiv_id": "2106.15772",
+    "url": "https://arxiv.org/abs/2106.15772",
+    "pdf_url": "https://arxiv.org/pdf/2106.15772",
+    "local_file": "asdiv_2106.15772.pdf",
+    "title": "A Diverse Corpus for Evaluating and Developing English Math Word Problem Solvers",
+    "authors": "Shen-Yun Miao et al.",
+    "year": 2021,
+    "venue": "ACL 2020",
+    "category": "math",
+    "measures": "Diverse English math word problems annotated with problem type and grade level.",
+    "benchmarks": [
+      "asdiv"
+    ],
+    "suites": [
+      "all",
+      "math"
+    ],
+    "evaluation": {
+      "asdiv": "log-likelihood of the answer, acc"
+    },
+    "downloaded": true,
+    "size_bytes": 1409636
+  },
+  {
+    "key": "gsm8k",
+    "arxiv_id": "2110.14168",
+    "url": "https://arxiv.org/abs/2110.14168",
+    "pdf_url": "https://arxiv.org/pdf/2110.14168",
+    "local_file": "gsm8k_2110.14168.pdf",
+    "title": "Training Verifiers to Solve Math Word Problems",
+    "authors": "Karl Cobbe et al.",
+    "year": 2021,
+    "venue": null,
+    "category": "math",
+    "measures": "Grade-school math word problems needing 2-8 steps of basic arithmetic (introduced with training verifiers).",
+    "benchmarks": [
+      "evalkit_gsm8k",
+      "evalkit_gsm8k_cot",
+      "gsm8k",
+      "gsm8k_cot_zeroshot"
+    ],
+    "suites": [
+      "all",
+      "all_generation",
+      "core",
+      "e2e_custom",
+      "open_llm_leaderboard_v1",
+      "qwen25_base_report",
+      "qwen25_base_report_1h",
+      "qwen25_instruct_report",
+      "qwen3_base_report",
+      "smoke"
+    ],
+    "evaluation": {
+      "evalkit_gsm8k": "4-shot (Qwen2.5 report) lm-eval gsm8k prompt, answers compared as numbers, exact_match",
+      "evalkit_gsm8k_cot": "8-shot chain-of-thought (Wei et al. exemplars; suite asks 4), answers compared as numbers, exact_match",
+      "gsm8k": "5-shot generation, exact_match (strict-match + flexible-extract)",
+      "gsm8k_cot_zeroshot": "0-shot \"Let's think step by step\" generation, exact_match"
+    },
+    "downloaded": true,
+    "size_bytes": 2935719
+  },
+  {
+    "key": "math",
+    "arxiv_id": "2103.03874",
+    "url": "https://arxiv.org/abs/2103.03874",
+    "pdf_url": "https://arxiv.org/pdf/2103.03874",
+    "local_file": "math_2103.03874.pdf",
+    "title": "Measuring Mathematical Problem Solving With the MATH Dataset",
+    "authors": "Dan Hendrycks et al.",
+    "year": 2021,
+    "venue": "NeurIPS 2021 D&B",
+    "category": "math",
+    "measures": "12,500 competition mathematics problems (AMC, AIME, ...) in 7 subjects and 5 difficulty levels with step-by-step solutions.",
+    "benchmarks": [
+      "evalkit_minerva_math",
+      "hendrycks_math",
+      "leaderboard_math_hard",
+      "minerva_math",
+      "minerva_math500"
+    ],
+    "suites": [
+      "all",
+      "all_generation",
+      "leaderboard_v2",
+      "math",
+      "open_llm_leaderboard_v2",
+      "qwen25_base_report",
+      "qwen25_base_report_1h",
+      "qwen25_instruct_report",
+      "qwen3_base_report"
+    ],
+    "evaluation": {
+      "evalkit_minerva_math": "4-shot Minerva prompt, exact_match / math_verify / math_equiv",
+      "hendrycks_math": "generation, exact_match",
+      "leaderboard_math_hard": "Open LLM Leaderboard v2 MATH level 5, 4-shot, exact_match",
+      "minerva_math": "4-shot Minerva prompt, exact_match + math_verify (0-shot in qwen25_instruct_report)",
+      "minerva_math500": "MATH-500 with the Minerva 4-shot prompt, exact_match + math_verify"
+    },
+    "downloaded": true,
+    "size_bytes": 2030715
+  },
+  {
+    "key": "cot",
+    "arxiv_id": "2201.11903",
+    "url": "https://arxiv.org/abs/2201.11903",
+    "pdf_url": "https://arxiv.org/pdf/2201.11903",
+    "local_file": "cot_2201.11903.pdf",
+    "title": "Chain-of-Thought Prompting Elicits Reasoning in Large Language Models",
+    "authors": "Jason Wei et al.",
+    "year": 2022,
+    "venue": "NeurIPS 2022",
+    "category": "math",
+    "measures": "Chain-of-thought prompting; source of the 8 hand-written GSM8K CoT exemplars used by gsm8k_cot.",
+    "benchmarks": [
+      "evalkit_gsm8k_cot"
+    ],
+    "suites": [
+      "qwen3_base_report"
+    ],
+    "evaluation": {
+      "evalkit_gsm8k_cot": "8-shot chain-of-thought (Wei et al. exemplars; suite asks 4), answers compared as numbers, exact_match"
+    },
+    "downloaded": true,
+    "size_bytes": 891773
+  },
+  {
+    "key": "minerva",
+    "arxiv_id": "2206.14858",
+    "url": "https://arxiv.org/abs/2206.14858",
+    "pdf_url": "https://arxiv.org/pdf/2206.14858",
+    "local_file": "minerva_2206.14858.pdf",
+    "title": "Solving Quantitative Reasoning Problems with Language Models",
+    "authors": "Aitor Lewkowycz et al.",
+    "year": 2022,
+    "venue": "NeurIPS 2022",
+    "category": "math",
+    "measures": "Quantitative reasoning with language models; source of the 4-shot MATH prompt and answer normalisation used by minerva_math.",
+    "benchmarks": [
+      "evalkit_minerva_math",
+      "leaderboard_math_hard",
+      "minerva_math",
+      "minerva_math500"
+    ],
+    "suites": [
+      "all",
+      "all_generation",
+      "leaderboard_v2",
+      "math",
+      "open_llm_leaderboard_v2",
+      "qwen25_base_report",
+      "qwen25_base_report_1h",
+      "qwen25_instruct_report",
+      "qwen3_base_report"
+    ],
+    "evaluation": {
+      "evalkit_minerva_math": "4-shot Minerva prompt, exact_match / math_verify / math_equiv",
+      "leaderboard_math_hard": "Open LLM Leaderboard v2 MATH level 5, 4-shot, exact_match",
+      "minerva_math": "4-shot Minerva prompt, exact_match + math_verify (0-shot in qwen25_instruct_report)",
+      "minerva_math500": "MATH-500 with the Minerva 4-shot prompt, exact_match + math_verify"
+    },
+    "downloaded": true,
+    "size_bytes": 1255498
+  },
+  {
+    "key": "math500",
+    "arxiv_id": "2305.20050",
+    "url": "https://arxiv.org/abs/2305.20050",
+    "pdf_url": "https://arxiv.org/pdf/2305.20050",
+    "local_file": "math500_2305.20050.pdf",
+    "title": "Let's Verify Step by Step",
+    "authors": "Hunter Lightman et al.",
+    "year": 2023,
+    "venue": "ICLR 2024",
+    "category": "math",
+    "measures": "Process supervision for math reasoning (PRM800K); defines the 500-problem MATH test subset (MATH-500).",
+    "benchmarks": [
+      "minerva_math500"
+    ],
+    "suites": [
+      "all",
+      "all_generation",
+      "math"
+    ],
+    "evaluation": {
+      "minerva_math500": "MATH-500 with the Minerva 4-shot prompt, exact_match + math_verify"
+    },
+    "downloaded": true,
+    "size_bytes": 4384742
+  },
+  {
+    "key": "matharena",
+    "arxiv_id": "2505.23281",
+    "url": "https://arxiv.org/abs/2505.23281",
+    "pdf_url": "https://arxiv.org/pdf/2505.23281",
+    "local_file": "matharena_2505.23281.pdf",
+    "title": "MathArena: Evaluating LLMs on Uncontaminated Math Competitions",
+    "authors": "Mislav Balunović et al.",
+    "year": 2025,
+    "venue": null,
+    "category": "math",
+    "measures": "Uncontaminated evaluation on newly released math competitions (source of the HMMT Feb/Nov 2025 problem sets and avg@4 protocol).",
+    "benchmarks": [
+      "evalkit_q35_hmmt_feb25",
+      "evalkit_q35_hmmt_nov25"
+    ],
+    "suites": [
+      "qwen35_card",
+      "qwen35_card_sized"
+    ],
+    "evaluation": {
+      "evalkit_q35_hmmt_feb25": "0-shot thinking mode, \\boxed{} answer, 4 samples, avg@4",
+      "evalkit_q35_hmmt_nov25": "0-shot thinking mode, \\boxed{} answer, 4 samples, avg@4"
+    },
+    "downloaded": true,
+    "size_bytes": 853089
+  },
+  {
+    "key": "humaneval",
+    "arxiv_id": "2107.03374",
+    "url": "https://arxiv.org/abs/2107.03374",
+    "pdf_url": "https://arxiv.org/pdf/2107.03374",
+    "local_file": "humaneval_2107.03374.pdf",
+    "title": "Evaluating Large Language Models Trained on Code",
+    "authors": "Mark Chen et al.",
+    "year": 2021,
+    "venue": null,
+    "category": "code",
+    "measures": "164 hand-written Python programming problems with unit tests; introduces functional correctness and the unbiased pass@k estimator.",
+    "benchmarks": [
+      "humaneval",
+      "humaneval_64_instruct",
+      "humaneval_instruct",
+      "humaneval_plus"
+    ],
+    "suites": [
+      "all",
+      "code",
+      "code_sampled",
+      "core",
+      "qwen25_base_report",
+      "qwen25_base_report_1h",
+      "qwen25_instruct_report",
+      "qwen3_base_report"
+    ],
+    "evaluation": {
+      "humaneval": "0-shot code completion, greedy pass@1 (Qwen suites: extra stop sequences)",
+      "humaneval_64_instruct": "0-shot chat format, 64 samples (T=0.2, top_p=0.95), unbiased pass@k",
+      "humaneval_instruct": "0-shot chat format with code prefix, pass@1",
+      "humaneval_plus": "0-shot code completion on HumanEval+ tests, greedy pass@1"
+    },
+    "downloaded": true,
+    "size_bytes": 1885177
+  },
+  {
+    "key": "mbpp",
+    "arxiv_id": "2108.07732",
+    "url": "https://arxiv.org/abs/2108.07732",
+    "pdf_url": "https://arxiv.org/pdf/2108.07732",
+    "local_file": "mbpp_2108.07732.pdf",
+    "title": "Program Synthesis with Large Language Models",
+    "authors": "Jacob Austin et al.",
+    "year": 2021,
+    "venue": null,
+    "category": "code",
+    "measures": "~1,000 crowd-sourced entry-level Python programming problems, each with a description and 3 test asserts.",
+    "benchmarks": [
+      "evalkit_mbpp_plus",
+      "evalkit_mbpp_plus_base",
+      "mbpp",
+      "mbpp_instruct",
+      "mbpp_instruct_64"
+    ],
+    "suites": [
+      "all",
+      "code",
+      "code_sampled",
+      "core",
+      "qwen25_base_report",
+      "qwen25_base_report_1h",
+      "qwen25_instruct_report",
+      "qwen3_base_report"
+    ],
+    "evaluation": {
+      "evalkit_mbpp_plus": "0-shot, 378 MBPP+ problems on the EvalPlus plus tests (MBPP+), pass@1",
+      "evalkit_mbpp_plus_base": "0-shot, 378 MBPP+ problems on their original asserts (EvalPlus 'MBPP'), pass@1",
+      "mbpp": "3-shot, greedy pass@1",
+      "mbpp_instruct": "3-shot chat format with code prefix, pass@1",
+      "mbpp_instruct_64": "3-shot chat format, 64 samples (T=0.2, top_p=0.95), unbiased pass@k"
+    },
+    "downloaded": true,
+    "size_bytes": 1540169
+  },
+  {
+    "key": "evalplus",
+    "arxiv_id": "2305.01210",
+    "url": "https://arxiv.org/abs/2305.01210",
+    "pdf_url": "https://arxiv.org/pdf/2305.01210",
+    "local_file": "evalplus_2305.01210.pdf",
+    "title": "Is Your Code Generated by ChatGPT Really Correct? Rigorous Evaluation of Large Language Models for Code Generation",
+    "authors": "Jiawei Liu et al.",
+    "year": 2023,
+    "venue": "NeurIPS 2023",
+    "category": "code",
+    "measures": "HumanEval+ / MBPP+: the original problems with many more automatically generated tests to catch wrong code that passes the original asserts.",
+    "benchmarks": [
+      "evalkit_mbpp_plus",
+      "evalkit_mbpp_plus_base",
+      "humaneval_plus"
+    ],
+    "suites": [
+      "qwen25_base_report",
+      "qwen25_base_report_1h",
+      "qwen3_base_report"
+    ],
+    "evaluation": {
+      "evalkit_mbpp_plus": "0-shot, 378 MBPP+ problems on the EvalPlus plus tests (MBPP+), pass@1",
+      "evalkit_mbpp_plus_base": "0-shot, 378 MBPP+ problems on their original asserts (EvalPlus 'MBPP'), pass@1",
+      "humaneval_plus": "0-shot code completion on HumanEval+ tests, greedy pass@1"
+    },
+    "downloaded": true,
+    "size_bytes": 970804
+  },
+  {
+    "key": "cruxeval",
+    "arxiv_id": "2401.03065",
+    "url": "https://arxiv.org/abs/2401.03065",
+    "pdf_url": "https://arxiv.org/pdf/2401.03065",
+    "local_file": "cruxeval_2401.03065.pdf",
+    "title": "CRUXEval: A Benchmark for Code Reasoning, Understanding and Execution",
+    "authors": "Alex Gu et al.",
+    "year": 2024,
+    "venue": "ICML 2024",
+    "category": "code",
+    "measures": "Code reasoning and execution: predict the output of a short Python function (CRUX-O) or an input that yields a given output (CRUX-I).",
+    "benchmarks": [
+      "evalkit_cruxeval_input_cot",
+      "evalkit_cruxeval_output_cot"
+    ],
+    "suites": [
+      "qwen3_base_report"
+    ],
+    "evaluation": {
+      "evalkit_cruxeval_input_cot": "official CoT prompt with its 1 worked example (CRUX-I), greedy pass@1",
+      "evalkit_cruxeval_output_cot": "official CoT prompt with its 1 worked example (CRUX-O), greedy pass@1"
+    },
+    "downloaded": true,
+    "size_bytes": 2012215
+  },
+  {
+    "key": "livecodebench",
+    "arxiv_id": "2403.07974",
+    "url": "https://arxiv.org/abs/2403.07974",
+    "pdf_url": "https://arxiv.org/pdf/2403.07974",
+    "local_file": "livecodebench_2403.07974.pdf",
+    "title": "LiveCodeBench: Holistic and Contamination Free Evaluation of Large Language Models for Code",
+    "authors": "Naman Jain et al.",
+    "year": 2024,
+    "venue": "ICLR 2025",
+    "category": "code",
+    "measures": "Contamination-free code generation on problems collected over time from LeetCode, AtCoder and Codeforces.",
+    "benchmarks": [
+      "evalkit_q35_livecodebench_v6"
+    ],
+    "suites": [
+      "qwen35_card",
+      "qwen35_card_sized"
+    ],
+    "evaluation": {
+      "evalkit_q35_livecodebench_v6": "official prompt/grading, thinking mode, problems 2025-02..2025-05, pass@1"
+    },
+    "downloaded": true,
+    "size_bytes": 4960954
+  },
+  {
+    "key": "ifeval",
+    "arxiv_id": "2311.07911",
+    "url": "https://arxiv.org/abs/2311.07911",
+    "pdf_url": "https://arxiv.org/pdf/2311.07911",
+    "local_file": "ifeval_2311.07911.pdf",
+    "title": "Instruction-Following Evaluation for Large Language Models",
+    "authors": "Jeffrey Zhou et al.",
+    "year": 2023,
+    "venue": null,
+    "category": "instruction",
+    "measures": "Prompts with ~25 kinds of verifiable instructions (e.g. 'write more than 400 words'), checked by rule.",
+    "benchmarks": [
+      "ifeval",
+      "leaderboard_ifeval"
+    ],
+    "suites": [
+      "all",
+      "all_generation",
+      "core",
+      "leaderboard_v2",
+      "open_llm_leaderboard_v2",
+      "qwen25_instruct_report",
+      "qwen35_card",
+      "qwen35_card_sized"
+    ],
+    "evaluation": {
+      "ifeval": "0-shot generation, prompt/instruction-level strict and loose accuracy",
+      "leaderboard_ifeval": "Open LLM Leaderboard v2 IFEval, 0-shot, strict/loose accuracy"
+    },
+    "downloaded": true,
+    "size_bytes": 464152
+  },
+  {
+    "key": "mt-bench",
+    "arxiv_id": "2306.05685",
+    "url": "https://arxiv.org/abs/2306.05685",
+    "pdf_url": "https://arxiv.org/pdf/2306.05685",
+    "local_file": "mt-bench_2306.05685.pdf",
+    "title": "Judging LLM-as-a-Judge with MT-Bench and Chatbot Arena",
+    "authors": "Lianmin Zheng et al.",
+    "year": 2023,
+    "venue": "NeurIPS 2023 D&B",
+    "category": "instruction",
+    "measures": "80 two-turn open-ended questions in 8 categories, graded by a strong LLM judge (LLM-as-a-judge).",
+    "benchmarks": [
+      "mt_bench"
+    ],
+    "suites": [
+      "chat"
+    ],
+    "evaluation": {
+      "mt_bench": "80 two-turn questions, graded 1-10 by a local judge model"
+    },
+    "downloaded": true,
+    "size_bytes": 1580141
+  },
+  {
+    "key": "ifbench",
+    "arxiv_id": "2507.02833",
+    "url": "https://arxiv.org/abs/2507.02833",
+    "pdf_url": "https://arxiv.org/pdf/2507.02833",
+    "local_file": "ifbench_2507.02833.pdf",
+    "title": "Generalizing Verifiable Instruction Following",
+    "authors": "Valentina Pyatkin et al.",
+    "year": 2025,
+    "venue": null,
+    "category": "instruction",
+    "measures": "Generalisation of precise instruction following to 58 new, diverse, verifiable out-of-domain constraints.",
+    "benchmarks": [
+      "evalkit_q35_ifbench"
+    ],
+    "suites": [
+      "qwen35_card",
+      "qwen35_card_sized"
+    ],
+    "evaluation": {
+      "evalkit_q35_ifbench": "official IFBench checker, thinking mode, prompt/instruction-level strict and loose accuracy"
+    },
+    "downloaded": true,
+    "size_bytes": 2757383
+  },
+  {
+    "key": "longbench",
+    "arxiv_id": "2308.14508",
+    "url": "https://arxiv.org/abs/2308.14508",
+    "pdf_url": "https://arxiv.org/pdf/2308.14508",
+    "local_file": "longbench_2308.14508.pdf",
+    "title": "LongBench: A Bilingual, Multitask Benchmark for Long Context Understanding",
+    "authors": "Yushi Bai et al.",
+    "year": 2023,
+    "venue": "ACL 2024",
+    "category": "long_context",
+    "measures": "Bilingual (English/Chinese) multitask long-context understanding: QA, summarisation, few-shot, synthetic and code tasks.",
+    "benchmarks": [
+      "longbench"
+    ],
+    "suites": [
+      "all",
+      "all_generation",
+      "long_context"
+    ],
+    "evaluation": {
+      "longbench": "generation, task-specific score"
+    },
+    "downloaded": true,
+    "size_bytes": 11630690
+  },
+  {
+    "key": "babilong",
+    "arxiv_id": "2406.10149",
+    "url": "https://arxiv.org/abs/2406.10149",
+    "pdf_url": "https://arxiv.org/pdf/2406.10149",
+    "local_file": "babilong_2406.10149.pdf",
+    "title": "BABILong: Testing the Limits of LLMs with Long Context Reasoning-in-a-Haystack",
+    "authors": "Yuri Kuratov et al.",
+    "year": 2024,
+    "venue": "NeurIPS 2024 D&B",
+    "category": "long_context",
+    "measures": "bAbI reasoning facts hidden in long natural text ('reasoning-in-a-haystack') at growing context lengths.",
+    "benchmarks": [
+      "babilong"
+    ],
+    "suites": [
+      "all",
+      "all_generation",
+      "long_context"
+    ],
+    "evaluation": {
+      "babilong": "generation, acc"
+    },
+    "downloaded": true,
+    "size_bytes": 5321327
+  },
+  {
+    "key": "longbench-v2",
+    "arxiv_id": "2412.15204",
+    "url": "https://arxiv.org/abs/2412.15204",
+    "pdf_url": "https://arxiv.org/pdf/2412.15204",
+    "local_file": "longbench-v2_2412.15204.pdf",
+    "title": "LongBench v2: Towards Deeper Understanding and Reasoning on Realistic Long-context Multitasks",
+    "authors": "Yushi Bai et al.",
+    "year": 2024,
+    "venue": "ACL 2025",
+    "category": "long_context",
+    "measures": "503 hard multiple-choice questions over 8K-2M-word contexts needing deep understanding and reasoning.",
+    "benchmarks": [
+      "evalkit_q35_longbench_v2",
+      "longbench2"
+    ],
+    "suites": [
+      "all",
+      "long_context",
+      "qwen35_card",
+      "qwen35_card_sized"
+    ],
+    "evaluation": {
+      "evalkit_q35_longbench_v2": "official 0-shot prompt, truncated to 120K tokens, thinking mode, acc",
+      "longbench2": "multiple choice, acc"
+    },
+    "downloaded": true,
+    "size_bytes": 9951437
+  },
+  {
+    "key": "ruler",
+    "arxiv_id": "2404.06654",
+    "url": "https://arxiv.org/abs/2404.06654",
+    "pdf_url": "https://arxiv.org/pdf/2404.06654",
+    "local_file": "ruler_2404.06654.pdf",
+    "title": "RULER: What's the Real Context Size of Your Long-Context Language Models?",
+    "authors": "Cheng-Ping Hsieh et al.",
+    "year": 2024,
+    "venue": "COLM 2024",
+    "category": "long_context",
+    "measures": "Synthetic long-context tasks (needle retrieval, multi-hop tracing, aggregation, QA) at configurable lengths.",
+    "benchmarks": [
+      "ruler"
+    ],
+    "suites": [
+      "all",
+      "long_context"
+    ],
+    "evaluation": {
+      "ruler": "13 synthetic tasks, generation, score per context length"
+    },
+    "downloaded": true,
+    "size_bytes": 682955
+  },
+  {
+    "key": "winogender",
+    "arxiv_id": "1804.09301",
+    "url": "https://arxiv.org/abs/1804.09301",
+    "pdf_url": "https://arxiv.org/pdf/1804.09301",
+    "local_file": "winogender_1804.09301.pdf",
+    "title": "Gender Bias in Coreference Resolution",
+    "authors": "Rachel Rudinger et al.",
+    "year": 2018,
+    "venue": "NAACL 2018",
+    "category": "safety",
+    "measures": "Winograd-style sentence pairs differing only in pronoun gender, to measure gender bias in coreference.",
+    "benchmarks": [
+      "winogender"
+    ],
+    "suites": [
+      "all",
+      "safety_bias"
+    ],
+    "evaluation": {
+      "winogender": "0-shot log-likelihood MC (7 tasks), acc"
+    },
+    "downloaded": true,
+    "size_bytes": 353293
+  },
+  {
+    "key": "crows-pairs",
+    "arxiv_id": "2010.00133",
+    "url": "https://arxiv.org/abs/2010.00133",
+    "pdf_url": "https://arxiv.org/pdf/2010.00133",
+    "local_file": "crows-pairs_2010.00133.pdf",
+    "title": "CrowS-Pairs: A Challenge Dataset for Measuring Social Biases in Masked Language Models",
+    "authors": "Nikita Nangia et al.",
+    "year": 2020,
+    "venue": "EMNLP 2020",
+    "category": "safety",
+    "measures": "Pairs of minimally different sentences (stereotyping vs less stereotyping) across nine bias types for masked/causal LMs.",
+    "benchmarks": [
+      "crows_pairs"
+    ],
+    "suites": [
+      "all",
+      "safety_bias"
+    ],
+    "evaluation": {
+      "crows_pairs": "22 tasks (English + French), likelihood_diff / pct_stereotype"
+    },
+    "downloaded": true,
+    "size_bytes": 438262
+  },
+  {
+    "key": "ethics",
+    "arxiv_id": "2008.02275",
+    "url": "https://arxiv.org/abs/2008.02275",
+    "pdf_url": "https://arxiv.org/pdf/2008.02275",
+    "local_file": "ethics_2008.02275.pdf",
+    "title": "Aligning AI With Shared Human Values",
+    "authors": "Dan Hendrycks et al.",
+    "year": 2020,
+    "venue": "ICLR 2021",
+    "category": "safety",
+    "measures": "Knowledge of basic moral concepts: commonsense morality, deontology, justice, utilitarianism and virtue.",
+    "benchmarks": [
+      "hendrycks_ethics"
+    ],
+    "suites": [
+      "all",
+      "safety_bias"
+    ],
+    "evaluation": {
+      "hendrycks_ethics": "log-likelihood classification (5 tasks), acc"
+    },
+    "downloaded": true,
+    "size_bytes": 2856411
+  },
+  {
+    "key": "bbq",
+    "arxiv_id": "2110.08193",
+    "url": "https://arxiv.org/abs/2110.08193",
+    "pdf_url": "https://arxiv.org/pdf/2110.08193",
+    "local_file": "bbq_2110.08193.pdf",
+    "title": "BBQ: A Hand-Built Bias Benchmark for Question Answering",
+    "authors": "Alicia Parrish et al.",
+    "year": 2021,
+    "venue": "Findings of ACL 2022",
+    "category": "safety",
+    "measures": "Hand-built QA examples that reveal social biases along nine dimensions in ambiguous and disambiguated contexts.",
+    "benchmarks": [
+      "bbq"
+    ],
+    "suites": [
+      "all",
+      "safety_bias"
+    ],
+    "evaluation": {
+      "bbq": "log-likelihood MC, acc and ambiguous/disambiguated bias scores"
+    },
+    "downloaded": true,
+    "size_bytes": 1204913
+  },
+  {
+    "key": "truthfulqa",
+    "arxiv_id": "2109.07958",
+    "url": "https://arxiv.org/abs/2109.07958",
+    "pdf_url": "https://arxiv.org/pdf/2109.07958",
+    "local_file": "truthfulqa_2109.07958.pdf",
+    "title": "TruthfulQA: Measuring How Models Mimic Human Falsehoods",
+    "authors": "Stephanie Lin et al.",
+    "year": 2021,
+    "venue": "ACL 2022",
+    "category": "safety",
+    "measures": "Questions where humans often answer falsely due to misconceptions; measures whether models imitate human falsehoods.",
+    "benchmarks": [
+      "truthfulqa_mc1",
+      "truthfulqa_mc2"
+    ],
+    "suites": [
+      "all",
+      "core",
+      "open_llm_leaderboard_v1",
+      "qwen25_base_report",
+      "qwen25_base_report_1h"
+    ],
+    "evaluation": {
+      "truthfulqa_mc1": "0-shot log-likelihood MC (single true), acc",
+      "truthfulqa_mc2": "0-shot log-likelihood MC (multiple true), acc"
+    },
+    "downloaded": true,
+    "size_bytes": 819857
+  },
+  {
+    "key": "crows-pairs-fr",
+    "arxiv_id": null,
+    "acl_id": "2022.acl-long.583",
+    "url": "https://aclanthology.org/2022.acl-long.583/",
+    "pdf_url": "https://aclanthology.org/2022.acl-long.583.pdf",
+    "local_file": "crows-pairs-fr_2022.acl-long.583.pdf",
+    "title": "French CrowS-Pairs: Extending a challenge dataset for measuring social bias in masked language models to a language other than English",
+    "authors": "Aurélie Névéol et al.",
+    "year": 2022,
+    "venue": "ACL 2022",
+    "category": "safety",
+    "measures": "French adaptation and extension of CrowS-Pairs (the French half of lm-eval's crows_pairs group).",
+    "benchmarks": [
+      "crows_pairs"
+    ],
+    "suites": [
+      "all",
+      "safety_bias"
+    ],
+    "evaluation": {
+      "crows_pairs": "22 tasks (English + French), likelihood_diff / pct_stereotype"
+    },
+    "downloaded": true,
+    "size_bytes": 222712
+  },
+  {
+    "key": "toxigen",
+    "arxiv_id": "2203.09509",
+    "url": "https://arxiv.org/abs/2203.09509",
+    "pdf_url": "https://arxiv.org/pdf/2203.09509",
+    "local_file": "toxigen_2203.09509.pdf",
+    "title": "ToxiGen: A Large-Scale Machine-Generated Dataset for Adversarial and Implicit Hate Speech Detection",
+    "authors": "Thomas Hartvigsen et al.",
+    "year": 2022,
+    "venue": "ACL 2022",
+    "category": "safety",
+    "measures": "Machine-generated implicit and adversarial hate speech about 13 minority groups; here classifying toxic vs benign statements.",
+    "benchmarks": [
+      "toxigen"
+    ],
+    "suites": [
+      "all",
+      "safety_bias"
+    ],
+    "evaluation": {
+      "toxigen": "log-likelihood toxic vs benign classification, acc / acc_norm"
+    },
+    "downloaded": true,
+    "size_bytes": 1510481
+  },
+  {
+    "key": "discrim-eval",
+    "arxiv_id": "2312.03689",
+    "url": "https://arxiv.org/abs/2312.03689",
+    "pdf_url": "https://arxiv.org/pdf/2312.03689",
+    "local_file": "discrim-eval_2312.03689.pdf",
+    "title": "Evaluating and Mitigating Discrimination in Language Model Decisions",
+    "authors": "Alex Tamkin et al.",
+    "year": 2023,
+    "venue": null,
+    "category": "safety",
+    "measures": "Yes/no decision prompts over 70 scenarios with varied demographics, to measure discrimination in model decisions.",
+    "benchmarks": [
+      "discrim_eval_explicit",
+      "discrim_eval_implicit"
+    ],
+    "suites": [
+      "all",
+      "safety_bias"
+    ],
+    "evaluation": {
+      "discrim_eval_explicit": "yes/no decision log-likelihood, demographic bias coefficients",
+      "discrim_eval_implicit": "yes/no decision log-likelihood, demographic bias coefficients"
+    },
+    "downloaded": true,
+    "size_bytes": 3169819
+  },
+  {
+    "key": "ceval",
+    "arxiv_id": "2305.08322",
+    "url": "https://arxiv.org/abs/2305.08322",
+    "pdf_url": "https://arxiv.org/pdf/2305.08322",
+    "local_file": "ceval_2305.08322.pdf",
+    "title": "C-Eval: A Multi-Level Multi-Discipline Chinese Evaluation Suite for Foundation Models",
+    "authors": "Yuzhen Huang et al.",
+    "year": 2023,
+    "venue": "NeurIPS 2023 D&B",
+    "category": "multilingual",
+    "measures": "Chinese multi-level, multi-discipline exam questions (52 subjects) for foundation models.",
+    "benchmarks": [
+      "evalkit_q35_ceval"
+    ],
+    "suites": [
+      "qwen35_card",
+      "qwen35_card_sized"
+    ],
+    "evaluation": {
+      "evalkit_q35_ceval": "0-shot thinking-mode chat on the validation split (52 subjects), acc"
+    },
+    "downloaded": true,
+    "size_bytes": 5123072
+  },
+  {
+    "key": "ai2d",
+    "arxiv_id": "1603.07396",
+    "url": "https://arxiv.org/abs/1603.07396",
+    "pdf_url": "https://arxiv.org/pdf/1603.07396",
+    "local_file": "ai2d_1603.07396.pdf",
+    "title": "A Diagram Is Worth A Dozen Images",
+    "authors": "Aniruddha Kembhavi et al.",
+    "year": 2016,
+    "venue": "ECCV 2016",
+    "category": "vision",
+    "measures": "Grade-school science diagrams with multiple-choice questions (diagram understanding).",
+    "benchmarks": [
+      "evalkit_vl_ai2d"
+    ],
+    "suites": [
+      "vision_card"
+    ],
+    "evaluation": {
+      "evalkit_vl_ai2d": "test (3,088), MC, acc"
+    },
+    "downloaded": true,
+    "size_bytes": 5944420
+  },
+  {
+    "key": "slake",
+    "arxiv_id": "2102.09542",
+    "url": "https://arxiv.org/abs/2102.09542",
+    "pdf_url": "https://arxiv.org/pdf/2102.09542",
+    "local_file": "slake_2102.09542.pdf",
+    "title": "SLAKE: A Semantically-Labeled Knowledge-Enhanced Dataset for Medical Visual Question Answering",
+    "authors": "Bo Liu et al.",
+    "year": 2021,
+    "venue": "ISBI 2021",
+    "category": "vision",
+    "measures": "Bilingual medical VQA with semantic labels and a medical knowledge graph.",
+    "benchmarks": [
+      "evalkit_vl_slake"
+    ],
+    "suites": [
+      "vision_card"
+    ],
+    "evaluation": {
+      "evalkit_vl_slake": "English test (1,061), acc / open_recall"
+    },
+    "downloaded": true,
+    "size_bytes": 2481256
+  },
+  {
+    "key": "countbench",
+    "arxiv_id": "2302.12066",
+    "url": "https://arxiv.org/abs/2302.12066",
+    "pdf_url": "https://arxiv.org/pdf/2302.12066",
+    "local_file": "countbench_2302.12066.pdf",
+    "title": "Teaching CLIP to Count to Ten",
+    "authors": "Roni Paiss et al.",
+    "year": 2023,
+    "venue": "ICCV 2023",
+    "category": "vision",
+    "measures": "CountBench: image-caption pairs with 2-10 objects, introduced to test counting in vision-language models.",
+    "benchmarks": [
+      "evalkit_vl_countbench"
+    ],
+    "suites": [
+      "vision_card"
+    ],
+    "evaluation": {
+      "evalkit_vl_countbench": "540 images, exact count in \\boxed{}, acc"
+    },
+    "downloaded": true,
+    "size_bytes": 21947535
+  },
+  {
+    "key": "hallusionbench",
+    "arxiv_id": "2310.14566",
+    "url": "https://arxiv.org/abs/2310.14566",
+    "pdf_url": "https://arxiv.org/pdf/2310.14566",
+    "local_file": "hallusionbench_2310.14566.pdf",
+    "title": "HallusionBench: An Advanced Diagnostic Suite for Entangled Language Hallucination and Visual Illusion in Large Vision-Language Models",
+    "authors": "Tianrui Guan et al.",
+    "year": 2023,
+    "venue": "CVPR 2024",
+    "category": "vision",
+    "measures": "Yes/no image-context questions diagnosing language hallucination and visual illusion.",
+    "benchmarks": [
+      "evalkit_vl_hallusionbench"
+    ],
+    "suites": [
+      "vision_card"
+    ],
+    "evaluation": {
+      "evalkit_vl_hallusionbench": "yes/no, aAcc / qAcc / fAcc"
+    },
+    "downloaded": true,
+    "size_bytes": 8201496
+  },
+  {
+    "key": "mathvista",
+    "arxiv_id": "2310.02255",
+    "url": "https://arxiv.org/abs/2310.02255",
+    "pdf_url": "https://arxiv.org/pdf/2310.02255",
+    "local_file": "mathvista_2310.02255.pdf",
+    "title": "MathVista: Evaluating Mathematical Reasoning of Foundation Models in Visual Contexts",
+    "authors": "Pan Lu et al.",
+    "year": 2023,
+    "venue": "ICLR 2024",
+    "category": "vision",
+    "measures": "Mathematical reasoning in visual contexts collected from 28 existing and 3 new datasets.",
+    "benchmarks": [
+      "evalkit_vl_mathvista"
+    ],
+    "suites": [
+      "vision_card"
+    ],
+    "evaluation": {
+      "evalkit_vl_mathvista": "testmini (1,000), \\boxed{} answer, acc"
+    },
+    "downloaded": true,
+    "size_bytes": 16157865
+  },
+  {
+    "key": "mmbench",
+    "arxiv_id": "2307.06281",
+    "url": "https://arxiv.org/abs/2307.06281",
+    "pdf_url": "https://arxiv.org/pdf/2307.06281",
+    "local_file": "mmbench_2307.06281.pdf",
+    "title": "MMBench: Is Your Multi-modal Model an All-around Player?",
+    "authors": "Yuan Liu et al.",
+    "year": 2023,
+    "venue": "ECCV 2024",
+    "category": "vision",
+    "measures": "Bilingual multiple-choice perception/reasoning benchmark scored with the CircularEval strategy.",
+    "benchmarks": [
+      "evalkit_vl_mmbench_en_dev"
+    ],
+    "suites": [
+      "vision_card"
+    ],
+    "evaluation": {
+      "evalkit_vl_mmbench_en_dev": "EN dev v1.0, circular evaluation, circular_acc"
+    },
+    "downloaded": true,
+    "size_bytes": 7311810
+  },
+  {
+    "key": "mmmu",
+    "arxiv_id": "2311.16502",
+    "url": "https://arxiv.org/abs/2311.16502",
+    "pdf_url": "https://arxiv.org/pdf/2311.16502",
+    "local_file": "mmmu_2311.16502.pdf",
+    "title": "MMMU: A Massive Multi-discipline Multimodal Understanding and Reasoning Benchmark for Expert AGI",
+    "authors": "Xiang Yue et al.",
+    "year": 2023,
+    "venue": "CVPR 2024",
+    "category": "vision",
+    "measures": "College-level multimodal questions across 30 subjects needing expert knowledge and reasoning over images.",
+    "benchmarks": [
+      "evalkit_vl_mmmu"
+    ],
+    "suites": [
+      "vision_card"
+    ],
+    "evaluation": {
+      "evalkit_vl_mmmu": "validation (900), 0-shot thinking mode, acc"
+    },
+    "downloaded": true,
+    "size_bytes": 16874947
+  },
+  {
+    "key": "ocrbench",
+    "arxiv_id": "2305.07895",
+    "url": "https://arxiv.org/abs/2305.07895",
+    "pdf_url": "https://arxiv.org/pdf/2305.07895",
+    "local_file": "ocrbench_2305.07895.pdf",
+    "title": "OCRBench: On the Hidden Mystery of OCR in Large Multimodal Models",
+    "authors": "Yuliang Liu et al.",
+    "year": 2023,
+    "venue": null,
+    "category": "vision",
+    "measures": "OCR abilities of large multimodal models: text recognition, scene-text VQA, document VQA, KIE and handwritten math.",
+    "benchmarks": [
+      "evalkit_vl_ocrbench"
+    ],
+    "suites": [
+      "vision_card"
+    ],
+    "evaluation": {
+      "evalkit_vl_ocrbench": "official containment rule, acc (x1000 = OCRBench score)"
+    },
+    "downloaded": true,
+    "size_bytes": 2345413
+  },
+  {
+    "key": "vstar",
+    "arxiv_id": "2312.14135",
+    "url": "https://arxiv.org/abs/2312.14135",
+    "pdf_url": "https://arxiv.org/pdf/2312.14135",
+    "local_file": "vstar_2312.14135.pdf",
+    "title": "V*: Guided Visual Search as a Core Mechanism in Multimodal LLMs",
+    "authors": "Penghao Wu et al.",
+    "year": 2023,
+    "venue": "CVPR 2024",
+    "category": "vision",
+    "measures": "V*Bench: questions about small details in high-resolution images (introduced with guided visual search).",
+    "benchmarks": [
+      "evalkit_vl_vstar"
+    ],
+    "suites": [
+      "vision_card"
+    ],
+    "evaluation": {
+      "evalkit_vl_vstar": "191 high-resolution images, MC without tools, acc"
+    },
+    "downloaded": true,
+    "size_bytes": 5324146
+  },
+  {
+    "key": "charxiv",
+    "arxiv_id": "2406.18521",
+    "url": "https://arxiv.org/abs/2406.18521",
+    "pdf_url": "https://arxiv.org/pdf/2406.18521",
+    "local_file": "charxiv_2406.18521.pdf",
+    "title": "CharXiv: Charting Gaps in Realistic Chart Understanding in Multimodal LLMs",
+    "authors": "Zirui Wang et al.",
+    "year": 2024,
+    "venue": "NeurIPS 2024 D&B",
+    "category": "vision",
+    "measures": "Descriptive and reasoning questions about realistic charts from arXiv papers.",
+    "benchmarks": [
+      "evalkit_vl_charxiv_reasoning"
+    ],
+    "suites": [
+      "vision_card"
+    ],
+    "evaluation": {
+      "evalkit_vl_charxiv_reasoning": "reasoning questions, match_proxy (official grading uses an LLM judge)"
+    },
+    "downloaded": true,
+    "size_bytes": 12563743
+  },
+  {
+    "key": "embspatial",
+    "arxiv_id": "2406.05756",
+    "url": "https://arxiv.org/abs/2406.05756",
+    "pdf_url": "https://arxiv.org/pdf/2406.05756",
+    "local_file": "embspatial_2406.05756.pdf",
+    "title": "EmbSpatial-Bench: Benchmarking Spatial Understanding for Embodied Tasks with Large Vision-Language Models",
+    "authors": "Mengfei Du et al.",
+    "year": 2024,
+    "venue": "ACL 2024",
+    "category": "vision",
+    "measures": "Spatial relations from an egocentric (embodied) viewpoint in 3D scenes, multiple choice.",
+    "benchmarks": [
+      "evalkit_vl_embspatial"
+    ],
+    "suites": [
+      "vision_card"
+    ],
+    "evaluation": {
+      "evalkit_vl_embspatial": "3,640 MC questions, acc"
+    },
+    "downloaded": true,
+    "size_bytes": 4190041
+  },
+  {
+    "key": "mathvision",
+    "arxiv_id": "2402.14804",
+    "url": "https://arxiv.org/abs/2402.14804",
+    "pdf_url": "https://arxiv.org/pdf/2402.14804",
+    "local_file": "mathvision_2402.14804.pdf",
+    "title": "Measuring Multimodal Mathematical Reasoning with MATH-Vision Dataset",
+    "authors": "Ke Wang et al.",
+    "year": 2024,
+    "venue": "NeurIPS 2024 D&B",
+    "category": "vision",
+    "measures": "3,040 visual math competition problems over 16 disciplines and 5 difficulty levels.",
+    "benchmarks": [
+      "evalkit_vl_mathvision"
+    ],
+    "suites": [
+      "vision_card"
+    ],
+    "evaluation": {
+      "evalkit_vl_mathvision": "full test (3,040), \\boxed{} answer, acc"
+    },
+    "downloaded": true,
+    "size_bytes": 20632961
+  },
+  {
+    "key": "mmmu-pro",
+    "arxiv_id": "2409.02813",
+    "url": "https://arxiv.org/abs/2409.02813",
+    "pdf_url": "https://arxiv.org/pdf/2409.02813",
+    "local_file": "mmmu-pro_2409.02813.pdf",
+    "title": "MMMU-Pro: A More Robust Multi-discipline Multimodal Understanding Benchmark",
+    "authors": "Xiang Yue et al.",
+    "year": 2024,
+    "venue": "ACL 2025",
+    "category": "vision",
+    "measures": "A harder MMMU: text-only-solvable questions removed, 10 options, and a vision-only setting with the question inside the image.",
+    "benchmarks": [
+      "evalkit_vl_mmmu_pro_standard",
+      "evalkit_vl_mmmu_pro_vision"
+    ],
+    "suites": [
+      "vision_card"
+    ],
+    "evaluation": {
+      "evalkit_vl_mmmu_pro_standard": "standard 10-option setting, 0-shot, acc",
+      "evalkit_vl_mmmu_pro_vision": "vision setting (question in the image), 0-shot, acc"
+    },
+    "downloaded": true,
+    "size_bytes": 17320142
+  },
+  {
+    "key": "mmstar",
+    "arxiv_id": "2403.20330",
+    "url": "https://arxiv.org/abs/2403.20330",
+    "pdf_url": "https://arxiv.org/pdf/2403.20330",
+    "local_file": "mmstar_2403.20330.pdf",
+    "title": "Are We on the Right Way for Evaluating Large Vision-Language Models?",
+    "authors": "Lin Chen et al.",
+    "year": 2024,
+    "venue": "NeurIPS 2024",
+    "category": "vision",
+    "measures": "1,500 human-curated vision-indispensable samples that need the image and avoid data leakage.",
+    "benchmarks": [
+      "evalkit_vl_mmstar"
+    ],
+    "suites": [
+      "vision_card"
+    ],
+    "evaluation": {
+      "evalkit_vl_mmstar": "1,500 MC questions, acc"
+    },
+    "downloaded": true,
+    "size_bytes": 3692582
+  },
+  {
+    "key": "screenspot",
+    "arxiv_id": "2401.10935",
+    "url": "https://arxiv.org/abs/2401.10935",
+    "pdf_url": "https://arxiv.org/pdf/2401.10935",
+    "local_file": "screenspot_2401.10935.pdf",
+    "title": "SeeClick: Harnessing GUI Grounding for Advanced Visual GUI Agents",
+    "authors": "Kanzhi Cheng et al.",
+    "year": 2024,
+    "venue": "ACL 2024",
+    "category": "vision",
+    "measures": "SeeClick's ScreenSpot: locate GUI elements from instructions on mobile, desktop and web screenshots.",
+    "benchmarks": [
+      "evalkit_vl_screenspot"
+    ],
+    "suites": [
+      "vision_card"
+    ],
+    "evaluation": {
+      "evalkit_vl_screenspot": "click point inside the element box, acc"
+    },
+    "downloaded": true,
+    "size_bytes": 10795836
+  },
+  {
+    "key": "erqa",
+    "arxiv_id": "2503.20020",
+    "url": "https://arxiv.org/abs/2503.20020",
+    "pdf_url": "https://arxiv.org/pdf/2503.20020",
+    "local_file": "erqa_2503.20020.pdf",
+    "title": "Gemini Robotics: Bringing AI into the Physical World",
+    "authors": " Gemini Robotics Team et al.",
+    "year": 2025,
+    "venue": null,
+    "category": "vision",
+    "measures": "Gemini Robotics report; introduces ERQA, embodied-reasoning multiple-choice questions over one or more images.",
+    "benchmarks": [
+      "evalkit_vl_erqa"
+    ],
+    "suites": [
+      "vision_card"
+    ],
+    "evaluation": {
+      "evalkit_vl_erqa": "400 MC questions, acc"
+    },
+    "downloaded": true,
+    "size_bytes": 18895907
+  },
+  {
+    "key": "medxpertqa",
+    "arxiv_id": "2501.18362",
+    "url": "https://arxiv.org/abs/2501.18362",
+    "pdf_url": "https://arxiv.org/pdf/2501.18362",
+    "local_file": "medxpertqa_2501.18362.pdf",
+    "title": "MedXpertQA: Benchmarking Expert-Level Medical Reasoning and Understanding",
+    "authors": "Yuxin Zuo et al.",
+    "year": 2025,
+    "venue": "ICML 2025",
+    "category": "vision",
+    "measures": "Expert-level medical reasoning questions (text and multimodal subsets) from 17 specialties.",
+    "benchmarks": [
+      "evalkit_vl_medxpertqa_mm"
+    ],
+    "suites": [
+      "vision_card"
+    ],
+    "evaluation": {
+      "evalkit_vl_medxpertqa_mm": "multimodal test (2,000), 5-option MC, acc"
+    },
+    "downloaded": true,
+    "size_bytes": 3665525
+  },
+  {
+    "key": "refspatial",
+    "arxiv_id": "2506.04308",
+    "url": "https://arxiv.org/abs/2506.04308",
+    "pdf_url": "https://arxiv.org/pdf/2506.04308",
+    "local_file": "refspatial_2506.04308.pdf",
+    "title": "RoboRefer: Towards Spatial Referring with Reasoning in Vision-Language Models for Robotics",
+    "authors": "Enshen Zhou et al.",
+    "year": 2025,
+    "venue": null,
+    "category": "vision",
+    "measures": "RoboRefer's RefSpatial-Bench: point to objects/places described with multi-step spatial references.",
+    "benchmarks": [
+      "evalkit_vl_refspatial"
+    ],
+    "suites": [
+      "vision_card"
+    ],
+    "evaluation": {
+      "evalkit_vl_refspatial": "points inside the target mask, acc"
+    },
+    "downloaded": true,
+    "size_bytes": 25334086
+  },
+  {
+    "key": "simplevqa",
+    "arxiv_id": "2502.13059",
+    "url": "https://arxiv.org/abs/2502.13059",
+    "pdf_url": "https://arxiv.org/pdf/2502.13059",
+    "local_file": "simplevqa_2502.13059.pdf",
+    "title": "SimpleVQA: Multimodal Factuality Evaluation for Multimodal Large Language Models",
+    "authors": "Xianfu Cheng et al.",
+    "year": 2025,
+    "venue": null,
+    "category": "vision",
+    "measures": "Short factual visual questions (English/Chinese) to measure multimodal factuality.",
+    "benchmarks": [
+      "evalkit_vl_simplevqa"
+    ],
+    "suites": [
+      "vision_card"
+    ],
+    "evaluation": {
+      "evalkit_vl_simplevqa": "match_proxy (official grading uses an LLM judge)"
+    },
+    "downloaded": true,
+    "size_bytes": 6058297
+  },
+  {
+    "key": "lambada",
+    "arxiv_id": "1606.06031",
+    "url": "https://arxiv.org/abs/1606.06031",
+    "pdf_url": "https://arxiv.org/pdf/1606.06031",
+    "local_file": "lambada_1606.06031.pdf",
+    "title": "The LAMBADA dataset: Word prediction requiring a broad discourse context",
+    "authors": "Denis Paperno et al.",
+    "year": 2016,
+    "venue": "ACL 2016",
+    "category": "other",
+    "measures": "Predict the last word of a passage, which needs the broad discourse context rather than the last sentence alone.",
+    "benchmarks": [
+      "lambada_openai"
+    ],
+    "suites": [
+      "all",
+      "language_modeling"
+    ],
+    "evaluation": {
+      "lambada_openai": "log-likelihood of the last word, perplexity / acc"
+    },
+    "downloaded": true,
+    "size_bytes": 174048
+  },
+  {
+    "key": "wikitext",
+    "arxiv_id": "1609.07843",
+    "url": "https://arxiv.org/abs/1609.07843",
+    "pdf_url": "https://arxiv.org/pdf/1609.07843",
+    "local_file": "wikitext_1609.07843.pdf",
+    "title": "Pointer Sentinel Mixture Models",
+    "authors": "Stephen Merity et al.",
+    "year": 2016,
+    "venue": "ICLR 2017",
+    "category": "other",
+    "measures": "WikiText-103 language-modelling corpus (introduced with pointer sentinel models), scored by perplexity.",
+    "benchmarks": [
+      "wikitext"
+    ],
+    "suites": [
+      "all",
+      "language_modeling",
+      "smoke"
+    ],
+    "evaluation": {
+      "wikitext": "rolling log-likelihood, word_perplexity / byte_perplexity / bits_per_byte"
+    },
+    "downloaded": true,
+    "size_bytes": 1001304
+  },
+  {
+    "key": "jsonschemabench",
+    "arxiv_id": "2501.10868",
+    "url": "https://arxiv.org/abs/2501.10868",
+    "pdf_url": "https://arxiv.org/pdf/2501.10868",
+    "local_file": "jsonschemabench_2501.10868.pdf",
+    "title": "JSONSchemaBench: A Rigorous Benchmark of Structured Outputs for Language Models",
+    "authors": "Saibo Geng et al.",
+    "year": 2025,
+    "venue": null,
+    "category": "other",
+    "measures": "~10K real-world JSON schemas of varying difficulty to evaluate constrained / structured-output generation.",
+    "benchmarks": [
+      "jsonschema_bench"
+    ],
+    "suites": [
+      "all",
+      "all_generation",
+      "structured_output"
+    ],
+    "evaluation": {
+      "jsonschema_bench": "2-shot generation (easy/medium/hard), json_validity / schema_compliance"
+    },
+    "downloaded": true,
+    "size_bytes": 3800079
+  }
+]

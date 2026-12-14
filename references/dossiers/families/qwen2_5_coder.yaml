@@ -1,0 +1,105 @@
+# Family dossier: Qwen2.5-Coder. Curated from fetched sources; every quote verified by scripts/reference-sources/dossiers.py check.
+family: Qwen2.5-Coder
+organization: Alibaba Cloud (Qwen team)
+release_date:
+  value: 2024-09-19 (1.5B / 7B with Qwen2.5); 2024-11-12 (full family 0.5B-32B)
+  source: https://qwenlm.github.io/blog/qwen2.5-coder-family/
+  quote: "November 12, 2024 · 6 min · 1158 words · Qwen Team"
+  other:
+  - fact: First Coder models announced with the Qwen2.5 release on 2024-09-19.
+    source: https://qwenlm.github.io/blog/qwen2.5/
+    quote: "Our latest release features the LLMs Qwen2.5, along with specialized models for coding, Qwen2.5-Coder, and mathematics, Qwen2.5-Math."
+license:
+  value: Apache 2.0 except 3B (Qwen-Research license)
+  source: https://qwenlm.github.io/blog/qwen2.5-coder-family/
+  quote: "Qwen2.5-Coder 0.5B / 1.5B / 7B / 14B / 32B are licensed under Apache 2.0, while 3B is under Qwen-Research license;"
+paper: {title: Qwen2.5-Coder Technical Report, url: https://arxiv.org/abs/2409.12186}
+models: [Qwen2.5-Coder-0.5B, Qwen2.5-Coder-0.5B-Instruct, Qwen2.5-Coder-1.5B, Qwen2.5-Coder-1.5B-Instruct, Qwen2.5-Coder-3B,
+  Qwen2.5-Coder-3B-Instruct, Qwen2.5-Coder-7B, Qwen2.5-Coder-7B-Instruct, Qwen2.5-Coder-14B, Qwen2.5-Coder-14B-Instruct,
+  Qwen2.5-Coder-32B, Qwen2.5-Coder-32B-Instruct]
+architecture:
+  summary: >-
+    Qwen2.5-Coder reuses the Qwen2.5 architecture and tokenizer (vocabulary 151,646 tokens) with added code special tokens
+    (FIM prefix/middle/suffix/pad, repo_name, file_sep). Six sizes from 0.5B to 32B. Repo-level pretraining extends context
+    from 8,192 to 32,768 tokens with RoPE base 1,000,000; YARN allows up to 131,072 tokens.
+  facts:
+  - fact: Built on the Qwen2.5 architecture, continued pretraining on 5.5T+ tokens.
+    source: https://arxiv.org/html/2409.12186
+    quote: "As a code-specific model, Qwen2.5-Coder is built upon the Qwen2.5 architecture and continues pretrained on a vast corpus of over 5.5 trillion tokens."
+  - fact: Six sizes.
+    source: https://arxiv.org/html/2409.12186
+    quote: "This series includes six models: Qwen2.5-Coder-(0.5B/1.5B/3B/7B/14B/32B)."
+  - fact: Vocabulary of 151,646 tokens.
+    source: https://arxiv.org/html/2409.12186
+    quote: "Both models have a vocabulary size of 151,646 tokens and are trained on 5.5 trillion tokens."
+  - fact: Inherits Qwen2.5 vocabulary plus code-specific special tokens.
+    source: https://arxiv.org/html/2409.12186
+    quote: "Qwen2.5-Coder inherits the vocabulary from Qwen2.5 but introduces several special tokens to help the model better understand code."
+  - fact: FIM special tokens.
+    source: https://arxiv.org/html/2409.12186
+    quote: "For instance, <|endoftext|> marks the end of a text or sequence, while the <|fim_prefix|>, <|fim_middle|>, and <|fim_suffix|> tokens are used to implement the Fill-in-the-Middle (FIM) (Bavarian et al., 2022) technique, where a model predicts the missing parts of a code block."
+  - fact: Repository-level tokens.
+    source: https://arxiv.org/html/2409.12186
+    quote: "Other tokens include <|repo_name|>, which identifies repository names, and <|file_sep|>, used as a file separator to better manage repository-level information."
+  - fact: Repo-level stage extends context 8,192 -> 32,768 tokens and RoPE base 10,000 -> 1,000,000.
+    source: https://arxiv.org/html/2409.12186
+    quote: "In this stage, the context length is extended from 8,192 tokens to 32,768 tokens, and RoPE’s base frequency is adjusted from 10,000 to 1,000,000."
+  - fact: YARN enables up to 131,072 tokens.
+    source: https://arxiv.org/html/2409.12186
+    quote: "To further leverage the model’s extrapolation potential, we applied the YARN mechanism (Peng et al., 2023), enabling the model to handle sequences up to 131,072 (128K) tokens."
+training:
+  pretraining:
+    tokens: 5.5T+
+    data: Source Code, Text-Code Grounding, Synthetic, Math and Text data; final mix 70% code / 20% text / 10% math
+    stages: file-level pretraining, repo-level pretraining (~300B long-context tokens), instruction tuning
+    facts:
+    - fact: Three-stage training.
+      source: https://arxiv.org/html/2409.12186
+      quote: "As shown in 2, we employed a three-stage training approach to train Qwen2.5-Coder, including file-level pretraining, repo-level pretraining, and instruction tuning."
+    - fact: Five data types.
+      source: https://arxiv.org/html/2409.12186
+      quote: "This dataset comprises five key data types: Source Code Data, Text-Code Grounding Data, Synthetic Data, Math Data and Text Data."
+    - fact: Final mixture 70% code, 20% text, 10% math.
+      source: https://arxiv.org/html/2409.12186
+      quote: "Ultimately, we selected a final mixture of 70% Code, 20% Text, and 10% Math."
+    - fact: GitHub repositories created before February 2024 in 92 languages.
+      source: https://arxiv.org/html/2409.12186
+      quote: "We collected public repositories from GitHub created before February 2024, spanning 92 programming languages."
+    - fact: Coarse-to-fine hierarchical filtering of raw text-code data.
+      source: https://arxiv.org/html/2409.12186
+      quote: "Instead of the conventional URL-based multi-stage recall method, we developed a coarse-to-fine hierarchical filtering approach for raw data."
+    - fact: Repo-level stage uses ~300B long-context tokens with repo-level FIM.
+      source: https://arxiv.org/html/2409.12186
+      quote: "In this stage, we used a large amount of high-quality, long-context code data ( \\approx 300B) and extended file-level FIM to the repo-level FIM followed by methods described in Lozhkov et al."
+    - fact: Decontamination of pre- and post-training data.
+      source: https://arxiv.org/html/2409.12186
+      quote: "To ensure that Qwen2.5-Coder does not produce inflated results due to test set leakage, we performed decontamination on all data, including both pre-training and post-training datasets."
+  post_training:
+    sft: coarse-to-fine fine-tuning on a code instruction dataset (multilingual multi-agent synthesis, sandbox verification)
+    rl: offline DPO (code DPO data + general data)
+    facts:
+    - fact: Multilingual multi-agent framework synthesizes instruction data.
+      source: https://arxiv.org/html/2409.12186
+      quote: "To bridge the gap among different programming languages, we propose a multilingual multi-agent collaborative framework to synthesize the multilingual instruction corpora."
+    - fact: Multilingual sandbox for code verification.
+      source: https://arxiv.org/html/2409.12186
+      quote: "We create a multilingual sandbox to support the code static checking for the main programming language."
+    - fact: FIM-format instruction pairs to keep long-context ability.
+      source: https://arxiv.org/html/2409.12186
+      quote: "Since most instruction data have a short length, we construct the instruction pair with the FIM format to keep the long context capability of the base model."
+    - fact: Offline DPO after SFT.
+      source: https://arxiv.org/html/2409.12186
+      quote: "After obtaining the SFT model, we further align the Qwen2.5-Coder with the help of offline direct preference optimization (DPO) (Rafailov et al., 2023)."
+evaluation_notes:
+  summary: Code benchmarks reported with pass@1; LiveCodeBench restricted to recent questions (2024.07-2024.11) for the instruct models.
+  facts:
+  - fact: Metrics for code completion tasks.
+    source: https://arxiv.org/html/2409.12186
+    quote: "For evaluation, we use pass@1 rate as the metric for algorithmic and control-flow tasks, and Exact Match (EM) for API completion tasks."
+  - fact: LiveCodeBench window for instruct models.
+    source: https://qwenlm.github.io/blog/qwen2.5-coder-family/
+    quote: "For the Instruct model, we selected the latest 4 months of LiveCodeBench (2024.07 - 2024.11) questions as the evaluation, which are the latest published questions that could not have leaked into the training set, reflecting the model’s OOD capabilities."
+sources:
+- https://arxiv.org/html/2409.12186
+- https://qwenlm.github.io/blog/qwen2.5-coder-family/
+- https://qwenlm.github.io/blog/qwen2.5/

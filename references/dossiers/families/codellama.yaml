@@ -1,0 +1,101 @@
+# Family dossier: Code Llama. Curated from fetched sources; every quote verified by scripts/reference-sources/dossiers.py check.
+family: Code Llama
+organization: Meta
+license:
+  value: Llama 2 custom commercial license (same as Llama 2)
+  source: https://arxiv.org/html/2308.12950
+  quote: "In this work, we present Code Llama, a family of LLMs for code generation and infilling derived from Llama 2 (Touvron et al., 2023b) and released under the same custom permissive license."
+paper:
+  title: "Code Llama: Open Foundation Models for Code"
+  url: https://arxiv.org/abs/2308.12950
+models: [CodeLlama-7B, CodeLlama-13B, CodeLlama-34B, CodeLlama-70B, CodeLlama-13b-hf, CodeLlama-34b-hf, CodeLlama-70b-hf, CodeLlama-7b-Python-hf, CodeLlama-13b-Python-hf, CodeLlama-34b-Python-hf, CodeLlama-70b-Python-hf, CodeLlama-7b-Instruct-hf, CodeLlama-13b-Instruct-hf, CodeLlama-34b-Instruct-hf, CodeLlama-70b-Instruct-hf, CodeLlama-70B-Instruct]
+architecture:
+  summary: >-
+    Llama 2 architecture and tokenizer (SentencePiece, extended with four infilling special tokens), initialized from
+    Llama 2 weights. Variants: Code Llama, Code Llama - Python, Code Llama - Instruct, in 7B/13B/34B/70B. 7B/13B/70B
+    support fill-in-the-middle infilling. Long-context fine-tuning on 16,384-token sequences with RoPE base period
+    raised from 10,000 to 1,000,000; stable up to 100k tokens.
+  facts:
+    - fact: Three variants in four sizes
+      source: https://arxiv.org/html/2308.12950
+      quote: "We provide multiple flavors to cover a wide range of applications: foundation models (Code Llama), Python specializations (Code Llama - Python), and instruction-following models (Code Llama - Instruct) with 7B, 13B, 34B, and 70B parameters each."
+    - fact: Initialized from Llama 2; 500B tokens (70B - 1T)
+      source: https://arxiv.org/html/2308.12950
+      quote: "All Code Llama models are initialized with Llama 2 model weights and trained on 500B tokens from a code-heavy dataset (see Section 2.2 for more details), except Code Llama 70B which was trained on 1T tokens."
+    - fact: Infilling for 7B, 13B, 70B
+      source: https://arxiv.org/html/2308.12950
+      quote: "The 7B, 13B and 70B Code Llama and Code Llama - Instruct variants support infilling based on surrounding content."
+    - fact: Tokenizer extended with four infilling special tokens
+      source: https://arxiv.org/html/2308.12950
+      quote: "We extend Llama 2’s tokenizer with four special tokens that mark the beginning of the prefix, the middle part or the suffix, and the end of the infilling span."
+    - fact: Same tokenizer as Llama and Llama 2
+      source: https://arxiv.org/html/2308.12950
+      quote: "employing the same tokenizer as Llama and Llama 2."
+    - fact: Infilling training formats PSM and SPM
+      source: https://arxiv.org/html/2308.12950
+      quote: "We randomly format half of the splits in the prefix-suffix-middle (PSM) format and the other half in the compatible suffix-prefix-middle (SPM) format described in Bavarian et al."
+    - fact: Context extension 4,096 -> 100,000 by modifying RoPE
+      source: https://arxiv.org/html/2308.12950
+      quote: "We propose an additional fine-tuning stage that extends the maximum context length from 4,096 tokens to 100,000 tokens by modifying the parameters of the RoPE positional embeddings (Su et al., 2021) used in Llama 2."
+    - fact: RoPE base period 10,000 -> 1,000,000
+      source: https://arxiv.org/html/2308.12950
+      quote: "we increase the base period \\theta from 10,000 to 1,000,000 for fine-tuning."
+    - fact: Long-context fine-tuning on 16,384-token sequences
+      source: https://arxiv.org/html/2308.12950
+      quote: "For Code Llama, we propose a dedicated long context fine-tuning (LCFT) stage in which models are presented with sequences of 16,384 tokens, up from the 4,096 tokens used for Llama 2 and our initial code training stages."
+    - fact: 16K fine-tuning, up to 100K at inference (except Python/Instruct 70B)
+      source: https://raw.githubusercontent.com/meta-llama/codellama/main/MODEL_CARD.md
+      quote: "All models but Code Llama - Python 70B and Code Llama - Instruct 70B were fine-tuned with up to 16K tokens, and support up to 100K tokens at inference time."
+training:
+  pretraining:
+    tokens: 500B code-heavy tokens on top of Llama 2 (70B - 1T); Python variants +100B Python-heavy tokens
+    data: near-deduplicated publicly available code
+    stages: code training (autoregressive + infilling multitask for 7B/13B/70B) -> Python specialization (Python variants) -> long-context fine-tuning -> instruction fine-tuning (Instruct)
+    facts:
+      - fact: Initial phase token counts per size
+        source: https://arxiv.org/html/2308.12950
+        quote: "We train Code Llama 7B, 13B and 34B on 500B tokens, and Code Llama 70B on 1T tokens during the initial phase, starting from the 7B, 13B, 34B, and 70B versions of Llama 2."
+      - fact: Predominantly near-deduplicated public code
+        source: https://arxiv.org/html/2308.12950
+        quote: "As shown in Table 1, Code Llama is trained predominantly on a near-deduplicated dataset of publicly available code."
+      - fact: Python specialization on 100B tokens
+        source: https://arxiv.org/html/2308.12950
+        quote: "Code Llama - Python models are further specialized on 100B tokens using a Python-heavy dataset"
+      - fact: Multitask autoregressive + causal infilling objective
+        source: https://arxiv.org/html/2308.12950
+        quote: "Our code-training for 7B, 13B and 70B Code Llama models features a multitask objective (Fried et al., 2023) consisting of both autoregressive and causal infilling prediction, enabling applications such as real-time completion in source code editors or docstring generation."
+      - fact: Training dates
+        source: https://raw.githubusercontent.com/meta-llama/codellama/main/MODEL_CARD.md
+        quote: "Code Llama and its variants have been trained between January 2023 and January 2024."
+  post_training:
+    sft: proprietary instruction data plus machine-generated self-instruct data (Llama 2 writes problems, Code Llama writes unit tests and solutions)
+    facts:
+      - fact: Instruct fine-tuning data
+        source: https://arxiv.org/html/2308.12950
+        quote: "Code Llama - Instruct variants are further fine-tuned on a mix of proprietary instruction data for improved safety and helpfulness, and a new machine-generated self-instruct dataset created by prompting Llama 2 for coding problems and Code Llama to generate associated unit tests and solutions."
+  compute:
+    summary: Meta Research Super Cluster; 1400K A100-80GB GPU hours for all 12 models; 228.55 tCO2eq
+    facts:
+      - fact: GPU hours and emissions
+        source: https://raw.githubusercontent.com/meta-llama/codellama/main/MODEL_CARD.md
+        quote: "In aggregate, training all 12 Code Llama models required 1400K GPU hours of computation on hardware of type A100-80GB (TDP of 350-400W)."
+      - fact: Emissions
+        source: https://raw.githubusercontent.com/meta-llama/codellama/main/MODEL_CARD.md
+        quote: "Estimated total emissions were 228.55 tCO2eq, 100% of which were offset by Meta’s sustainability program."
+datasets:
+  - name: Code Llama dataset
+    description: near-deduplicated publicly available code (plus a Python-heavy mix for the Python variants)
+    source: https://arxiv.org/html/2308.12950
+    quote: "Code Llama is trained predominantly on a near-deduplicated dataset of publicly available code."
+evaluation_notes:
+  summary: pass@1 with greedy decoding; pass@10/100 with nucleus sampling (p=0.95, T=0.8).
+  facts:
+    - fact: pass@1 greedy
+      source: https://arxiv.org/html/2308.12950
+      quote: "The pass@1 scores of our models are computed with greedy decoding."
+    - fact: pass@10/100 sampling settings
+      source: https://arxiv.org/html/2308.12950
+      quote: "The pass@10 and pass@100 scores are computed with nucleus sampling with p=0.95 and temperature 0.8 following our findings from Figure 6."
+sources:
+  - https://arxiv.org/html/2308.12950
+  - https://raw.githubusercontent.com/meta-llama/codellama/main/MODEL_CARD.md

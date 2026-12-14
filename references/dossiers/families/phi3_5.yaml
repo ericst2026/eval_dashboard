@@ -1,0 +1,101 @@
+# Family dossier: Phi-3.5. Curated from fetched sources; every quote verified by scripts/reference-sources/dossiers.py check.
+family: Phi-3.5
+organization: Microsoft
+release_date:
+  value: 2024-08
+  source: https://huggingface.co/microsoft/Phi-3.5-mini-instruct/raw/main/README.md
+  quote: "Release date: August 2024"
+license:
+  value: MIT
+  source: https://huggingface.co/microsoft/Phi-3.5-MoE-instruct/raw/main/README.md
+  quote: "license: mit"
+paper:
+  title: "Phi-3 Technical Report: A Highly Capable Language Model Locally on Your Phone (Phi-3.5 section)"
+  url: https://arxiv.org/abs/2404.14219
+models: [Phi-3.5-mini-instruct, Phi-3.5-MoE-instruct]
+architecture:
+  summary: >-
+    Phi-3.5-mini: 3.8B dense decoder-only, Phi-3 Mini tokenizer (vocab 32064), 128K context via LongRoPE.
+    Phi-3.5-MoE: 16 x 3.8B experts, top-2 routing (6.6B active), each expert a GLU network, router trained with
+    SparseMixer, same tokenizer, 128K context.
+  facts:
+    - fact: Phi-3.5-mini architecture.
+      source: https://huggingface.co/microsoft/Phi-3.5-mini-instruct/raw/main/README.md
+      quote: "Architecture: Phi-3.5-mini has 3.8B parameters and is a dense decoder-only Transformer model using the same tokenizer as Phi-3 Mini."
+    - fact: Phi-3.5-MoE is 16x3.8B with 6.6B active.
+      source: https://arxiv.org/html/2404.14219
+      quote: "The phi-3.5-MoE, a 16 x 3.8B MoE model with 6.6 billion active parameters"
+    - fact: Top-2 routing among 16 experts.
+      source: https://arxiv.org/html/2404.14219
+      quote: "MoE layer as its feedforward models, employing the top2 routing among 16 expert networks."
+    - fact: Each expert is a GLU network.
+      source: https://arxiv.org/html/2404.14219
+      quote: "Particularly, each expert network is a separate GLU network"
+    - fact: Router trained with SparseMixer.
+      source: https://arxiv.org/html/2404.14219
+      quote: "Additionally, we utilize the SparseMixer approach [LGC23, LDL+23] for training the sparse router in the MoE model."
+    - fact: MoE uses the mini/medium tokenizer, vocab 32064.
+      source: https://arxiv.org/html/2404.14219
+      quote: "For comparison with other Phi series models, phi-3.5-MoE uses the same tokenizer as phi-3-medium and phi-3-mini with vocabulary size of 32064."
+    - fact: Context extended from 4K to 128K with LongRoPE and mixed context windows.
+      source: https://arxiv.org/html/2404.14219
+      quote: "Specifically, we employed the long-rope method [DZZ+24a] and a mixed context window approach to expand the context length limit from 4K to 128K without compromising performance on 4K-context tasks."
+    - fact: 128K context (MoE card).
+      source: https://huggingface.co/microsoft/Phi-3.5-MoE-instruct/raw/main/README.md
+      quote: "Context length: 128K tokens"
+training:
+  pretraining:
+    tokens: mini 3.4T, MoE 4.9T tokens
+    data: Phi-3 data plus more multilingual and long-text data in mid-training
+    facts:
+      - fact: More multilingual and long-text data in mid-training.
+        source: https://arxiv.org/html/2404.14219
+        quote: "To enhance the Phi-3 models with multilingual and long-context capabilities, we developed the versions phi-3.5-mini and phi-3.5-MoE, which incorporate more multilingual and long-text data during mid-training."
+      - fact: Phi-3.5-mini training data 3.4T tokens.
+        source: https://huggingface.co/microsoft/Phi-3.5-mini-instruct/raw/main/README.md
+        quote: "Training data: 3.4T tokens"
+      - fact: Phi-3.5-MoE training data 4.9T tokens.
+        source: https://huggingface.co/microsoft/Phi-3.5-MoE-instruct/raw/main/README.md
+        quote: "Training data: 4.9T tokens"
+      - fact: MoE data cutoff October 2023.
+        source: https://huggingface.co/microsoft/Phi-3.5-MoE-instruct/raw/main/README.md
+        quote: "Status: This is a static model trained on an offline dataset with cutoff date October 2023 for publicly available data."
+  post_training:
+    sft: SFT (Phi-3 recipe)
+    rl: DPO (Phi-3 recipe); safety alignment of MoE used the same red-teaming process and datasets
+    facts:
+      - fact: Additional post-training data for multilingual, multi-turn and reasoning.
+        source: https://huggingface.co/microsoft/Phi-3.5-mini-instruct/raw/main/README.md
+        quote: "The model used additional post-training data leading to substantial gains on multilingual, multi-turn conversation quality, and reasoning capability."
+      - fact: MoE safety alignment via the same red-teaming process.
+        source: https://arxiv.org/html/2404.14219
+        quote: "The safety alignment of phi-3-small, phi-3-medium and phi-3.5-MoE was conducted by undergoing the same red-teaming process, utilizing identical datasets, and incorporating a slightly larger number of samples."
+  compute:
+    summary: mini 512 H100-80G for 10 days (June-August 2024); MoE 512 H100-80G for 23 days (April-August 2024).
+    facts:
+      - fact: Phi-3.5-mini training time.
+        source: https://huggingface.co/microsoft/Phi-3.5-mini-instruct/raw/main/README.md
+        quote: "Training time: 10 days"
+      - fact: Phi-3.5-mini training dates.
+        source: https://huggingface.co/microsoft/Phi-3.5-mini-instruct/raw/main/README.md
+        quote: "Dates: Trained between June and August 2024"
+      - fact: Phi-3.5-MoE GPUs.
+        source: https://huggingface.co/microsoft/Phi-3.5-MoE-instruct/raw/main/README.md
+        quote: "GPUs: 512 H100-80G"
+      - fact: Phi-3.5-MoE training time.
+        source: https://huggingface.co/microsoft/Phi-3.5-MoE-instruct/raw/main/README.md
+        quote: "Training time: 23 days"
+datasets: []
+evaluation_notes:
+  summary: Long-context evaluated on RULER and RepoQA; multilingual MMLU; a large drop at 128K on RULER is noted.
+  facts:
+    - fact: Long-context benchmarks.
+      source: https://arxiv.org/html/2404.14219
+      quote: "We evaluate the phi-3.5-mini and phi-3.5-MoE models on two long-context understanding tasks: RULER [HSK+24] and RepoQA [LTD+24]."
+    - fact: Drop at 128K on RULER.
+      source: https://arxiv.org/html/2404.14219
+      quote: "However, we observe a significant performance drop when testing the 128K context window on the RULER task."
+sources:
+  - https://arxiv.org/html/2404.14219
+  - https://huggingface.co/microsoft/Phi-3.5-mini-instruct/raw/main/README.md
+  - https://huggingface.co/microsoft/Phi-3.5-MoE-instruct/raw/main/README.md

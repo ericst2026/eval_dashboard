@@ -1,0 +1,371 @@
+/**
+ * Reference → Compare with mine: where ONE of your evaluations stands among all published models.
+ *
+ * Pick an evaluation; every published benchmark it can be scored on (a "session": one benchmark of
+ * one source, e.g. GSM8K in the Qwen3 report) is listed with your rank. Select a session to see the
+ * ranking as a horizontal bar chart and a table. "Average" ranks the reference models that have at
+ * least half of the sessions in view, each against your average over the SAME sessions.
+ * Data: GET /api/references/standings (server/src/services/references.js evaluationStandings).
+ */
+import { useEffect, useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
+import {
+  Alert, Card, Col, Empty, InputNumber, Row, Segmented, Select, Space, Statistic, Table, Tag, Tooltip, Typography,
+} from 'antd';
+import { WarningOutlined } from '@ant-design/icons';
+import { Chart, fitPagination, PageTitle, useApi, useFitPageSize } from '../components/common.jsx';
+import { cpLabel, isNum } from '../format.js';
+import { useI18n } from '../i18n.jsx';
+import { categoryAxis, useThemeMode, valueAxis } from '../theme.js';
+
+const fmt = (v, d = 1) => (isNum(v) ? (Math.abs(v) < 0.5 * 10 ** -d ? 0 : v).toFixed(d) : '–');
+const sizeLabel = (m) => (isNum(m?.sizeB) ? `${m.sizeB >= 10 ? Math.round(m.sizeB) : m.sizeB}B${isNum(m.activeB) ? `-A${m.activeB}B` : ''}` : '?');
+const SOURCE_SHORT = { 'hf:leaderboard_v2': 'LB v2', 'hf:leaderboard_v1': 'LB v1', evalplus: 'EvalPlus' };
+const AVG = '__avg';
+const ME = '__me';
+const list = (v) => (v ? String(v).split(',').filter(Boolean) : []);
+
+/** Fewer published models than this in a ranking: warn that the rank is not representative. */
+const SMALL_FIELD = 10;
+/** One key for spellings of the same model across sources: "DeepSeek-Coder-6.7B-base" = "deepseek-coder-6.7b-base", "CodeLlama-34b-hf" = "CodeLlama-34B". */
+const sameModel = (name) => String(name).toLowerCase().replace(/-hf$/, '').replace(/^meta-(?=llama)/, '').replace(/[^a-z0-9.]/g, '');
+
+export default function ReferenceStandingsPage({ params, setParam }) {
+  const { t } = useI18n();
+  const { tokens } = useThemeMode();
+  const evaluation = params.get('evaluation')?.split(',')[0] || '';
+  const highlight = list(params.get('models'));
+  const evals = useApi('/evaluations', { status: 'completed', pageSize: 500 });
+  // null = default, '' = all sources; ?source=<key>|all opens a given one
+  const [source, setSource] = useState(() => { const q = params.get('source'); return q === null ? null : q === 'all' ? '' : q; });
+  const [sizeMode, setSizeMode] = useState('all');
+  const [range, setRange] = useState({ min: null, max: null });
+  const [kind, setKind] = useState('any');
+  const [families, setFamilies] = useState([]);
+  const familyList = useApi('/references/families');
+  const [session, setSession] = useState(null);
+  const firstEval = useMemo(() => evaluation, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (evaluation !== firstEval) setSource(null); setSession(null); }, [evaluation]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const probe = useApi(evaluation ? '/references/standings' : null, { evaluation, sources: 'none' });
+  const effSource = source ?? '';
+  const { data, loading, error } = useApi(evaluation && probe.data ? '/references/standings' : null,
+    { evaluation, sources: effSource || undefined });
+  const meta = data?.models || {};
+  const guess = data?.guess || probe.data?.guess;
+  const matchingSources = (probe.data?.sources || []).filter((s) => s.nSessions > 0);
+  const otherSources = (probe.data?.sources || []).filter((s) => !s.nSessions);
+
+  // reference-model filter (size / kind), applied to every ranking on the page
+  const keep = useMemo(() => {
+    const lo = sizeMode === 'similar' && isNum(guess?.sizeB) ? guess.sizeB / 2 : sizeMode === 'range' ? range.min : null;
+    const hi = sizeMode === 'similar' && isNum(guess?.sizeB) ? guess.sizeB * 2 : sizeMode === 'range' ? range.max : null;
+    return (name) => {
+      const m = meta[name];
+      if (kind !== 'any' && m?.kind !== kind) return false;
+      if (families.length && !families.includes(m?.family)) return false;
+      if ((isNum(lo) || isNum(hi)) && !isNum(m?.sizeB)) return false;
+      if (isNum(lo) && m.sizeB < lo) return false;
+      if (isNum(hi) && m.sizeB > hi) return false;
+      return true;
+    };
+  }, [meta, sizeMode, range, kind, families, guess]);
+
+  // One row per benchmark of YOUR evaluation (the suite entries a published number is computed from).
+  // Every published result for it - whatever source - joins one ranking. A model published by several
+  // sources counts once (its own report / card first, then leaderboards). Each published score is compared
+  // with your score computed the way ITS source computes it (`oursS`), so the rank is fair per model.
+  const sourceKind = useMemo(() => new Map((probe.data?.sources || []).map((x) => [x.key, x.kind])), [probe.data]);
+  const sessions = useMemo(() => {
+    const own = new Map((data?.entries || []).map((e) => [e.entry, e]));
+    const groups = new Map();
+    for (const s of data?.sessions || []) {
+      const uses = s.ours.uses?.length ? s.ours.uses : [s.label];
+      const key = uses.join('+');
+      if (!groups.has(key)) groups.set(key, { key, uses, label: uses.join(' + '), parts: [], refs: new Map() });
+      const g = groups.get(key);
+      g.parts.push(s);
+      for (const r of s.refs) {
+        if (!keep(r.model)) continue;
+        const id = sameModel(r.model);
+        const prev = g.refs.get(id);
+        const pri = (x) => (sourceKind.get(x.source) === 'leaderboard' ? 1 : 0);
+        const cand = { model: r.model, value: r.value, source: s.source, setting: s.setting, published: s.label, oursS: s.ours.value };
+        if (!prev || pri(cand) < pri(prev)) g.refs.set(id, cand);
+      }
+    }
+    return [...groups.values()].map((g) => {
+      const refs = [...g.refs.values()].sort((a, b) => b.value - a.value);
+      const big = [...g.parts].sort((a, b) => b.refs.length - a.refs.length)[0];
+      const single = g.uses.length === 1 ? own.get(g.uses[0]) : null;
+      // the score shown for you: the evaluation's own headline for a single benchmark, else the biggest source's formula
+      const shownValue = isNum(single?.value) ? single.value : big.ours.value;
+      const rank = refs.filter((r) => r.value > r.oursS).length + 1;
+      const sources = [...new Set(g.parts.map((x) => x.source))];
+      return { key: g.key, label: g.label, uses: g.uses, parts: g.parts, sources, refs, rank, of: refs.length + 1,
+        ours: { ...big.ours, value: shownValue }, published: [...new Set(g.parts.map((x) => x.label))] };
+    }).filter((g) => g.refs.length).sort((a, b) => a.label.localeCompare(b.label));
+  }, [data, keep, sourceKind]);
+  // benchmarks of your evaluation that no published source covers
+  const uncovered = useMemo(() => {
+    const used = new Set((data?.sessions || []).flatMap((s) => s.ours.uses || []));
+    return (data?.entries || []).filter((e) => !used.has(e.entry)).sort((a, b) => a.entry.localeCompare(b.entry));
+  }, [data]);
+
+  // average over the sessions in view, for models with >= 50 % of them; yours over the same sessions
+  const aggregate = useMemo(() => {
+    if (!sessions.length) return null;
+    const need = Math.ceil(sessions.length / 2);
+    const per = new Map();
+    for (const s of sessions) for (const r of s.refs) (per.get(r.model) || per.set(r.model, []).get(r.model)).push({ v: r.value, o: r.oursS });
+    const avg = (xs) => xs.reduce((a, b) => a + b, 0) / xs.length;
+    const rows = [...per.entries()].filter(([, xs]) => xs.length >= need).map(([model, xs]) => {
+      const value = avg(xs.map((x) => x.v));
+      const oursSame = avg(xs.map((x) => x.o));
+      return { model, n: xs.length, value, oursSame, delta: oursSame - value };
+    }).sort((a, b) => b.value - a.value);
+    const ours = avg(sessions.map((s) => s.ours.value));
+    const rank = rows.filter((r) => r.value > r.oursSame).length + 1;
+    return { need, n: sessions.length, rows, ours, rank, of: rows.length + 1 };
+  }, [sessions]);
+
+  const hasAvg = aggregate && aggregate.rows.length > 0;
+  const current = session === AVG && hasAvg ? AVG : sessions.find((s) => s.key === session) ? session : (hasAvg ? AVG : sessions[0]?.key);
+  const sel = current === AVG ? null : sessions.find((s) => s.key === current);
+  const titleOf = (key) => (probe.data?.sources || []).find((x) => x.key === key)?.title || key;
+  // short readable source name for tags: "LB v1", "Qwen3 report", "Gemma 3 card", ...
+  const shortTitle = (key) => SOURCE_SHORT[key] || `${titleOf(key).replace(/ - .*$/, '').replace(/Technical Report/i, 'report').replace(/model card/i, 'card')}${
+    String(key).startsWith('project:') ? ' (eval_project)' : ''}`;
+  const evInfo = data?.evaluation;
+  const myLabel = evInfo ? `◆ ${evInfo.name}` : t('your evaluation');
+
+  // the ranking shown in the chart and table: [{model, value, mine?, n?, oursSame?, delta?}]
+  const ranking = useMemo(() => {
+    if (current === AVG && aggregate) {
+      const rows = aggregate.rows.map((r) => ({ ...r }));
+      const mine = { model: ME, value: aggregate.ours, mine: true, n: aggregate.n };
+      // your position is decided fairly (same sessions per model), so insert by rank, not by bar length
+      rows.splice(aggregate.rank - 1, 0, mine);
+      return rows;
+    }
+    if (!sel) return [];
+    const rows = sel.refs.map((r) => ({ model: r.model, value: r.value, delta: r.oursS - r.value, source: r.source, setting: r.setting, published: r.published, oursS: r.oursS }));
+    rows.splice(sel.rank - 1, 0, { model: ME, value: sel.ours.value, mine: true, ci: sel.ours });
+    return rows;
+  }, [current, aggregate, sel]);
+  const myIndex = ranking.findIndex((r) => r.mine);
+
+  // chart: the top 10 and the 10 around you, so a long leaderboard stays readable
+  const shown = useMemo(() => {
+    if (ranking.length <= 30) return ranking.map((r, i) => ({ ...r, pos: i + 1 }));
+    const idx = new Set([...Array(10).keys(), ...Array.from({ length: 21 }, (_, k) => myIndex - 10 + k)].filter((i) => i >= 0 && i < ranking.length));
+    return [...idx].sort((a, b) => a - b).map((i) => ({ ...ranking[i], pos: i + 1 }));
+  }, [ranking, myIndex]);
+  const nameOf = (r) => (r.mine ? myLabel : r.model);
+  const cats = shown.map((r, i) => `${(i > 0 && r.pos - shown[i - 1].pos > 1) ? '⋯ ' : ''}#${r.pos} ${nameOf(r)}`);
+  const option = {
+    grid: { left: 8, right: 48, top: 8, bottom: 28, containLabel: true },
+    legend: false,
+    tooltip: { trigger: 'item', formatter: (p) => {
+      const r = shown[p.dataIndex];
+      const m = meta[r.model];
+      const lines = [`<b>#${r.pos} ${nameOf(r)}</b>`, `${current === AVG ? t('average') : t('score')}: <b>${fmt(r.value)}</b>`];
+      if (m) lines.push(`${m.family || ''} · ${sizeLabel(m)} · ${m.kind || ''}`);
+      if (current === AVG && !r.mine) lines.push(t('{n} of {total} benchmarks · yours on the same: {ours}', { n: r.n, total: aggregate.n, ours: fmt(r.oursSame) }));
+      if (current !== AVG && !r.mine) lines.push(`${titleOf(r.source)}${r.setting ? ` · ${r.setting}` : ''}`, t('yours by this source\'s formula: {v}', { v: fmt(r.oursS) }));
+      if (r.mine && r.ci && isNum(r.ci.ci95_low)) lines.push(`95%: ${fmt(r.ci.ci95_low)} – ${fmt(r.ci.ci95_high)}`);
+      return lines.join('<br/>');
+    } },
+    yAxis: categoryAxis(tokens, cats, { inverse: true, axisLabel: { color: tokens.textSecondary, fontSize: 11, width: 240, overflow: 'truncate' } }),
+    xAxis: valueAxis(tokens, { name: current === AVG ? t('average score') : t('score'), nameLocation: 'middle', nameGap: 22, scale: true }),
+    series: [{
+      type: 'bar', barMaxWidth: 14,
+      data: shown.map((r) => ({ value: r.value, itemStyle: {
+        color: r.mine ? tokens.series[0] : highlight.includes(r.model) ? tokens.series[1] : tokens.muted,
+        opacity: current === AVG && !r.mine && r.n < aggregate.n ? 0.55 : 1,
+        borderRadius: [0, 4, 4, 0],
+      } })),
+      label: { show: true, position: 'right', color: tokens.textSecondary, fontSize: 11, formatter: (p) => fmt(p.value) },
+    }],
+  };
+
+  const [page, setPage] = useState(1);
+  const fit = useFitPageSize({ rowHeight: 48 });
+  const per = fit.pageSize;
+  useEffect(() => { setPage(myIndex >= 0 ? Math.floor(myIndex / per) + 1 : 1); }, [current, myIndex, sizeMode, kind, range, families, per]);
+  const columns = [
+    { title: '#', width: 56, render: (_, r, i) => (page - 1) * per + i + 1 },
+    { title: t('Model'), render: (_, r) => (r.mine
+      ? <Space size={4} wrap><Tag color="blue" style={{ marginInlineEnd: 0 }}>{t('yours')}</Tag><b>{evInfo?.name}</b>
+        <Typography.Text type="secondary" style={{ fontSize: 12 }}>{evInfo?.modelName}{cpLabel(evInfo) ? ` · ${cpLabel(evInfo)}` : ''}</Typography.Text></Space>
+      : <Space size={4} wrap><Link to={`/reference/models?model=${encodeURIComponent(r.model)}`}>{highlight.includes(r.model) ? <b>{r.model}</b> : r.model}</Link>
+        <Typography.Text type="secondary" style={{ fontSize: 12 }}>{meta[r.model]?.family}</Typography.Text></Space>) },
+    { title: t('Size'), width: 90, align: 'right', responsive: ['md'], render: (_, r) => (r.mine ? '' : sizeLabel(meta[r.model])) },
+    { title: t('Kind'), width: 90, responsive: ['lg'], render: (_, r) => (r.mine ? '' : meta[r.model]?.kind) },
+    ...(current !== AVG ? [{ title: t('Source'), width: 130, responsive: ['xl'], render: (_, r) => (r.mine ? '' : (
+      <Tooltip title={`${titleOf(r.source)}${r.setting ? ` · ${r.setting}` : ''}`}><Tag color="geekblue" style={{ marginInlineEnd: 0 }}>{shortTitle(r.source)}</Tag></Tooltip>)) }] : []),
+    ...(current === AVG ? [{ title: <Tooltip title={t('benchmarks this model has, of those in view')}>{t('Benchmarks')}</Tooltip>, width: 110, align: 'right',
+      render: (_, r) => (r.mine ? aggregate.n : `${r.n} / ${aggregate.n}`) }] : []),
+    { title: current === AVG ? t('Average') : t('Score'), width: 90, align: 'right', render: (_, r) => <b className="tabular">{fmt(r.value)}</b> },
+    { title: <Tooltip title={current === AVG ? t('your average over the same benchmarks minus this model\'s average') : t('your score minus this model\'s score')}>{t('Yours − model')}</Tooltip>,
+      width: 120, align: 'right', render: (_, r) => (r.mine || !isNum(r.delta) ? '' : (
+        <Typography.Text type={r.delta > 0 ? 'success' : r.delta < 0 ? 'danger' : 'secondary'}>{r.delta >= 0 ? '+' : ''}{fmt(r.delta)}</Typography.Text>)) },
+  ];
+
+  const sessionColumns = [
+    { title: t('Benchmark'), render: (_, s) => (s.key === AVG
+      ? <Space direction="vertical" size={0}><b>{t('Average')}</b><Typography.Text type="secondary" style={{ fontSize: 11 }}>
+        {t('models with at least {need} of {n} benchmarks', { need: aggregate.need, n: aggregate.n })}</Typography.Text></Space>
+      : s.uncovered
+        ? <Space direction="vertical" size={0}><Typography.Text type="secondary" strong>{s.entry}</Typography.Text>
+          <Typography.Text type="secondary" style={{ fontSize: 11 }}>{t('no published scores for this benchmark')}</Typography.Text></Space>
+        : <Space direction="vertical" size={2}>
+          <b className="mono" style={{ fontSize: 13 }}>{s.label}</b>
+          <Space size={[4, 4]} wrap>
+            {s.sources.slice(0, 3).map((k) => <Tooltip key={k} title={titleOf(k)}><Tag color="geekblue" style={{ marginInlineEnd: 0, fontSize: 11 }}>{shortTitle(k)}</Tag></Tooltip>)}
+            {s.sources.length > 3 && <Tooltip title={s.sources.slice(3).map(titleOf).join(', ')}><Tag style={{ marginInlineEnd: 0, fontSize: 11 }}>+{s.sources.length - 3}</Tag></Tooltip>}
+          </Space>
+          <Typography.Text type="secondary" style={{ fontSize: 11 }}>{t('published as {names}', { names: s.published.join(', ') })}</Typography.Text></Space>) },
+    { title: t('Yours'), width: 70, align: 'right', render: (_, s) => <span className="tabular">{fmt(s.key === AVG ? aggregate.ours : s.uncovered ? s.value : s.ours.value)}</span> },
+    { title: t('Rank'), width: 86, align: 'right', render: (_, s) => {
+      if (s.uncovered) return <Typography.Text type="secondary">–</Typography.Text>;
+      const rk = s.key === AVG ? aggregate : s;
+      const small = rk.of - 1 < SMALL_FIELD;
+      return (
+        <Tooltip title={small ? t('Only {n} published models in this ranking: a good rank here says little about the field as a whole.', { n: rk.of - 1 })
+          : t('rank {rank} of {of}', { rank: rk.rank, of: rk.of })}>
+          {small && <WarningOutlined style={{ color: tokens.status.warning, marginRight: 4 }} />}
+          <b>{rk.rank}</b><Typography.Text type="secondary"> / {rk.of}</Typography.Text></Tooltip>);
+    } },
+  ];
+  const sessionRows = [...(hasAvg ? [{ key: AVG }] : []), ...sessions, ...uncovered.map((e) => ({ ...e, key: `none:${e.entry}`, uncovered: true }))];
+
+  const statOf = current === AVG ? aggregate : sel;
+  const beatShare = statOf ? (statOf.of > 1 ? (statOf.of - statOf.rank) / (statOf.of - 1) : null) : null;
+
+  return (
+    <>
+      <PageTitle title={t('Compare with references')} sub={t('Pick one of your evaluations: see where it ranks among all published models on each of its benchmarks, and on average')} />
+      <Card size="small" style={{ marginBottom: 16 }}>
+        <Row gutter={[16, 12]}>
+          <Col xs={24} xl={10}>
+            <Typography.Text strong>{t('My evaluation')}</Typography.Text>
+            <Select style={{ width: '100%', marginTop: 4 }} placeholder={t('pick a completed evaluation')} value={evaluation || undefined}
+              onChange={(v) => setParam('evaluation', v)} loading={evals.loading} showSearch optionFilterProp="label"
+              options={(evals.data?.items || []).map((e) => ({ value: e._id, label: `${e.name} · ${e.modelName} · ${e.suiteName}` }))} />
+          </Col>
+          <Col xs={24} xl={8}>
+            <Typography.Text strong>{t('Published source')}</Typography.Text>
+            <Select style={{ width: '100%', marginTop: 4 }} value={effSource} onChange={(v) => { setSource(v); setSession(null); }} disabled={!probe.data}
+              showSearch optionFilterProp="search" popupMatchSelectWidth={false}
+              options={[
+                { value: '', search: 'all', label: t('All sources (settings differ between sources)') },
+                { label: t('Match this evaluation'), title: 'match', options: matchingSources.map((s) => ({ value: s.key, search: s.title,
+                  label: t('{title} · {n} benchmarks · {m} models', { title: s.title, n: s.nSessions, m: s.nModels }) })) },
+                { label: t('No benchmark of this evaluation'), title: 'other', options: otherSources.map((s) => ({ value: s.key, search: s.title,
+                  label: <Typography.Text type="secondary">{t('{title} · {m} models', { title: s.title, m: s.nModels })}</Typography.Text> })) },
+              ].filter((g) => !g.options || g.options.length)} />
+          </Col>
+          <Col xs={24} xl={6}>
+            <Typography.Text strong>{t('Reference models')}</Typography.Text>
+            <div style={{ marginTop: 4 }}>
+              <Space wrap size={[8, 6]}>
+                <Segmented size="small" value={sizeMode} onChange={setSizeMode} options={[
+                  { value: 'all', label: t('all sizes') },
+                  { value: 'similar', label: <Tooltip title={isNum(guess?.sizeB) ? t('{a}B – {b}B (your model looks like ~{size}B)', { a: guess.sizeB / 2, b: guess.sizeB * 2, size: guess.sizeB }) : t('size of your model unknown')}>{t('similar size')}</Tooltip>, disabled: !isNum(guess?.sizeB) },
+                  { value: 'range', label: t('range') }]} />
+                <Segmented size="small" value={kind} onChange={setKind} options={[{ value: 'any', label: t('any') }, { value: 'base', label: t('base') }, { value: 'instruct', label: t('instruct') }]} />
+                <Select size="small" mode="multiple" allowClear maxTagCount="responsive" style={{ minWidth: 170 }} placeholder={t('all families')}
+                  value={families} onChange={setFamilies} loading={familyList.loading}
+                  options={(familyList.data || []).map((f) => ({ value: f.value, label: `${f.value} (${f.count})` }))} />
+                {sizeMode === 'range' && <Space size={4}>
+                  <InputNumber size="small" placeholder={t('min B')} min={0} value={range.min} onChange={(v) => setRange((r) => ({ ...r, min: v }))} style={{ width: 80 }} />
+                  <InputNumber size="small" placeholder={t('max B')} min={0} value={range.max} onChange={(v) => setRange((r) => ({ ...r, max: v }))} style={{ width: 80 }} />
+                </Space>}
+              </Space>
+            </div>
+          </Col>
+        </Row>
+      </Card>
+
+      {!evaluation && <Empty description={t('Pick one of your completed evaluations to see where it ranks among published models.')} />}
+      {error && <Alert type="error" showIcon message={error.message} />}
+      {evaluation && probe.data && !matchingSources.length && (
+        <Alert type="info" showIcon message={t('None of the benchmarks of this evaluation has published scores to compare with.')}
+          description={t('Published scores are matched through the benchmark mapping of each source (Reference → Sources). Run a suite that covers a report, e.g. qwen3_base_report.')} />)}
+      {evaluation && (loading || probe.loading) && !data && <Card loading />}
+      {data && !sessions.length && (data.sessions || []).length > 0 && <Empty description={t('No reference model matches the filter.')} />}
+      {data && !(data.sessions || []).length && (data.sourceInfo || []).map((src) => (
+        <Card key={src.key} size="small" style={{ marginTop: 8 }} title={t('{title}: what this source publishes', { title: src.title })}>
+          <Typography.Paragraph type="secondary">
+            {t('None of these benchmarks can be scored from this evaluation. To compare with this source, run an evaluation whose suite contains the tasks in the right column{suite}.',
+              { suite: src.suite ? t(' (eval_project suite: {suite})', { suite: src.suite }) : '' })}
+          </Typography.Paragraph>
+          <Table size="small" rowKey="benchmark" pagination={false} dataSource={src.benchmarks} columns={[
+            { title: t('Benchmark'), render: (_, b) => <b>{b.label}</b> },
+            { title: t('Setting'), dataIndex: 'setting', render: (v) => v || '–' },
+            { title: t('Your evaluation needs'), render: (_, b) => (b.needs.length
+              ? <Space size={[4, 4]} wrap>{b.needs.map((n) => <Tag key={n} className="mono">{n}</Tag>)}</Space>
+              : <Typography.Text type="secondary">{t('no evalkit equivalent: cannot be compared')}</Typography.Text>) },
+          ]} />
+        </Card>))}
+
+      {data && sessions.length > 0 && (
+        <Row gutter={[16, 16]}>
+          <Col xs={24} xl={8}>
+            <Card size="small" title={t('Your benchmarks ({n})', { n: sessions.length + uncovered.length })}
+              extra={<Typography.Text type="secondary" style={{ fontSize: 12 }}>{t('click to switch')}</Typography.Text>}>
+              <Typography.Paragraph type="secondary" style={{ fontSize: 12 }}>
+                {t('Each row is a benchmark of your evaluation, ranked against every published model that has it in the sources in view (blue tags). Settings can differ between sources; each published score is compared with your score computed the way its source does.')}</Typography.Paragraph>
+              <Table size="small" rowKey="key" pagination={false} dataSource={sessionRows} columns={sessionColumns}
+                onRow={(s) => (s.uncovered ? {} : { onClick: () => setSession(s.key), style: { cursor: 'pointer' } })}
+                rowClassName={(s) => (s.key === current ? 'ant-table-row-selected' : '')} />
+              {!hasAvg && sessions.length > 1 && <Typography.Paragraph type="secondary" style={{ fontSize: 12, marginTop: 8, marginBottom: 0 }}>
+                {t('No reference model has at least half of these benchmarks, so there is no average ranking.')}</Typography.Paragraph>}
+            </Card>
+          </Col>
+          <Col xs={24} xl={16}>
+            <Space direction="vertical" size={16} style={{ width: '100%' }}>
+              {statOf && statOf.of - 1 < SMALL_FIELD && (
+                <Alert type="warning" showIcon message={t('Small field: only {n} published models in this ranking', { n: statOf.of - 1 })}
+                  description={current === AVG
+                    ? t('Only {n} published models have at least half of these benchmarks. The rank compares you with them alone, not with all models of this size.', { n: statOf.of - 1 })
+                    : t('Only these published models have {benchmark} in the dashboard: {models}. A top rank here is not a top rank overall; import more sources on Reference → Sources.',
+                      { benchmark: sel.label, models: sel.refs.map((r) => r.model).join(', ') })} />)}
+              <Row gutter={[16, 16]}>
+                <Col xs={12} md={6}><Card size="small"><Statistic title={current === AVG ? t('Your average') : t('Your score')}
+                  value={fmt(current === AVG ? aggregate.ours : sel?.ours.value)} /></Card></Col>
+                <Col xs={12} md={6}><Card size="small"><Statistic title={t('Rank')} value={statOf?.rank ?? '–'}
+                  suffix={<Typography.Text type="secondary" style={{ fontSize: 14 }}>/ {statOf?.of}</Typography.Text>} /></Card></Col>
+                <Col xs={12} md={6}><Card size="small"><Tooltip title={t('share of the reference models in this ranking you are at or above')}>
+                  <Statistic title={t('You beat')} value={isNum(beatShare) ? Math.round(beatShare * 100) : '–'} suffix={isNum(beatShare) ? '%' : ''} /></Tooltip></Card></Col>
+                <Col xs={12} md={6}><Card size="small"><Statistic title={current === AVG ? t('Leader average') : t('Leader')}
+                  value={fmt(ranking.find((r) => !r.mine)?.value)}
+                  suffix={<Typography.Text type="secondary" style={{ fontSize: 12 }}>{ranking.find((r) => !r.mine)?.model}</Typography.Text>} /></Card></Col>
+              </Row>
+              <Card size="small" title={current === AVG
+                ? t('Average over the benchmarks in view (models with at least {need} of {n})', { need: aggregate.need, n: aggregate.n })
+                : <Space size={6} wrap><span className="mono">{sel.label}</span><Typography.Text type="secondary" style={{ fontSize: 12, fontWeight: 400 }}>
+                  {t('{n} published models from {s}', { n: sel.refs.length, s: sel.sources.map(shortTitle).join(', ') })}</Typography.Text></Space>}
+                extra={ranking.length > 30 && <Typography.Text type="secondary" style={{ fontSize: 12 }}>{t('top 10 and the 10 around you of {n}', { n: ranking.length })}</Typography.Text>}>
+                <Chart option={option} height={Math.max(200, shown.length * 22 + 50)} />
+                <Space size={12} wrap>
+                  <Space size={4}><span className="swatch" style={{ background: tokens.series[0] }} /><Typography.Text type="secondary" style={{ fontSize: 12 }}>{t('your evaluation')}</Typography.Text></Space>
+                  {highlight.length > 0 && <Space size={4}><span className="swatch" style={{ background: tokens.series[1] }} /><Typography.Text type="secondary" style={{ fontSize: 12 }}>{t('highlighted models')}</Typography.Text></Space>}
+                  <Space size={4}><span className="swatch" style={{ background: tokens.muted }} /><Typography.Text type="secondary" style={{ fontSize: 12 }}>{t('published models')}</Typography.Text></Space>
+                  {current === AVG && <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                    {t('Paler bars: models without every benchmark. Your position is decided on the benchmarks each model has.')}</Typography.Text>}
+                </Space>
+              </Card>
+              <Card size="small" title={t('Ranking')}>
+                <div ref={fit.ref}><Table size="small" rowKey={(r) => r.model} dataSource={ranking} columns={columns}
+                  rowClassName={(r) => (r.mine ? 'ant-table-row-selected' : '')}
+                  pagination={fitPagination(fit, { current: page, onChange: setPage, hideOnSinglePage: true })} /></div>
+              </Card>
+            </Space>
+          </Col>
+        </Row>
+      )}
+    </>
+  );
+}

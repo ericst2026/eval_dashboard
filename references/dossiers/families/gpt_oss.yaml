@@ -1,0 +1,108 @@
+# Family dossier: gpt-oss. Curated from fetched sources; every quote verified by scripts/reference-sources/dossiers.py check.
+family: gpt-oss
+organization: OpenAI
+release_date:
+  value: '2025-08-05'
+  source: https://arxiv.org/html/2508.10925
+  quote: "August 5, 2025"
+license:
+  value: Apache 2.0 (plus gpt-oss usage policy)
+  source: https://arxiv.org/html/2508.10925
+  quote: "We introduce gpt-oss-120b and gpt-oss-20b, two open-weight reasoning models available under the Apache 2.0 license and our gpt-oss usage policy."
+paper:
+  title: gpt-oss-120b & gpt-oss-20b Model Card
+  url: https://arxiv.org/abs/2508.10925
+models: [gpt-oss-120b (high), gpt-oss-120b (medium), gpt-oss-120b (low), gpt-oss-20b (high), gpt-oss-20b (medium), gpt-oss-20b (low)]
+architecture:
+  summary: >-
+    Text-only autoregressive MoE transformers building on GPT-2/GPT-3. gpt-oss-120b: 36 layers, 116.8B total / 5.1B active,
+    128 experts; gpt-oss-20b: 24 layers, 20.9B total / 3.6B active, 32 experts. Top-4 routing with softmax over the selected
+    experts, gated SwiGLU (with clamping and residual), residual width 2880, pre-block RMSNorm. Attention alternates banded
+    (128-token window) and dense layers, 64 query heads of dim 64 with 8 KV heads (GQA), learned attention-sink bias, RoPE with
+    YaRN to 131,072 tokens. o200k_harmony BPE tokenizer (201,088 tokens). MoE weights quantized to MXFP4.
+  facts:
+  - fact: Autoregressive MoE transformers building on GPT-2/GPT-3.
+    source: https://arxiv.org/html/2508.10925
+    quote: "The gpt-oss models are autoregressive Mixture-of-Experts (MoE) transformers [1, 2, 3, 4] that build upon the GPT-2 and GPT-3 architectures."
+  - fact: Sizes, layers, total and active parameters.
+    source: https://arxiv.org/html/2508.10925
+    quote: "We are releasing two model sizes: gpt-oss-120b, which consists of 36 layers (116.8B total parameters and 5.1B “active” parameters per token per forward pass), and gpt-oss-20b with 24 layers (20.9B total and 3.6B active parameters)."
+  - fact: Residual stream 2880 with RMSNorm before each attention and MoE block.
+    source: https://arxiv.org/html/2508.10925
+    quote: "Both models have a residual stream dimension of 2880, applying root mean square normalization [6] on the activations before each attention and MoE block."
+  - fact: 128 experts (120b) / 32 experts (20b) with a linear router.
+    source: https://arxiv.org/html/2508.10925
+    quote: "Each MoE block consists of a fixed number of experts (128 for gpt-oss-120b and 32 for gpt-oss-20b), as well as a standard linear router projection which maps residual activations to scores for each expert."
+  - fact: Top-4 experts, softmax over selected experts only.
+    source: https://arxiv.org/html/2508.10925
+    quote: "For both models, we select the top- 4 experts for each token given by the router, and weight the output of each expert by the softmax of the router projection over only the selected experts."
+  - fact: Unconventional SwiGLU with clamping and residual connection.
+    source: https://arxiv.org/html/2508.10925
+    quote: "Our SwiGLU implementation is unconventional, including clamping and a residual connection."
+  - fact: Alternating banded-window (128 tokens) and dense attention.
+    source: https://arxiv.org/html/2508.10925
+    quote: "Attention: Following GPT-3, attention blocks alternate between banded window and fully dense patterns [10][11], where the bandwidth is 128 tokens."
+  - fact: 64 query heads of dim 64, GQA with 8 KV heads.
+    source: https://arxiv.org/html/2508.10925
+    quote: "Each layer has 64 query heads of dimension 64 , and uses Grouped Query Attention (GQA [12][13]) with 8 key-value heads."
+  - fact: RoPE with YaRN extension of dense layers to 131,072 tokens.
+    source: https://arxiv.org/html/2508.10925
+    quote: "We apply rotary position embeddings [14] and extend the context length of dense layers to 131{,}072 tokens using YaRN [15]."
+  - fact: Learned softmax-denominator bias per head (attention sinks).
+    source: https://arxiv.org/html/2508.10925
+    quote: "Each attention head has a learned bias in the denominator of the softmax, similar to off-by-one attention and attention sinks [16][17], which enables the attention mechanism to pay no attention to any tokens."
+  - fact: o200k_harmony tokenizer.
+    source: https://arxiv.org/html/2508.10925
+    quote: "Across all training stages, we utilize our o200k_harmony tokenizer, which we open source in our TikToken library."
+  - fact: Tokenizer total 201,088 tokens.
+    source: https://arxiv.org/html/2508.10925
+    quote: "has a total of 201{,}088 tokens."
+  - fact: MoE weights quantized to MXFP4 (4.25 bits/parameter).
+    source: https://arxiv.org/html/2508.10925
+    quote: "We post-trained the models with quantization of the MoE weights to MXFP4 format[5], where weights are quantized to 4.25 bits per parameter."
+training:
+  pretraining:
+    tokens: trillions (exact count not stated)
+    data: Text-only, focus on STEM, coding and general knowledge; CBRN-filtered; knowledge cutoff June 2024.
+    facts:
+    - fact: Text-only dataset with trillions of tokens.
+      source: https://arxiv.org/html/2508.10925
+      quote: "We train the models on a text-only dataset with trillions of tokens, with a focus on STEM, coding, and general knowledge."
+    - fact: Knowledge cutoff June 2024.
+      source: https://arxiv.org/html/2508.10925
+      quote: "Our model has a knowledge cutoff of June 2024."
+    - fact: CBRN pre-training filters reused from GPT-4o.
+      source: https://arxiv.org/html/2508.10925
+      quote: "we filtered the data for harmful content in pre-training, especially around hazardous biosecurity knowledge, by reusing the CBRN pre-training filters from GPT-4o [18]."
+  post_training:
+    rl: Chain-of-thought RL similar to OpenAI o3; harmony chat format; three reasoning levels.
+    facts:
+    - fact: Post-trained with CoT RL techniques similar to o3.
+      source: https://arxiv.org/html/2508.10925
+      quote: "After pre-training, we post-train the models using similar CoT RL techniques as OpenAI o3."
+    - fact: Three reasoning levels set via system prompt.
+      source: https://arxiv.org/html/2508.10925
+      quote: "We train the models to support three reasoning levels: low, medium, and high."
+    - fact: Reasoning level keyword in system prompt.
+      source: https://arxiv.org/html/2508.10925
+      quote: "These levels are configured in the system prompt by inserting keywords such as \"Reasoning: low\"."
+    - fact: Trained with the harmony chat format.
+      source: https://arxiv.org/html/2508.10925
+      quote: "For the models’ training, we use a custom chat format known as the harmony chat format."
+  compute:
+    summary: NVIDIA H100s; 2.1M H100-hours for gpt-oss-120b, ~10x fewer for 20b.
+    facts:
+    - fact: 2.1 million H100-hours for 120b.
+      source: https://arxiv.org/html/2508.10925
+      quote: "The training run for gpt-oss-120b required 2.1 million H100-hours to complete, with gpt-oss-20b needing almost 10x fewer."
+evaluation_notes:
+  summary: Main results are pass@1 at high reasoning mode with the default system prompt; AIME/GPQA additionally swept over low/medium/high (the reference DB stores each mode separately).
+  facts:
+  - fact: pass@1 at high reasoning with default system prompt.
+    source: https://arxiv.org/html/2508.10925
+    quote: "For all datasets, we report basic pass@1 results for high reasoning mode using the model’s default system prompt."
+  - fact: Sweep over reasoning modes for AIME and GPQA.
+    source: https://arxiv.org/html/2508.10925
+    quote: "We evaluate AIME and GPQA using the three different reasoning modes (low, medium, high) and plot accuracy against the average CoT + Answer length."
+sources:
+- https://arxiv.org/html/2508.10925

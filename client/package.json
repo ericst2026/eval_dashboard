@@ -1,0 +1,27 @@
+{
+  "name": "eval_dashboard-client",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "i18n:check": "node scripts/i18n-check.mjs --strict",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "@ant-design/icons": "5.5.2",
+    "antd": "5.22.7",
+    "dayjs": "1.11.13",
+    "echarts": "5.5.1",
+    "echarts-for-react": "3.0.2",
+    "react": "18.3.1",
+    "react-dom": "18.3.1",
+    "react-router-dom": "6.28.1",
+    "socket.io-client": "4.8.1"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "4.3.4",
+    "vite": "5.4.11"
+  }
+}

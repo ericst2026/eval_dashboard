@@ -1,0 +1,154 @@
+# Family dossier: Llama 3.1. Curated from fetched sources; every quote verified by scripts/reference-sources/dossiers.py check.
+family: Llama 3.1
+organization: Meta
+release_date:
+  value: 2024-07-23
+  source: https://raw.githubusercontent.com/meta-llama/llama-models/main/models/llama3_1/MODEL_CARD.md
+  quote: "Model Release Date: July 23, 2024."
+license:
+  value: Llama 3.1 Community License
+  source: https://raw.githubusercontent.com/meta-llama/llama-models/main/models/llama3_1/MODEL_CARD.md
+  quote: "License: A custom commercial license, the Llama 3.1 Community License, is available at"
+paper:
+  title: The Llama 3 Herd of Models
+  url: https://arxiv.org/abs/2407.21783
+models: [Llama-3.1-8B, Llama-3.1-8B-Instruct, Llama3.1-8B-instruct, Llama-3.1-70B, Llama-3.1-70B-Instruct, Llama-3.1-405B, Llama-3.1-405B-Instruct]
+architecture:
+  summary: >-
+    Standard dense decoder-only Transformer (deliberately not MoE, for training stability) at 8B, 70B and 405B.
+    GQA with 8 key-value heads, document attention mask, 128K vocabulary (100K tiktoken + 28K multilingual tokens),
+    RoPE base frequency 500,000, context window up to 128K tokens reached by a six-stage long-context continued
+    pre-training. 405B: 126 layers, model dimension 16,384, 128 attention heads.
+  facts:
+    - fact: Standard dense Transformer chosen over MoE for training stability
+      source: https://arxiv.org/html/2407.21783
+      quote: "For example, we opt for a standard dense Transformer model architecture (Vaswani et al., 2017) with minor adaptations, rather than for a mixture-of-experts model (Shazeer et al., 2017) to maximize training stability."
+    - fact: GQA with 8 key-value heads
+      source: https://arxiv.org/html/2407.21783
+      quote: "with 8 key-value heads to improve inference speed and to reduce the size of key-value caches during decoding."
+    - fact: GQA in all model versions
+      source: https://raw.githubusercontent.com/meta-llama/llama-models/main/models/llama3_1/MODEL_CARD.md
+      quote: "All model versions use Grouped-Query Attention (GQA) for improved inference scalability."
+    - fact: Document attention mask
+      source: https://arxiv.org/html/2407.21783
+      quote: "We use an attention mask that prevents self-attention between different documents within the same sequence."
+    - fact: 128K vocabulary
+      source: https://arxiv.org/html/2407.21783
+      quote: "We use a vocabulary with 128K tokens."
+    - fact: Vocabulary = 100K tiktoken tokens + 28K additional for non-English
+      source: https://arxiv.org/html/2407.21783
+      quote: "tokenizer with 28K additional tokens to better support non-English languages."
+    - fact: Tokenizer compression 3.17 -> 3.94 characters per token on English
+      source: https://arxiv.org/html/2407.21783
+      quote: "Compared to the Llama 2 tokenizer, our new tokenizer improves compression rates on a sample of English data from 3.17 to 3.94 characters per token."
+    - fact: RoPE base frequency 500,000
+      source: https://arxiv.org/html/2407.21783
+      quote: "We increase the RoPE base frequency hyperparameter to 500,000."
+    - fact: 405B shape
+      source: https://arxiv.org/html/2407.21783
+      quote: "Llama 3 405B uses an architecture with 126 layers, a token representation dimension of 16,384, and 128 attention heads"
+    - fact: Context window up to 128K tokens
+      source: https://arxiv.org/html/2407.21783
+      quote: "Our largest model is a dense Transformer with 405B parameters and a context window of up to 128K tokens."
+    - fact: Supported languages
+      source: https://raw.githubusercontent.com/meta-llama/llama-models/main/models/llama3_1/MODEL_CARD.md
+      quote: "Supported languages: English, German, French, Italian, Portuguese, Hindi, Spanish, and Thai."
+training:
+  pretraining:
+    tokens: ~15T (405B on 15.6T tokens)
+    data: multilingual web-derived corpus, knowledge until end of 2023; mix ~50% general knowledge, 25% math/reasoning, 17% code, 8% multilingual
+    stages: (1) initial pre-training at 8K context, (2) long-context pre-training in six stages to 128K (~800B tokens), (3) annealing on high-quality data
+    facts:
+      - fact: About 15T multilingual tokens (vs 1.8T for Llama 2)
+        source: https://arxiv.org/html/2407.21783
+        quote: "We pre-train Llama 3 on a corpus of about 15T multilingual tokens, compared to 1.8T tokens for Llama 2."
+      - fact: 405B trained on 15.6T tokens at 8K context
+        source: https://arxiv.org/html/2407.21783
+        quote: "we pre-train a model with 405B parameters on 15.6T tokens using a context window of 8K tokens."
+      - fact: Data until end of 2023
+        source: https://arxiv.org/html/2407.21783
+        quote: "We create our dataset for language model pre-training from a variety of data sources containing knowledge until the end of 2023."
+      - fact: Final data mix
+        source: https://arxiv.org/html/2407.21783
+        quote: "Our final data mix contains roughly 50% of tokens corresponding to general knowledge, 25% of mathematical and reasoning tokens, 17% code tokens, and 8% multilingual tokens."
+      - fact: Model-based quality classifiers (fasttext, Roberta trained on Llama 2 predictions)
+        source: https://arxiv.org/html/2407.21783
+        quote: "Further, we experiment with applying various model-based quality classifiers to sub-select high-quality tokens."
+      - fact: Markdown markers removed
+        source: https://arxiv.org/html/2407.21783
+        quote: "We find markdown is harmful to the performance of a model that is primarily trained on web data compared to plain text, so we remove all markdown markers."
+      - fact: Three-stage recipe
+        source: https://arxiv.org/html/2407.21783
+        quote: "The recipe used to pre-train Llama 3 405B consists of three main stages: (1) initial pre-training, (2) long-context pre-training, and (3) annealing."
+      - fact: Six-stage context extension from 8K to 128K
+        source: https://arxiv.org/html/2407.21783
+        quote: "In Llama 3 405B pre-training, we increased context length gradually in six stages, starting from the original 8K context window and ending in the final 128K context window."
+      - fact: Long-context stage ~800B tokens
+        source: https://arxiv.org/html/2407.21783
+        quote: "This long-context pre-training stage was performed using approximately 800B training tokens."
+      - fact: No benchmark training sets in annealing data
+        source: https://arxiv.org/html/2407.21783
+        quote: "We do not include any training sets from commonly used benchmarks in our annealing data."
+      - fact: Batch size schedule
+        source: https://arxiv.org/html/2407.21783
+        quote: "Specifically, we use an initial batch size of 4M tokens and sequences of length 4,096, and double these values to a batch size of 8M sequences of 8,192 tokens after pre-training 252M tokens."
+      - fact: Smaller models trained much longer than compute-optimal
+        source: https://arxiv.org/html/2407.21783
+        quote: "While our scaling laws suggest our flagship model is an approximately compute-optimal size for our training budget, we also train our smaller models for much longer than is compute-optimal."
+      - fact: Data cutoff December 2023
+        source: https://raw.githubusercontent.com/meta-llama/llama-models/main/models/llama3_1/MODEL_CARD.md
+        quote: "Data Freshness: The pretraining data has a cutoff of December 2023."
+  post_training:
+    sft: rejection-sampled and human/synthetic SFT data (over 25M synthetic examples)
+    rl: DPO (no PPO); six rounds of reward model + SFT + DPO; model averaging; flagship used to improve smaller models
+    facts:
+      - fact: Post-training = SFT, rejection sampling, DPO
+        source: https://arxiv.org/html/2407.21783
+        quote: "Our post-training strategy involves rejection sampling, supervised finetuning, and direct preference optimization."
+      - fact: Each round SFT then DPO
+        source: https://arxiv.org/html/2407.21783
+        quote: "Each round of post-training involves supervised finetuning (SFT) followed by Direct Preference Optimization"
+      - fact: Six rounds
+        source: https://arxiv.org/html/2407.21783
+        quote: "Following Llama 2, we apply the above methods in six rounds."
+      - fact: Flagship model improves smaller models during post-training
+        source: https://arxiv.org/html/2407.21783
+        quote: "We use the flagship model to further improve the quality of those smaller models during post-training."
+      - fact: Over 25M synthetic fine-tuning examples
+        source: https://raw.githubusercontent.com/meta-llama/llama-models/main/models/llama3_1/MODEL_CARD.md
+        quote: "The fine-tuning data includes publicly available instruction datasets, as well as over 25M synthetically generated examples."
+  compute:
+    summary: Up to 16K H100-80GB GPUs (Grand Teton); 3.8e25 FLOPs for the 405B; 39.3M GPU hours across the family; 11,390 t CO2eq location-based
+    facts:
+      - fact: Up to 16K H100 GPUs
+        source: https://arxiv.org/html/2407.21783
+        quote: "Llama 3 405B is trained on up to 16K H100 GPUs, each running at 700W TDP with 80GB HBM3"
+      - fact: 39.3M GPU hours
+        source: https://raw.githubusercontent.com/meta-llama/llama-models/main/models/llama3_1/MODEL_CARD.md
+        quote: "Training utilized a cumulative of 39.3M GPU hours of computation on H100-80GB (TDP of 700W) type hardware"
+      - fact: Location-based emissions
+        source: https://raw.githubusercontent.com/meta-llama/llama-models/main/models/llama3_1/MODEL_CARD.md
+        quote: "Estimated total location-based greenhouse gas emissions were 11,390 tons CO2eq for training."
+datasets:
+  - name: Llama 3.1 pretraining corpus
+    description: ~15T tokens from publicly available sources
+    source: https://raw.githubusercontent.com/meta-llama/llama-models/main/models/llama3_1/MODEL_CARD.md
+    quote: "Overview: Llama 3.1 was pretrained on ~15 trillion tokens of data from publicly available sources."
+evaluation_notes:
+  summary: Internal evaluation library; instruct benchmarks largely with CoT (e.g. MMLU 0-shot CoT, MMLU-Pro 5-shot CoT, GSM8K 8-shot CoT, MATH 0-shot CoT, GPQA 0-shot CoT).
+  facts:
+    - fact: Internal evaluations library
+      source: https://raw.githubusercontent.com/meta-llama/llama-models/main/models/llama3_1/MODEL_CARD.md
+      quote: "For all the evaluations, we use our internal evaluations library."
+    - fact: GSM8K setting in the paper tables
+      source: https://arxiv.org/html/2407.21783
+      quote: "GSM8K (8-shot, CoT)"
+    - fact: MATH setting
+      source: https://arxiv.org/html/2407.21783
+      quote: "MATH (0-shot, CoT)"
+    - fact: MMLU-Pro setting
+      source: https://arxiv.org/html/2407.21783
+      quote: "MMLU-Pro (5-shot, CoT)"
+sources:
+  - https://arxiv.org/html/2407.21783
+  - https://raw.githubusercontent.com/meta-llama/llama-models/main/models/llama3_1/MODEL_CARD.md

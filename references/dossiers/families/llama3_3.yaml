@@ -1,0 +1,83 @@
+# Family dossier: Llama 3.3. Curated from fetched sources; every quote verified by scripts/reference-sources/dossiers.py check.
+# Llama 3.3 has no separate technical report; architecture and pretraining follow the Llama 3 herd (see llama3_1.yaml).
+family: Llama 3.3
+organization: Meta
+release_date:
+  value: 2024-12-06
+  source: https://raw.githubusercontent.com/meta-llama/llama-models/main/models/llama3_3/MODEL_CARD.md
+  quote: "70B Instruct: December 6, 2024"
+license:
+  value: Llama 3.3 Community License Agreement
+  source: https://raw.githubusercontent.com/meta-llama/llama-models/main/models/llama3_3/MODEL_CARD.md
+  quote: "A custom commercial license, the Llama 3.3 Community License Agreement, is available at"
+paper:
+  title: "The Llama 3 Herd of Models (family paper; no Llama 3.3-specific report)"
+  url: https://arxiv.org/abs/2407.21783
+models: [Llama-3.3-70B-Instruct]
+architecture:
+  summary: >-
+    Single 70B instruction-tuned text model; auto-regressive optimized transformer with GQA, 128k context, 8 officially
+    supported languages. Pretraining data (~15T tokens, cutoff December 2023) as for Llama 3.1.
+  facts:
+    - fact: Auto-regressive optimized transformer, SFT + RLHF tuned
+      source: https://raw.githubusercontent.com/meta-llama/llama-models/main/models/llama3_3/MODEL_CARD.md
+      quote: "Model Architecture: Llama 3.3 is an auto-regressive language model that uses an optimized transformer architecture."
+    - fact: GQA
+      source: https://raw.githubusercontent.com/meta-llama/llama-models/main/models/llama3_3/MODEL_CARD.md
+      quote: "All model versions use Grouped-Query Attention (GQA) for improved inference scalability."
+    - fact: 70B, 128k context, GQA, 15T+ tokens, December 2023 cutoff
+      source: https://raw.githubusercontent.com/meta-llama/llama-models/main/models/llama3_3/MODEL_CARD.md
+      quote: "| Llama 3.3 (text only) | A new mix of publicly available online data. | 70B | Multilingual Text | Multilingual Text and code | 128k | Yes | 15T+ | December 2023 |"
+    - fact: Supported languages
+      source: https://raw.githubusercontent.com/meta-llama/llama-models/main/models/llama3_3/MODEL_CARD.md
+      quote: "Supported languages: English, German, French, Italian, Portuguese, Hindi, Spanish, and Thai."
+training:
+  pretraining:
+    tokens: ~15T
+    data: publicly available sources, cutoff December 2023
+    facts:
+      - fact: ~15T pretraining tokens
+        source: https://raw.githubusercontent.com/meta-llama/llama-models/main/models/llama3_3/MODEL_CARD.md
+        quote: "15 trillion tokens of data from publicly available sources."
+      - fact: Data cutoff
+        source: https://raw.githubusercontent.com/meta-llama/llama-models/main/models/llama3_3/MODEL_CARD.md
+        quote: "The pretraining data has a cutoff of December 2023"
+  post_training:
+    sft: SFT with public instruction data and over 25M synthetic examples
+    rl: RLHF
+    facts:
+      - fact: SFT and RLHF
+        source: https://raw.githubusercontent.com/meta-llama/llama-models/main/models/llama3_3/MODEL_CARD.md
+        quote: "The tuned versions use supervised fine-tuning (SFT) and reinforcement learning with human feedback (RLHF) to align with human preferences for helpfulness and safety."
+      - fact: Over 25M synthetic fine-tuning examples
+        source: https://raw.githubusercontent.com/meta-llama/llama-models/main/models/llama3_3/MODEL_CARD.md
+        quote: "The fine-tuning data includes publicly available instruction datasets, as well as over 25M synthetically generated examples."
+  compute:
+    summary: The card reports the same cumulative figures as Llama 3.1 (39.3M H100-80GB GPU hours; 11,390 t CO2eq location-based).
+    facts:
+      - fact: GPU hours
+        source: https://raw.githubusercontent.com/meta-llama/llama-models/main/models/llama3_3/MODEL_CARD.md
+        quote: "Training utilized a cumulative of 39.3M GPU hours of computation on H100-80GB (TDP of 700W) type hardware"
+      - fact: Emissions
+        source: https://raw.githubusercontent.com/meta-llama/llama-models/main/models/llama3_3/MODEL_CARD.md
+        quote: "Estimated total location-based greenhouse gas emissions were 11,390 tons CO2eq for training."
+datasets:
+  - name: Llama 3.3 pretraining corpus
+    description: ~15T tokens from publicly available sources
+    source: https://raw.githubusercontent.com/meta-llama/llama-models/main/models/llama3_3/MODEL_CARD.md
+    quote: "15 trillion tokens of data from publicly available sources."
+evaluation_notes:
+  summary: Card benchmark table states shots and metric per benchmark, e.g. MMLU 0-shot CoT (macro_avg/acc), MMLU Pro 5-shot CoT, GPQA Diamond 0-shot CoT, HumanEval 0-shot pass@1, MATH 0-shot CoT, MGSM 0-shot em.
+  facts:
+    - fact: MMLU evaluated 0-shot with CoT
+      source: https://raw.githubusercontent.com/meta-llama/llama-models/main/models/llama3_3/MODEL_CARD.md
+      quote: "| General | MMLU (CoT) | 0 |"
+    - fact: GPQA Diamond 0-shot CoT, accuracy
+      source: https://raw.githubusercontent.com/meta-llama/llama-models/main/models/llama3_3/MODEL_CARD.md
+      quote: "| Reasoning | GPQA Diamond (CoT) | 0 | acc |"
+    - fact: HumanEval 0-shot pass@1
+      source: https://raw.githubusercontent.com/meta-llama/llama-models/main/models/llama3_3/MODEL_CARD.md
+      quote: "| Code | HumanEval | 0 | pass@1 |"
+sources:
+  - https://raw.githubusercontent.com/meta-llama/llama-models/main/models/llama3_3/MODEL_CARD.md
+  - https://huggingface.co/meta-llama/Llama-3.3-70B-Instruct

@@ -1,0 +1,244 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { lineSplitter, parseErrorLine, parseProgressLine, parseTqdm } from '../src/services/progressParser.js';
+import {
+  choosePrimary, combine, mcnemarExact, pairedDifference, summarizeEntry, unpairedDifference,
+} from '../src/services/stats.js';
+import { cleanSuite, validateModelConfig, validateSuite } from '../src/services/evalkitSchema.js';
+import { sameData, suiteYamlData } from '../src/services/yamlFiles.js';
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import { DASHBOARD_ROOT } from '../src/config.js';
+import { runtimeLayout, warmupRuntime } from '../src/services/runtime.js';
+
+test('parses evalkit progress events', () => {
+  const line = 'INFO evalkit.progress: EVALKIT_PROGRESS {"event": "task_done", "job_id": "j1", "task": "gsm8k", "n_tasks": 3, "n_done": 1, "remaining": ["a", "b"]}';
+  const e = parseProgressLine(line);
+  assert.equal(e.event, 'task_done');
+  assert.equal(e.n_done, 1);
+  assert.deepEqual(e.remaining, ['a', 'b']);
+  assert.equal(parseProgressLine('INFO lm_eval: something else'), null);
+  assert.equal(parseProgressLine('EVALKIT_PROGRESS {broken'), null);
+});
+
+test('parses tqdm bars and evalkit errors', () => {
+  const bar = parseTqdm('Running loglikelihood requests:  40%|####      | 8/20 [00:02<00:03,  3.9it/s]');
+  assert.deepEqual([bar.label, bar.done, bar.total, bar.eta], ['Running loglikelihood requests', 8, 20, '00:03']);
+  assert.equal(parseTqdm('plain line'), null);
+  assert.equal(parseErrorLine('error: no model config x'), 'no model config x');
+});
+
+test('splits \\n, \\r\\n and tqdm \\r redraws', () => {
+  const got = [];
+  const s = lineSplitter((l, cr) => got.push([l, cr]));
+  s.push('a\r\nb\n 10%|x| 1/10\r 20%|x| 2/10\rc');
+  s.end();
+  assert.deepEqual(got, [['a', false], ['b', false], [' 10%|x| 1/10', true], [' 20%|x| 2/10', true], ['c', false]]);
+});
+
+test('headline metric follows evalkit preference', () => {
+  const rows = [{ metric: 'acc', filter: 'none' }, { metric: 'acc_norm', filter: 'none' }];
+  assert.equal(choosePrimary(rows).metric, 'acc_norm');
+  const gen = [{ metric: 'exact_match', filter: 'flexible-extract' }, { metric: 'exact_match', filter: 'strict-match' }];
+  assert.equal(choosePrimary(gen).filter, 'strict-match');
+});
+
+test('entry score is size-weighted with combined stderr', () => {
+  const c = combine([{ value: 1, stderr: 0.1, n_evaluated: 100, n_total: 100 }, { value: 0, stderr: 0.2, n_evaluated: 300, n_total: 300 }]);
+  assert.equal(c.value, 0.25);
+  assert.ok(Math.abs(c.stderr - Math.sqrt(0.25 ** 2 * 0.01 + 0.75 ** 2 * 0.04)) < 1e-12);
+  const s = summarizeEntry([
+    { rows: [{ metric: 'acc', filter: 'none', value: 0.5, stderr: 0.1, n_evaluated: 10 }, { metric: 'x', filter: 'none', value: 1, n_evaluated: 10 }] },
+    { rows: [{ metric: 'acc', filter: 'none', value: 0.7, stderr: 0.1, n_evaluated: 10 }] },
+  ], 3);
+  assert.equal(s.metrics.length, 1); // only metrics every finished subtask has
+  assert.equal(s.complete, false);
+  assert.ok(Math.abs(s.headline.value - 0.6) < 1e-12);
+});
+
+test('paired McNemar and unpaired tests', () => {
+  assert.equal(mcnemarExact(0, 0), 1);
+  assert.ok(mcnemarExact(0, 10) < 0.01);
+  const a = [1, 1, 1, 1, 0, 0, 0, 0, 1, 1];
+  const b = [1, 1, 1, 1, 0, 0, 0, 0, 1, 1];
+  const same = pairedDifference(a, b);
+  assert.equal(same.diff, 0);
+  assert.equal(same.method, 'paired (exact McNemar)');
+  assert.equal(same.p_value, 1);
+  const u = unpairedDifference(0.5, 0.01, 0.6, 0.01);
+  assert.ok(u.significant);
+  assert.equal(unpairedDifference(0.5, null, 0.6, 0.01).significant, null);
+});
+
+test('model and suite validation mirror evalkit', () => {
+  assert.deepEqual(validateModelConfig({ name: 'm', backend: 'dummy' }), []);
+  assert.ok(validateModelConfig({ name: 'm', backend: 'hf' }).some((e) => e.includes('model_path')));
+  assert.ok(validateModelConfig({ name: 'm', backend: 'dummy', thinking: true }).some((e) => e.includes('apply_chat_template')));
+  assert.ok(validateModelConfig({ name: 'm', backend: 'dummy', foo: 1 }).some((e) => e.includes('unknown')));
+  const suite = cleanSuite({ name: 's', tasks: ['gsm8k', { name: 'mmlu', num_fewshot: '5', limit: '' }] });
+  assert.deepEqual(validateSuite(suite), []);
+  assert.deepEqual(suiteYamlData(suite).tasks, ['gsm8k', { name: 'mmlu', num_fewshot: 5 }]);
+  assert.ok(validateSuite(cleanSuite({ name: 's', tasks: [] })).length);
+  assert.ok(sameData({ a: 1, b: { c: 2 } }, { b: { c: 2 }, a: 1 }));
+});
+
+test('runtime warmup creates the layout, probes it and cleans leftovers', async () => {
+  // A throw-away runtime inside eval_dashboard (nothing is written outside the project folder).
+  const rt = path.join(DASHBOARD_ROOT, 'runtime', `.warmup-test-${process.pid}`);
+  const cfg = {
+    runtimeDir: rt,
+    generatedConfigDir: path.join(rt, 'configs'),
+    logDir: path.join(rt, 'logs'),
+    catalogFile: path.join(rt, 'catalog', 'datasets.json'),
+    jobsDir: path.join(rt, 'outputs', 'jobs'),
+    datasetJsonDir: path.join(rt, 'datasets'),
+    evalkitOutputDir: path.join(rt, 'outputs'),
+    evalProject: path.join(rt, 'no-such-project'),
+  };
+  try {
+    const first = await warmupRuntime({ cfg });
+    assert.equal(first.ok, true);
+    assert.equal(first.created.length, runtimeLayout(cfg).length);
+    for (const d of runtimeLayout(cfg)) assert.ok((await fs.stat(d.path)).isDirectory(), d.path);
+    assert.ok(first.warnings.some((w) => w.includes('eval_project not found')));
+
+    // leftovers: a crashed probe, an old tmp in logs (removed), an old tmp in mongo data (kept)
+    const old = new Date(Date.now() - 2 * 3600 * 1000);
+    const probe = path.join(cfg.logDir, '.warmup-probe-999');
+    const tmp = path.join(cfg.logDir, 'x.tmp');
+    const mongoTmp = path.join(rt, 'mongo', 'data', 'y.tmp');
+    for (const f of [probe, tmp, mongoTmp]) { await fs.writeFile(f, ''); await fs.utimes(f, old, old); }
+    const second = await warmupRuntime({ cfg });
+    assert.equal(second.created.length, 0);
+    assert.deepEqual(second.cleaned.sort(), [probe, tmp].sort());
+    await fs.access(mongoTmp);
+
+    // a folder outside eval_dashboard is never created
+    const outside = { ...cfg, jobsDir: path.join(path.parse(rt).root, `no-such-dir-${process.pid}`, 'jobs') };
+    const third = await warmupRuntime({ cfg: outside, strict: false });
+    assert.equal(third.ok, false);
+    await assert.rejects(fs.access(outside.jobsDir));
+    await assert.rejects(warmupRuntime({ cfg: outside }), /runtime folder not usable/);
+  } finally {
+    await fs.rm(rt, { recursive: true, force: true });
+  }
+});
+
+test('passwords are salted scrypt hashes and verify only with the right password', async () => {
+  const { hashPassword, verifyPassword, validateCredentials, parseCookies } = await import('../src/services/auth.js');
+  const a = await hashPassword('correct horse');
+  const b = await hashPassword('correct horse');
+  assert.notEqual(a, b); // random salt
+  assert.ok(a.startsWith('scrypt$'));
+  assert.equal(await verifyPassword('correct horse', a), true);
+  assert.equal(await verifyPassword('wrong horse', a), false);
+  assert.equal(await verifyPassword('x', 'garbage'), false);
+  assert.deepEqual(validateCredentials('alice', 'longenough'), []);
+  assert.equal(validateCredentials('A', 'short').length, 2);
+  assert.deepEqual(parseCookies('a=1; evd_session=abc%3D; bad'), { a: '1', evd_session: 'abc=' });
+});
+
+test('access rules: public / private models and evaluations', async () => {
+  const access = await import('../src/services/access.js');
+  const alice = { _id: 'a1', role: 'user' };
+  const bob = { _id: 'b2', role: 'user' };
+  const admin = { _id: 'z9', role: 'admin' };
+  const priv = { owner: 'a1', visibility: 'private' };
+  const pub = { owner: 'a1', visibility: 'public' };
+  const shared = { owner: null, visibility: 'public' };
+  assert.equal(access.canSeeModel(priv, alice), true);
+  assert.equal(access.canSeeModel(priv, bob), false);
+  assert.equal(access.canSeeModel(priv, admin), false); // private means private, also for admins
+  assert.equal(access.canSeeModel(pub, bob), true);
+  assert.equal(access.canEditModel(pub, bob), false);
+  assert.equal(access.canEditModel(shared, bob), false);
+  assert.equal(access.canEditModel(shared, admin), true);
+  assert.equal(access.canSeeEvaluation(priv, bob), false);
+  assert.equal(access.canSeeEvaluation({ owner: 'b2' }, alice), true); // old records without visibility = public
+  assert.equal(access.canManageEvaluation(pub, bob), false);
+  assert.equal(access.canManageEvaluation(pub, admin), true);
+  assert.equal(access.canManageEvaluation(priv, admin), false);
+  assert.deepEqual(access.evaluationFilter(bob), { $and: [{ origin: { $ne: 'reference' } }, { $or: [{ visibility: { $ne: 'private' } }, { owner: 'b2' }] }] });
+  assert.deepEqual(access.modelFilter(bob).$and[0], { category: { $ne: 'reference' } });
+});
+
+test('analysis LLM: OpenAI-compatible and Anthropic providers (local fake servers)', async () => {
+  const http = await import('node:http');
+  const { complete } = await import('../src/services/llm.js');
+  const seen = [];
+  const server = http.createServer((req, res) => {
+    let body = '';
+    req.on('data', (c) => { body += c; });
+    req.on('end', () => {
+      seen.push({ url: req.url, headers: req.headers, body: JSON.parse(body || '{}') });
+      res.setHeader('Content-Type', 'application/json');
+      if (req.url.endsWith('/chat/completions')) {
+        res.end(JSON.stringify({ model: 'local-model', choices: [{ message: { content: '<think>x</think>## Summary\nfine' }, finish_reason: 'stop' }] }));
+      } else {
+        res.end(JSON.stringify({ id: 'msg_1', type: 'message', role: 'assistant', model: 'claude-opus-5-5', stop_reason: 'end_turn',
+          content: [{ type: 'thinking', thinking: '', signature: 's' }, { type: 'text', text: '## Summary\nok' }], usage: { input_tokens: 10, output_tokens: 5 } }));
+      }
+    });
+  });
+  await new Promise((r) => server.listen(0, r));
+  const port = server.address().port;
+  try {
+    const o = await complete({ system: 'S', prompt: 'P' }, { provider: 'openai', baseUrl: `http://127.0.0.1:${port}/v1`, model: 'm', maxTokens: 100, temperature: 0, timeoutS: 10 });
+    assert.equal(o.text, '## Summary\nfine'); // <think> removed
+    assert.equal(seen[0].body.messages[0].role, 'system');
+    process.env.TEST_FAKE_KEY = 'sk-test-fake';
+    const a = await complete({ system: 'S', prompt: 'P' }, { provider: 'anthropic', baseUrl: `http://127.0.0.1:${port}`, apiKeyEnv: 'TEST_FAKE_KEY',
+      model: 'claude-opus-5-5', maxTokens: 1000, effort: 'high', timeoutS: 10 });
+    assert.equal(a.text, '## Summary\nok');
+    const req = seen[1];
+    assert.ok(req.url.startsWith('/v1/messages'));
+    assert.deepEqual(req.body.thinking, { type: 'adaptive' });
+    assert.deepEqual(req.body.output_config, { effort: 'high' });
+    assert.equal(req.body.fallbacks, 'default');
+    assert.match(String(req.headers['anthropic-beta']), /server-side-fallback-2026-07-01/);
+  } finally {
+    server.close();
+  }
+});
+
+test('progress insights: improvements, regressions and plateaus', async () => {
+  const { modelInsights } = await import('../src/services/progress.js');
+  const ev = (id, mean) => ({ _id: id, name: id, checkpoint: { label: id }, coverage: 1, meanCommon: mean });
+  const evaluations = [ev('a', 50), ev('b', 55), ev('c', 55.3), ev('d', 55.5)];
+  const b = (entry, vals) => ({ entry, metric: 'acc', proportion: true, higherIsBetter: true,
+    values: Object.fromEntries(vals.map((v, i) => [['a', 'b', 'c', 'd'][i], { value: v, stderr: 0.5 }])) });
+  const benchmarks = [b('math', [40, 50, 60, 70]), b('code', [60, 62, 64, 58]), b('mmlu', [50, 53, 41.5, 41])];
+  const ins = modelInsights(evaluations, benchmarks, benchmarks);
+  const kinds = ins.map((i) => i.kind);
+  assert.ok(kinds.includes('improved') && ins.find((i) => i.kind === 'improved').benchmarks.includes('math'));
+  assert.ok(kinds.includes('regressed') && ins.find((i) => i.kind === 'regressed').benchmarks.includes('code'));
+  assert.ok(kinds.includes('past-best')); // code / mmlu were better earlier
+  assert.ok(kinds.includes('plateau')); // 55 -> 55.3 -> 55.5
+});
+
+test('server messages: Japanese templates keep placeholders and localize findings', async () => {
+  const { dictionaryProblems, localizeMessages, msg } = await import('../src/services/messages.js');
+  const { benchmarkInsights } = await import('../src/services/progress.js');
+  assert.deepEqual(dictionaryProblems(), []);
+  const m = msg('No completed evaluation has {entry}.', { entry: 'gsm8k' });
+  assert.equal(m.text, 'No completed evaluation has gsm8k.');
+  assert.equal(localizeMessages([m], 'ja')[0].text, 'gsm8k を含む完了済みの評価はありません。');
+  assert.equal(localizeMessages([m], 'en')[0].text, m.text);
+  // every finding the rules can produce has a key, and every key has a translation
+  const list = [{ model: 'a', n: 2, change: 5, latest: { value: 95 }, points: [{ stderr: 1 }] }, { model: 'b', n: 1, change: -3, latest: { value: 50 }, points: [] }];
+  const ja = localizeMessages(benchmarkInsights('gsm8k', list), 'ja');
+  assert.ok(ja.length >= 4);
+  for (const i of ja) assert.ok(/[぀-ヿ]/.test(i.text), `untranslated: ${i.text}`);
+});
+
+test('live job folders are never read from job.json', async () => {
+  const { registerLiveJobs, liveJob } = await import('../src/services/liveJobs.js');
+  const { default: os } = await import('node:os');
+  const dir = path.join(os.tmpdir(), 'evd-live-job');
+  registerLiveJobs(() => [{ jobDir: dir, manifest: () => ({ job_id: 'j', tasks: {} }), status: 'running' }]);
+  assert.ok(liveJob(dir.toUpperCase()), 'matches case-insensitively (Windows paths)');
+  assert.equal(liveJob(path.join(os.tmpdir(), 'other')), null);
+  const { importJobResults } = await import('../src/services/importer.js');
+  await assert.rejects(importJobResults({ _id: 'x' }, dir), /running/);
+  registerLiveJobs(() => []);
+});

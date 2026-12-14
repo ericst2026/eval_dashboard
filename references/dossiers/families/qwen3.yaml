@@ -1,0 +1,126 @@
+# Family dossier: Qwen3. Curated from fetched sources; every quote verified by scripts/reference-sources/dossiers.py check.
+family: Qwen3
+organization: Alibaba Cloud (Qwen team)
+release_date:
+  value: 2025-04-29
+  source: https://qwenlm.github.io/blog/qwen3/
+  quote: "April 29, 2025 · 10 min · 2036 words · Qwen Team"
+license:
+  value: Apache 2.0
+  source: https://arxiv.org/html/2505.09388
+  quote: "To facilitate reproducibility and community-driven research and development, all Qwen3 models are publicly accessible under Apache 2.0."
+paper: {title: Qwen3 Technical Report, url: https://arxiv.org/abs/2505.09388}
+models: [Qwen3-0.6B-Base, Qwen3-1.7B-Base, Qwen3-4B-Base, Qwen3-8B-Base, Qwen3-14B-Base, Qwen3-32B-Base, Qwen3-30B-A3B-Base,
+  Qwen3-235B-A22B-Base, Qwen3-4B (thinking), Qwen3-4B (non-thinking), Qwen3-30B-A3B (thinking), Qwen3-30B-A3B (non-thinking),
+  Qwen3-235B-A22B (thinking), Qwen3-235B-A22B (non-thinking)]
+architecture:
+  summary: >-
+    Dense models (0.6B-32B) keep the Qwen2.5 design (GQA, SwiGLU, RoPE, pre-RMSNorm) but drop QKV bias and add QK-Norm.
+    MoE models (30B-A3B, 235B-A22B) have 128 experts with 8 active per token, no shared experts, and a global-batch
+    load-balancing loss. Byte-level BPE tokenizer with vocabulary 151,669. Pretraining ends with a 32,768-token stage
+    (RoPE base 1,000,000 via ABF); YARN + DCA give a four-fold longer context at inference. One model serves both
+    thinking and non-thinking modes (/think, /no_think flags) with a thinking budget.
+  facts:
+  - fact: Dense architecture like Qwen2.5 - GQA, SwiGLU, RoPE, pre-RMSNorm.
+    source: https://arxiv.org/html/2505.09388
+    quote: "The architecture of the Qwen3 dense models is similar to Qwen2.5 (Yang et al., 2024b), including using Grouped Query Attention (GQA, Ainslie et al., 2023), SwiGLU (Dauphin et al., 2017), Rotary Positional Embeddings (RoPE, Su et al., 2024), and RMSNorm (Jiang et al., 2023) with pre-normalization."
+  - fact: QKV bias removed; QK-Norm added.
+    source: https://arxiv.org/html/2505.09388
+    quote: "Besides, we remove QKV-bias used in Qwen2 (Yang et al., 2024a) and introduce QK-Norm (Dehghani et al., 2023) to the attention mechanism to ensure stable training for Qwen3."
+  - fact: MoE - 128 experts, 8 activated per token.
+    source: https://arxiv.org/html/2505.09388
+    quote: "The Qwen3 MoE models have 128 total experts with 8 activated experts per token."
+  - fact: No shared experts in Qwen3-MoE.
+    source: https://arxiv.org/html/2505.09388
+    quote: "Unlike Qwen2.5-MoE, the Qwen3-MoE design excludes shared experts."
+  - fact: Global-batch load balancing loss.
+    source: https://arxiv.org/html/2505.09388
+    quote: "Furthermore, we adopt the global-batch load balancing loss (Qiu et al., 2025) to encourage expert specialization."
+  - fact: BBPE tokenizer, vocabulary 151,669.
+    source: https://arxiv.org/html/2505.09388
+    quote: "Qwen3 models utilize Qwen’s tokenizer (Bai et al., 2023), which implements byte-level byte-pair encoding (BBPE, Brown et al., 2020; Wang et al., 2020; Sennrich et al., 2016) with a vocabulary size of 151,669."
+  - fact: RoPE base 1,000,000 via ABF.
+    source: https://arxiv.org/html/2505.09388
+    quote: "Following Qwen2.5 (Yang et al., 2024b), we increase the base frequency of RoPE from 10,000 to 1,000,000 using the ABF technique (Xiong et al., 2023)."
+  - fact: YARN + DCA for four-fold inference context.
+    source: https://arxiv.org/html/2505.09388
+    quote: "Meanwhile, we introduce YARN (Peng et al., 2023) and Dual Chunk Attention (DCA, An et al., 2024) to achieve a four-fold increase in sequence length capacity during inference."
+  - fact: Thinking budget mechanism.
+    source: https://arxiv.org/html/2505.09388
+    quote: "Meanwhile, Qwen3 introduces a thinking budget mechanism, allowing users to allocate computational resources adaptively during inference, thereby balancing latency and performance based on task complexity."
+  - fact: /think and /no_think flags switch modes.
+    source: https://arxiv.org/html/2505.09388
+    quote: "Specifically, for samples in thinking mode and non-thinking mode, we introduce /think and /no_think flags in the user query or system message, respectively."
+  - fact: Six open dense models 0.6B-32B under Apache 2.0.
+    source: https://qwenlm.github.io/blog/qwen3/
+    quote: "Additionally, six dense models are also open-weighted, including Qwen3-32B, Qwen3-14B, Qwen3-8B, Qwen3-4B, Qwen3-1.7B, and Qwen3-0.6B, under Apache 2.0 license."
+training:
+  pretraining:
+    tokens: ~36T, 119 languages and dialects
+    data: web + PDF text extracted with Qwen2.5-VL + synthetic data from Qwen2.5 / Qwen2.5-Math / Qwen2.5-Coder; instance-level mixture optimisation
+    stages: S1 general (~30T tokens, 4,096 ctx); S2 knowledge-intensive STEM/code/reasoning; S3 long context to 32,768
+    facts:
+    - fact: About 36T tokens.
+      source: https://arxiv.org/html/2505.09388
+      quote: "The pre-training process for Qwen3 utilizes a large-scale dataset consisting of approximately 36 trillion tokens, curated to ensure linguistic and domain diversity."
+    - fact: 119 languages and dialects (up from 29).
+      source: https://arxiv.org/html/2505.09388
+      quote: "Compared to its predecessor Qwen2.5, Qwen3 expands multilingual support from 29 to 119 languages and dialects, enhancing global accessibility through improved cross-lingual understanding and generation capabilities."
+    - fact: Three-stage pretraining.
+      source: https://arxiv.org/html/2505.09388
+      quote: "In the first stage, the model is trained on about 30 trillion tokens to build a strong foundation of general knowledge."
+    - fact: Stage 2 knowledge-intensive STEM and coding data.
+      source: https://arxiv.org/html/2505.09388
+      quote: "In the second stage, it is further trained on knowledge-intensive data to enhance reasoning abilities in areas like science, technology, engineering, and mathematics (STEM) and coding."
+    - fact: Stage 3 long-context data, 4,096 -> 32,768.
+      source: https://arxiv.org/html/2505.09388
+      quote: "Finally, in the third stage, the model is trained on long-context data to increase its maximum context length from 4,096 to 32,768 tokens."
+    - fact: Long-context corpus composition.
+      source: https://arxiv.org/html/2505.09388
+      quote: "The long context corpus includes 75% of text between 16,384 to 32,768 tokens in length, and 25% of text between 4,096 to 16,384 in length."
+    - fact: Qwen2.5-VL used to extract text from PDF documents.
+      source: https://arxiv.org/html/2505.09388
+      quote: "To efficiently expand the training data, we employ a multi-modal approach: Qwen2.5-VL (Bai et al., 2025) is finetuned to extract text from extensive PDF documents."
+    - fact: Synthetic tokens from Qwen2.5 / Math / Coder.
+      source: https://arxiv.org/html/2505.09388
+      quote: "Besides, we employ Qwen2.5 (Yang et al., 2024b), Qwen2.5-Math (Yang et al., 2024c), and Qwen2.5-Coder (Hui et al., 2024) models to synthesize trillions of text tokens in different formats, including textbooks, question-answering, instructions, and code snippets, covering dozens of domains."
+    - fact: Multilingual data annotation system.
+      source: https://arxiv.org/html/2505.09388
+      quote: "We have developed a multilingual data annotation system designed to enhance both the quality and diversity of training data."
+  post_training:
+    sft: long-CoT cold start; thinking-mode fusion SFT
+    rl: reasoning RL with GRPO (3,995 query-verifier pairs), then general RL; small models via strong-to-weak distillation
+    facts:
+    - fact: Four-stage pipeline for flagship models.
+      source: https://qwenlm.github.io/blog/qwen3/
+      quote: "This pipeline includes: (1) long chain-of-thought (CoT) cold start, (2) reasoning-based reinforcement learning (RL), (3) thinking mode fusion, and (4) general RL."
+    - fact: Reasoning RL uses GRPO on 3,995 query-verifier pairs.
+      source: https://arxiv.org/html/2505.09388
+      quote: "We ultimately collect a total of 3,995 query-verifier pairs, and employed GRPO (Shao et al., 2024) to update the model parameters."
+    - fact: Thinking Mode Fusion integrates non-thinking into the thinking model.
+      source: https://arxiv.org/html/2505.09388
+      quote: "The goal of the Thinking Mode Fusion stage is to integrate the “non-thinking” capabilities into the previously developed “thinking” model."
+    - fact: Strong-to-weak distillation for smaller models.
+      source: https://arxiv.org/html/2505.09388
+      quote: "For smaller models, we use strong-to-weak distillation, leveraging both off-policy and on-policy knowledge transfer from larger models to enhance their capabilities."
+    - fact: Distilled models - 0.6B, 1.7B, 4B, 8B, 14B and 30B-A3B.
+      source: https://arxiv.org/html/2505.09388
+      quote: "The Strong-to-Weak Distillation pipeline is specifically designed to optimize lightweight models, encompassing 5 dense models (Qwen3-0.6B, 1.7B, 4B, 8B, and 14B) and one MoE model (Qwen3-30B-A3B)."
+    - fact: Distillation needs 1/10 of the GPU hours of the four-stage method.
+      source: https://arxiv.org/html/2505.09388
+      quote: "In addition, it achieves these gains with much greater training efficiency, requiring only 1/10 of the GPU hours compared to the four-stage training method."
+evaluation_notes:
+  summary: Thinking mode sampled at temperature 0.6 / top-p 0.95 / top-k 20; non-thinking at 0.7 / 0.8 / 20 with presence penalty 1.5; max output 32,768 tokens (38,912 for AIME).
+  facts:
+  - fact: Thinking-mode sampling.
+    source: https://arxiv.org/html/2505.09388
+    quote: "For all Qwen3 models in the thinking mode, we utilize a sampling temperature of 0.6, a top-p value of 0.95, and a top-k value of 20."
+  - fact: Non-thinking-mode sampling.
+    source: https://arxiv.org/html/2505.09388
+    quote: "For Qwen3 models in the non-thinking mode, we configure the sampling hyperparameters with temperature = 0.7, top-p = 0.8, top-k = 20, and presence penalty = 1.5."
+  - fact: Max output length.
+    source: https://arxiv.org/html/2505.09388
+    quote: "For both the thinking and non-thinking modes, we set the max output length to 32,768 tokens, except AIME’24 and AIME’25 where we extend this length to 38,912 tokens to provide sufficient thinking space."
+sources:
+- https://arxiv.org/html/2505.09388
+- https://qwenlm.github.io/blog/qwen3/

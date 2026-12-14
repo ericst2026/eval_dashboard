@@ -1,0 +1,124 @@
+# Family dossier: Llama 2. Curated from fetched sources; every quote verified by scripts/reference-sources/dossiers.py check.
+family: Llama 2
+organization: Meta
+license:
+  value: Llama 2 Community License (custom commercial license)
+  source: https://raw.githubusercontent.com/meta-llama/llama/main/MODEL_CARD.md
+  quote: "A custom commercial license is available at"
+paper:
+  title: "Llama 2: Open Foundation and Fine-Tuned Chat Models"
+  url: https://arxiv.org/abs/2307.09288
+models: [Llama-2-7b-hf, Llama-2-13b-hf, Llama-2-70b-hf, Llama-2-7b-chat-hf, Llama-2-13b-chat-hf, Llama-2-70b-chat-hf]
+architecture:
+  summary: >-
+    Auto-regressive decoder-only transformer (7B, 13B, 70B) with pre-normalization (RMSNorm), SwiGLU activation and
+    rotary positional embeddings. Compared with Llama 1 the context was doubled from 2048 to 4096 tokens and the 70B
+    model uses grouped-query attention. Tokenizer: the Llama 1 SentencePiece BPE tokenizer with a 32k vocabulary.
+  facts:
+    - fact: Auto-regressive transformer; sizes 7B, 13B and 70B, pretrained and fine-tuned variants
+      source: https://raw.githubusercontent.com/meta-llama/llama/main/MODEL_CARD.md
+      quote: "Llama 2 comes in a range of parameter sizes — 7B, 13B, and 70B — as well as pretrained and fine-tuned variations."
+    - fact: Pre-normalization with RMSNorm, SwiGLU activation, rotary positional embeddings (RoPE)
+      source: https://arxiv.org/html/2307.09288
+      quote: "apply pre-normalization using RMSNorm (Zhang and Sennrich, 2019), use the SwiGLU activation function (Shazeer, 2020), and rotary positional embeddings"
+    - fact: Main differences from Llama 1 are longer context and GQA
+      source: https://arxiv.org/html/2307.09288
+      quote: "The primary architectural differences from Llama 1 include increased context length and grouped-query attention (GQA)."
+    - fact: Context window 4096 tokens (doubled from 2048)
+      source: https://arxiv.org/html/2307.09288
+      quote: "We expand the context window for Llama 2 from 2048 tokens to 4096 tokens."
+    - fact: GQA is used in the 70B model only
+      source: https://raw.githubusercontent.com/meta-llama/llama/main/MODEL_CARD.md
+      quote: "The 70B version uses Grouped-Query Attention (GQA) for improved inference scalability."
+    - fact: Tokenizer is the Llama 1 SentencePiece BPE tokenizer
+      source: https://arxiv.org/html/2307.09288
+      quote: "We use the same tokenizer as Llama 1; it employs a bytepair encoding (BPE) algorithm (Sennrich et al., 2016) using the implementation from SentencePiece (Kudo and Richardson, 2018)."
+    - fact: Vocabulary size 32k
+      source: https://arxiv.org/html/2307.09288
+      quote: "The total vocabulary size is 32k tokens."
+training:
+  pretraining:
+    tokens: 2T
+    data: new mix of publicly available online data (no Meta product/user data); cutoff September 2022
+    facts:
+      - fact: 2T pretraining tokens, upsampling factual sources
+        source: https://arxiv.org/html/2307.09288
+        quote: "We trained on 2 trillion tokens of data as this provides a good performance–cost trade-off, up-sampling the most factual sources in an effort to increase knowledge and dampen hallucinations."
+      - fact: Corpus 40% larger than Llama 1; context doubled
+        source: https://arxiv.org/html/2307.09288
+        quote: "We also increased the size of the pretraining corpus by 40%, doubled the context length of the model, and adopted grouped-query attention"
+      - fact: No data from Meta products or services
+        source: https://arxiv.org/html/2307.09288
+        quote: "Our training corpus includes a new mix of data from publicly available sources, which does not include data from Meta's products or services."
+      - fact: Sites with much personal information removed
+        source: https://arxiv.org/html/2307.09288
+        quote: "We made an effort to remove data from certain sites known to contain a high volume of personal information about private individuals."
+      - fact: Pretraining data cutoff September 2022
+        source: https://raw.githubusercontent.com/meta-llama/llama/main/MODEL_CARD.md
+        quote: "The pretraining data has a cutoff of September 2022, but some tuning data is more recent, up to July 2023."
+      - fact: Global batch size 4M tokens for all models
+        source: https://raw.githubusercontent.com/meta-llama/llama/main/MODEL_CARD.md
+        quote: "All models are trained with a global batch-size of 4M tokens."
+      - fact: Optimizer schedule - cosine with 2000 warmup steps, decay to 10% of peak
+        source: https://arxiv.org/html/2307.09288
+        quote: "We use a cosine learning rate schedule, with warmup of 2000 steps, and decay final learning rate down to 10% of the peak learning rate."
+      - fact: Training dates
+        source: https://raw.githubusercontent.com/meta-llama/llama/main/MODEL_CARD.md
+        quote: "Llama 2 was trained between January 2023 and July 2023."
+  post_training:
+    sft: SFT bootstrapped from public instruction data, then 27,540 vendor-annotated SFT examples
+    rl: iterative RLHF with rejection sampling and PPO against helpfulness/safety reward models; Ghost Attention (GAtt) for multi-turn consistency
+    facts:
+      - fact: SFT started from public instruction tuning data
+        source: https://arxiv.org/html/2307.09288
+        quote: "To bootstrap, we started the SFT stage with publicly available instruction tuning data"
+      - fact: 27,540 SFT annotations
+        source: https://arxiv.org/html/2307.09288
+        quote: "We stopped annotating SFT after collecting a total of 27,540 annotations."
+      - fact: SFT hyperparameters
+        source: https://arxiv.org/html/2307.09288
+        quote: "For supervised fine-tuning, we use a cosine learning rate schedule with an initial learning rate of 2\\times 10^{-5} , a weight decay of 0.1, a batch size of 64, and a sequence length of 4096 tokens."
+      - fact: RLHF via rejection sampling and PPO
+        source: https://arxiv.org/html/2307.09288
+        quote: "Subsequently, the model is iteratively refined using Reinforcement Learning with Human Feedback (RLHF) methodologies, specifically through rejection sampling and Proximal Policy Optimization (PPO)."
+      - fact: Binary comparison protocol for preference data
+        source: https://arxiv.org/html/2307.09288
+        quote: "We chose a binary comparison protocol over other schemes, mainly because it enables us to maximize the diversity of collected prompts."
+      - fact: Ghost Attention (GAtt) for multi-turn dialogue control
+        source: https://arxiv.org/html/2307.09288
+        quote: "We also share a new technique, Ghost Attention (GAtt), which we find helps control dialogue flow over multiple turns"
+      - fact: Fine-tuning data includes over one million new human-annotated examples, no Meta user data
+        source: https://raw.githubusercontent.com/meta-llama/llama/main/MODEL_CARD.md
+        quote: "The fine-tuning data includes publicly available instruction datasets, as well as over one million new human-annotated examples."
+  compute:
+    summary: Meta Research Super Cluster and production clusters, NVIDIA A100-80GB; 3.3M GPU hours total; 539 tCO2eq (offset)
+    facts:
+      - fact: A100 clusters (RSC + production)
+        source: https://arxiv.org/html/2307.09288
+        quote: "We pretrained our models on Meta's Research Super Cluster (RSC) (Lee and Sengupta, 2022) as well as internal production clusters."
+      - fact: 3.3M A100-80GB GPU hours
+        source: https://arxiv.org/html/2307.09288
+        quote: "A cumulative of 3.3M GPU hours of computation was performed on hardware of type A100-80GB (TDP of 400W or 350W)."
+      - fact: 539 tCO2eq estimated emissions
+        source: https://arxiv.org/html/2307.09288
+        quote: "We estimate the total emissions for training to be 539 tCO2eq, of which 100% were directly offset by Meta's sustainability program."
+datasets:
+  - name: Llama 2 pretraining mix
+    description: 2T tokens of publicly available online data
+    source: https://raw.githubusercontent.com/meta-llama/llama/main/MODEL_CARD.md
+    quote: "Llama 2 was pretrained on 2 trillion tokens of data from publicly available sources."
+evaluation_notes:
+  summary: All evaluations with Meta's internal evaluation library; code reported as pass@1 (HumanEval, MBPP); NQ/TriviaQA 5-shot; MMLU 5-shot.
+  facts:
+    - fact: Internal evaluation library
+      source: https://arxiv.org/html/2307.09288
+      quote: "For all the evaluations, we use our internal evaluations library."
+    - fact: Code benchmarks reported as pass@1
+      source: https://arxiv.org/html/2307.09288
+      quote: "We report the average pass@1 scores of our models on HumanEval (Chen et al., 2021) and MBPP (Austin et al., 2021)."
+    - fact: World knowledge 5-shot
+      source: https://arxiv.org/html/2307.09288
+      quote: "We evaluate the 5-shot performance on NaturalQuestions (Kwiatkowski et al., 2019) and TriviaQA (Joshi et al., 2017) and report the average."
+sources:
+  - https://arxiv.org/html/2307.09288
+  - https://raw.githubusercontent.com/meta-llama/llama/main/MODEL_CARD.md

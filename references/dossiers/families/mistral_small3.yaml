@@ -1,0 +1,66 @@
+# Family dossier: Mistral Small 3 (2501). Curated from fetched sources; every quote verified by scripts/reference-sources/dossiers.py check.
+family: Mistral Small 3
+organization: Mistral AI
+release_date:
+  value: '2025-01-30'
+  source: https://mistral.ai/news/mistral-small-3
+  quote: "January 30, 2025"
+license:
+  value: Apache 2.0
+  source: https://mistral.ai/news/mistral-small-3
+  quote: "Today we’re introducing Mistral Small 3, a latency-optimized 24B-parameter model released under the Apache 2.0 license."
+models: [Mistral-Small-24B-Base-2501, Mistral-Small-24B-Instruct-2501]
+architecture:
+  summary: >-
+    24B-parameter dense model designed for low latency, with far fewer layers than competing models; Tekken tokenizer with a
+    131k vocabulary and a 32k context window. (Layer/head counts are not stated in the blog or cards; see architecture.json.)
+  facts:
+  - fact: Fewer layers than competing models to reduce time per forward pass.
+    source: https://mistral.ai/news/mistral-small-3
+    quote: "Particularly, Mistral Small 3 has far fewer layers than competing models, substantially reducing the time per forward pass."
+  - fact: 32k context window.
+    source: https://huggingface.co/mistralai/Mistral-Small-24B-Base-2501/raw/main/README.md
+    quote: "Context Window: A 32k context window."
+  - fact: Tekken tokenizer with 131k vocabulary.
+    source: https://huggingface.co/mistralai/Mistral-Small-24B-Base-2501/raw/main/README.md
+    quote: "Tokenizer: Utilizes a Tekken tokenizer with a 131k vocabulary size."
+  - fact: Multilingual support for dozens of languages.
+    source: https://huggingface.co/mistralai/Mistral-Small-24B-Base-2501/raw/main/README.md
+    quote: "Multilingual: Supports dozens of languages, including English, French, German, Spanish, Italian, Chinese, Japanese, Korean, Portuguese, Dutch, and Polish."
+training:
+  pretraining:
+    tokens: not stated
+  post_training:
+    sft: Instruction-tuned checkpoint released alongside the base model.
+    rl: none (explicitly not trained with RL)
+    facts:
+    - fact: Neither trained with RL nor with synthetic data.
+      source: https://mistral.ai/news/mistral-small-3
+      quote: "Note that Mistral Small 3 is neither trained with RL nor synthetic data, so is earlier in the model production pipeline than models like Deepseek R1"
+    - fact: Both pretrained and instruction-tuned checkpoints released under Apache 2.0.
+      source: https://mistral.ai/news/mistral-small-3
+      quote: "We’re releasing both a pretrained and instruction-tuned checkpoint under Apache 2.0."
+    - fact: Recommended sampling temperature 0.15 for the instruct model.
+      source: https://huggingface.co/mistralai/Mistral-Small-24B-Instruct-2501/raw/main/README.md
+      quote: "We recommond using a relatively low temperature, such as temperature=0.15."
+    - fact: Instruct template is V7-Tekken.
+      source: https://huggingface.co/mistralai/Mistral-Small-24B-Instruct-2501/raw/main/README.md
+      quote: "Basic Instruct Template (V7-Tekken)"
+evaluation_notes:
+  summary: >-
+    All benchmark numbers come from Mistral's internal evaluation pipeline (baseline numbers may differ from their own reports);
+    judge-based evals (WildBench, Arena Hard, MT-Bench) use gpt-4o-2024-05-13 as judge. Human side-by-side evals on >1k proprietary prompts by a third-party vendor.
+  facts:
+  - fact: Same internal pipeline for all models.
+    source: https://mistral.ai/news/mistral-small-3
+    quote: "Performance accuracy on all benchmarks were obtained through the same internal evaluation pipeline"
+  - fact: Judge-based evals used gpt-4o-2024-05-13.
+    source: https://mistral.ai/news/mistral-small-3
+    quote: "Judge based evals such as Wildbench, Arena hard and MTBench were based on gpt-4o-2024-05-13."
+  - fact: Human evaluation over >1k proprietary prompts by a third-party vendor.
+    source: https://mistral.ai/news/mistral-small-3
+    quote: "We conducted side by side evaluations with an external third-party vendor, on a set of over 1k proprietary coding and generalist prompts."
+sources:
+- https://mistral.ai/news/mistral-small-3
+- https://huggingface.co/mistralai/Mistral-Small-24B-Base-2501/raw/main/README.md
+- https://huggingface.co/mistralai/Mistral-Small-24B-Instruct-2501/raw/main/README.md

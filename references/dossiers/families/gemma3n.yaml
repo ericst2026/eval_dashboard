@@ -1,0 +1,80 @@
+# Family dossier: Gemma 3n. Curated from fetched sources; every quote verified by scripts/reference-sources/dossiers.py check.
+# No technical report; sources are the official developer guide (blog) and the model card.
+family: Gemma 3n
+organization: Google DeepMind
+release_date:
+  value: 2025-06-26
+  source: https://developers.googleblog.com/en/introducing-gemma-3n-developer-guide/
+  quote: "JUNE 26, 2025"
+models: [gemma-3n-E2B, gemma-3n-E2B-it, gemma-3n-E4B, gemma-3n-E4B-it]
+architecture:
+  summary: >-
+    Mobile-first multimodal model (text, image, video, audio in; text out) in two effective sizes, E2B and E4B (5B and
+    8B raw parameters). Built on MatFormer (nested Matryoshka Transformer: E2B is a sub-model trained inside E4B),
+    Per-Layer Embeddings that can be held on CPU, LAuReL and AltUp, KV-cache sharing for prefill, a USM-based audio
+    encoder and a MobileNet-V5-300M vision encoder. 32K-token context.
+  facts:
+    - fact: Two sizes by effective parameters, E2B and E4B.
+      source: https://developers.googleblog.com/en/introducing-gemma-3n-developer-guide/
+      quote: "Gemma 3n models are available in two sizes based on effective parameters: E2B and E4B."
+    - fact: Raw parameter counts 5B and 8B.
+      source: https://developers.googleblog.com/en/introducing-gemma-3n-developer-guide/
+      quote: "While their raw parameter count is 5B and 8B respectively, architectural innovations allow them to run with a memory footprint comparable to traditional 2B and 4B models"
+    - fact: Architecture components (MatFormer, PLE, LAuReL, AltUp, new audio and vision encoders).
+      source: https://developers.googleblog.com/en/introducing-gemma-3n-developer-guide/
+      quote: "At its core, Gemma 3n features novel components like the MatFormer architecture for compute flexibility, Per Layer Embeddings (PLE) for memory efficiency, LAuReL and AltUp for architectural efficiency"
+    - fact: MatFormer is a nested transformer.
+      source: https://developers.googleblog.com/en/introducing-gemma-3n-developer-guide/
+      quote: "architecture, a novel nested transformer built for elastic inference."
+    - fact: E2B is optimized simultaneously inside E4B.
+      source: https://developers.googleblog.com/en/introducing-gemma-3n-developer-guide/
+      quote: "During the MatFormer training of the 4B effective parameter (E4B) model, a 2B effective parameter (E2B) sub-model is simultaneously optimized within it, as shown in the figure above."
+    - fact: Per-Layer Embeddings can be loaded and computed on CPU.
+      source: https://developers.googleblog.com/en/introducing-gemma-3n-developer-guide/
+      quote: "PLE allows a significant portion of these parameters (the embeddings associated with each layer) to be loaded and computed efficiently on the CPU."
+    - fact: KV Cache Sharing to speed up time-to-first-token.
+      source: https://developers.googleblog.com/en/introducing-gemma-3n-developer-guide/
+      quote: "Gemma 3n introduces KV Cache Sharing, a feature designed to significantly accelerate time-to-first-token for streaming response applications."
+    - fact: Audio encoder based on USM.
+      source: https://developers.googleblog.com/en/introducing-gemma-3n-developer-guide/
+      quote: "Gemma 3n uses an advanced audio encoder based on the Universal Speech Model (USM)."
+    - fact: MobileNet-V5-300M vision encoder.
+      source: https://developers.googleblog.com/en/introducing-gemma-3n-developer-guide/
+      quote: "Gemma 3n features a new, highly efficient vision encoder, MobileNet-V5-300M"
+    - fact: Total input context 32K tokens.
+      source: https://ai.google.dev/gemma/docs/gemma-3n/model_card
+      quote: "Total input context of 32K tokens"
+    - fact: Audio encoded at 6.25 tokens per second.
+      source: https://ai.google.dev/gemma/docs/gemma-3n/model_card
+      quote: "Audio data encoded to 6.25 tokens per second from a single channel"
+training:
+  pretraining:
+    tokens: approximately 11 trillion tokens
+    data: web documents (140+ languages), code, mathematics, images, audio; knowledge cutoff June 2024
+    facts:
+      - fact: About 11T training tokens, knowledge cutoff June 2024.
+        source: https://ai.google.dev/gemma/docs/gemma-3n/model_card
+        quote: "totalling approximately 11 trillion tokens. The knowledge cutoff date for the training data was June 2024."
+      - fact: Training data in over 140 languages.
+        source: https://ai.google.dev/gemma/docs/gemma-3n/model_card
+        quote: "The training dataset includes content in over 140 languages."
+  compute:
+    summary: TPU (TPUv4p, TPUv5p, TPUv5e), JAX and ML Pathways.
+    facts:
+      - fact: TPU generations.
+        source: https://ai.google.dev/gemma/docs/gemma-3n/model_card
+        quote: "(TPU) hardware (TPUv4p, TPUv5p and TPUv5e)."
+datasets:
+  - name: CSAM filtering
+    description: applied at multiple stages of data preparation
+    source: https://ai.google.dev/gemma/docs/gemma-3n/model_card
+    quote: "CSAM Filtering: Rigorous CSAM (Child Sexual Abuse Material) filtering was applied at multiple stages in the data preparation process to ensure the exclusion of harmful and illegal content."
+evaluation_notes:
+  summary: The developer guide reports an LMArena score over 1300 for E4B and MMLU of Mix-n-Match sub-models.
+  facts:
+    - fact: E4B LMArena score over 1300.
+      source: https://developers.googleblog.com/en/introducing-gemma-3n-developer-guide/
+      quote: "The E4B version achieves an LMArena score over 1300, making it the first model under 10 billion parameters to reach this benchmark."
+sources:
+  - https://developers.googleblog.com/en/introducing-gemma-3n-developer-guide/
+  - https://ai.google.dev/gemma/docs/gemma-3n/model_card

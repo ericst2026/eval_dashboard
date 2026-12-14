@@ -1,0 +1,2981 @@
+[
+ {
+  "name": "MMLU-Pro",
+  "kind": "instruct",
+  "category": "Knowledge",
+  "metric": "accuracy (%)",
+  "about": "12,032 ten-option questions over 14 subjects; harder, reasoning-heavy successor of MMLU.",
+  "note": "",
+  "n_models": 91,
+  "sources": [
+   "DeepSeek-R1 model card",
+   "DeepSeek-V3 report - chat models",
+   "DeepSeek-V3.1 model card",
+   "DeepSeek-V3.2-Exp model card",
+   "DeepSeek-V4 model card - instruct models and frontier comparison",
+   "Gemma 3n model card",
+   "Gemma 4 model card - benchmark results",
+   "Llama 3.1 model card - instruction tuned models",
+   "Llama 3.3 model card - instruction tuned models",
+   "Llama 4 model card - instruction tuned models",
+   "Phi-3.5-mini-instruct model card - benchmarks",
+   "Qwen2.5 Technical Report - instruct models (all sizes)",
+   "Qwen2.5-Coder Technical Report - instruct models",
+   "Qwen3-2507 model cards (with the original Qwen3 thinking / non-thinking models)"
+  ],
+  "top": [
+   {
+    "model": "Gemini 3.1 Pro (high)",
+    "value": 91.0,
+    "source": "DeepSeek-V4 model card - instruct models and frontier comparison",
+    "table": "deepseek_v4",
+    "column": "MMLU-Pro (EM)",
+    "setting": "",
+    "closed": true,
+    "own": false
+   },
+   {
+    "model": "Claude Opus 4.6 (max)",
+    "value": 89.1,
+    "source": "DeepSeek-V4 model card - instruct models and frontier comparison",
+    "table": "deepseek_v4",
+    "column": "MMLU-Pro (EM)",
+    "setting": "",
+    "closed": true,
+    "own": false
+   },
+   {
+    "model": "DeepSeek-V4-Pro (max)",
+    "value": 87.5,
+    "source": "DeepSeek-V4 model card - instruct models and frontier comparison",
+    "table": "deepseek_v4",
+    "column": "MMLU-Pro (EM)",
+    "setting": "",
+    "closed": false,
+    "own": true
+   },
+   {
+    "model": "GPT-5.4 (xhigh)",
+    "value": 87.5,
+    "source": "DeepSeek-V4 model card - instruct models and frontier comparison",
+    "table": "deepseek_v4",
+    "column": "MMLU-Pro (EM)",
+    "setting": "",
+    "closed": true,
+    "own": false
+   },
+   {
+    "model": "DeepSeek-V4-Pro (high)",
+    "value": 87.1,
+    "source": "DeepSeek-V4 model card - instruct models and frontier comparison",
+    "table": "deepseek_v4",
+    "column": "MMLU-Pro (EM)",
+    "setting": "",
+    "closed": false,
+    "own": true
+   },
+   {
+    "model": "Kimi K2.6 (thinking)",
+    "value": 87.1,
+    "source": "DeepSeek-V4 model card - instruct models and frontier comparison",
+    "table": "deepseek_v4",
+    "column": "MMLU-Pro (EM)",
+    "setting": "",
+    "closed": false,
+    "own": false
+   },
+   {
+    "model": "Claude Opus 4 (non-thinking)",
+    "value": 86.6,
+    "source": "Qwen3-2507 model cards (with the original Qwen3 thinking / non-thinking models)",
+    "table": "qwen3_2507",
+    "column": "MMLU-Pro",
+    "setting": "",
+    "closed": true,
+    "own": false
+   },
+   {
+    "model": "DeepSeek-V4-Flash (high)",
+    "value": 86.4,
+    "source": "DeepSeek-V4 model card - instruct models and frontier comparison",
+    "table": "deepseek_v4",
+    "column": "MMLU-Pro (EM)",
+    "setting": "",
+    "closed": false,
+    "own": true
+   },
+   {
+    "model": "DeepSeek-V4-Flash (max)",
+    "value": 86.2,
+    "source": "DeepSeek-V4 model card - instruct models and frontier comparison",
+    "table": "deepseek_v4",
+    "column": "MMLU-Pro (EM)",
+    "setting": "",
+    "closed": false,
+    "own": true
+   },
+   {
+    "model": "GLM-5.1 (thinking)",
+    "value": 86.0,
+    "source": "DeepSeek-V4 model card - instruct models and frontier comparison",
+    "table": "deepseek_v4",
+    "column": "MMLU-Pro (EM)",
+    "setting": "",
+    "closed": false,
+    "own": false
+   },
+   {
+    "model": "OpenAI o3",
+    "value": 85.9,
+    "source": "Qwen3-2507 model cards (with the original Qwen3 thinking / non-thinking models)",
+    "table": "qwen3_2507",
+    "column": "MMLU-Pro",
+    "setting": "",
+    "closed": true,
+    "own": false
+   },
+   {
+    "model": "Gemini-2.5 Pro",
+    "value": 85.6,
+    "source": "Qwen3-2507 model cards (with the original Qwen3 thinking / non-thinking models)",
+    "table": "qwen3_2507",
+    "column": "MMLU-Pro",
+    "setting": "",
+    "closed": true,
+    "own": false
+   }
+  ],
+  "best_open": {
+   "model": "DeepSeek-V4-Pro (max)",
+   "value": 87.5,
+   "source": "DeepSeek-V4 model card - instruct models and frontier comparison",
+   "table": "deepseek_v4",
+   "column": "MMLU-Pro (EM)",
+   "setting": "",
+   "closed": false,
+   "own": true
+  }
+ },
+ {
+  "name": "MMLU-Redux",
+  "kind": "instruct",
+  "category": "Knowledge",
+  "metric": "accuracy (%)",
+  "about": "5,700 MMLU questions re-annotated by experts; errors in the original answers removed.",
+  "note": "",
+  "n_models": 56,
+  "sources": [
+   "DeepSeek-R1 model card",
+   "DeepSeek-V3 report - chat models",
+   "DeepSeek-V3.1 model card",
+   "Qwen2.5 Technical Report - instruct models (all sizes)",
+   "Qwen3-2507 model cards (with the original Qwen3 thinking / non-thinking models)"
+  ],
+  "top": [
+   {
+    "model": "OpenAI o3",
+    "value": 94.9,
+    "source": "Qwen3-2507 model cards (with the original Qwen3 thinking / non-thinking models)",
+    "table": "qwen3_2507",
+    "column": "MMLU-Redux",
+    "setting": "",
+    "closed": true,
+    "own": false
+   },
+   {
+    "model": "Claude Opus 4 (thinking)",
+    "value": 94.6,
+    "source": "Qwen3-2507 model cards (with the original Qwen3 thinking / non-thinking models)",
+    "table": "qwen3_2507",
+    "column": "MMLU-Redux",
+    "setting": "",
+    "closed": true,
+    "own": false
+   },
+   {
+    "model": "Gemini-2.5 Pro",
+    "value": 94.4,
+    "source": "Qwen3-2507 model cards (with the original Qwen3 thinking / non-thinking models)",
+    "table": "qwen3_2507",
+    "column": "MMLU-Redux",
+    "setting": "",
+    "closed": true,
+    "own": false
+   },
+   {
+    "model": "Claude Opus 4 (non-thinking)",
+    "value": 94.2,
+    "source": "Qwen3-2507 model cards (with the original Qwen3 thinking / non-thinking models)",
+    "table": "qwen3_2507",
+    "column": "MMLU-Redux",
+    "setting": "",
+    "closed": true,
+    "own": false
+   },
+   {
+    "model": "Qwen3-235B-A22B-Thinking-2507",
+    "value": 93.8,
+    "source": "Qwen3-2507 model cards (with the original Qwen3 thinking / non-thinking models)",
+    "table": "qwen3_2507",
+    "column": "MMLU-Redux",
+    "setting": "",
+    "closed": false,
+    "own": true
+   },
+   {
+    "model": "DeepSeek-V3.1 (thinking)",
+    "value": 93.7,
+    "source": "DeepSeek-V3.1 model card",
+    "table": "deepseek_v31",
+    "column": "MMLU-Redux (EM)",
+    "setting": "",
+    "closed": false,
+    "own": true
+   },
+   {
+    "model": "DeepSeek-R1-0528",
+    "value": 93.4,
+    "source": "DeepSeek-V3.1 model card",
+    "table": "deepseek_v31",
+    "column": "MMLU-Redux (EM)",
+    "setting": "",
+    "closed": false,
+    "own": true
+   },
+   {
+    "model": "Qwen3-235B-A22B-Instruct-2507",
+    "value": 93.1,
+    "source": "Qwen3-2507 model cards (with the original Qwen3 thinking / non-thinking models)",
+    "table": "qwen3_2507",
+    "column": "MMLU-Redux",
+    "setting": "",
+    "closed": false,
+    "own": true
+   },
+   {
+    "model": "DeepSeek-R1",
+    "value": 92.9,
+    "source": "DeepSeek-R1 model card",
+    "table": "deepseek_r1",
+    "column": "MMLU-Redux (EM)",
+    "setting": "",
+    "closed": false,
+    "own": true
+   },
+   {
+    "model": "OpenAI o4-mini",
+    "value": 92.8,
+    "source": "Qwen3-2507 model cards (with the original Qwen3 thinking / non-thinking models)",
+    "table": "qwen3_2507",
+    "column": "MMLU-Redux",
+    "setting": "",
+    "closed": true,
+    "own": false
+   },
+   {
+    "model": "Qwen3-235B-A22B (thinking)",
+    "value": 92.7,
+    "source": "Qwen3-2507 model cards (with the original Qwen3 thinking / non-thinking models)",
+    "table": "qwen3_2507",
+    "column": "MMLU-Redux",
+    "setting": "",
+    "closed": false,
+    "own": true
+   },
+   {
+    "model": "Kimi K2",
+    "value": 92.7,
+    "source": "Qwen3-2507 model cards (with the original Qwen3 thinking / non-thinking models)",
+    "table": "qwen3_2507",
+    "column": "MMLU-Redux",
+    "setting": "",
+    "closed": false,
+    "own": false
+   }
+  ],
+  "best_open": {
+   "model": "Qwen3-235B-A22B-Thinking-2507",
+   "value": 93.8,
+   "source": "Qwen3-2507 model cards (with the original Qwen3 thinking / non-thinking models)",
+   "table": "qwen3_2507",
+   "column": "MMLU-Redux",
+   "setting": "",
+   "closed": false,
+   "own": true
+  }
+ },
+ {
+  "name": "GPQA Diamond",
+  "kind": "instruct",
+  "category": "Knowledge",
+  "metric": "accuracy (%)",
+  "about": "198 graduate-level biology, physics and chemistry questions written to be 'Google-proof'.",
+  "note": "Qwen3-2507 cards report it as 'GPQA' (the Diamond set). No tool use. 2026 frontier values from OpenAI's GPT-6 Astra table (max over efforts).",
+  "n_models": 82,
+  "sources": [
+   "DeepSeek-R1 model card",
+   "DeepSeek-V3 report - chat models",
+   "DeepSeek-V3.1 model card",
+   "DeepSeek-V3.2-Exp model card",
+   "DeepSeek-V4 model card - instruct models and frontier comparison",
+   "GPT-6 Astra launch tables (OpenAI)",
+   "Gemma 3n model card",
+   "Gemma 4 model card - benchmark results",
+   "Llama 3.3 model card - instruction tuned models",
+   "Llama 4 model card - instruction tuned models",
+   "Qwen3-2507 model cards (with the original Qwen3 thinking / non-thinking models)",
+   "gpt-oss-120b & gpt-oss-20b model card (OpenAI)"
+  ],
+  "top": [
+   {
+    "model": "GPT-6 Astra",
+    "value": 96.0,
+    "source": "GPT-6 Astra launch tables (OpenAI)",
+    "table": "openai_gpt6_astra",
+    "column": "GPQA Diamond",
+    "setting": "maximum over efforts",
+    "closed": true,
+    "own": true
+   },
+   {
+    "model": "Gemini 3.8 Flash",
+    "value": 95.3,
+    "source": "GPT-6 Astra launch tables (OpenAI)",
+    "table": "openai_gpt6_astra",
+    "column": "GPQA Diamond",
+    "setting": "maximum over efforts",
+    "closed": true,
+    "own": false
+   },
+   {
+    "model": "GPT-5.6 Sol",
+    "value": 94.6,
+    "source": "GPT-6 Astra launch tables (OpenAI)",
+    "table": "openai_gpt6_astra",
+    "column": "GPQA Diamond",
+    "setting": "maximum over efforts",
+    "closed": true,
+    "own": true
+   },
+   {
+    "model": "Gemini 3.1 Pro (high)",
+    "value": 94.3,
+    "source": "DeepSeek-V4 model card - instruct models and frontier comparison",
+    "table": "deepseek_v4",
+    "column": "GPQA Diamond (Pass@1)",
+    "setting": "",
+    "closed": true,
+    "own": false
+   },
+   {
+    "model": "Claude Fable 5.1",
+    "value": 93.7,
+    "source": "GPT-6 Astra launch tables (OpenAI)",
+    "table": "openai_gpt6_astra",
+    "column": "GPQA Diamond",
+    "setting": "maximum over efforts",
+    "closed": true,
+    "own": false
+   },
+   {
+    "model": "Claude Opus 5",
+    "value": 93.7,
+    "source": "GPT-6 Astra launch tables (OpenAI)",
+    "table": "openai_gpt6_astra",
+    "column": "GPQA Diamond",
+    "setting": "maximum over efforts",
+    "closed": true,
+    "own": false
+   },
+   {
+    "model": "GPT-5.4 (xhigh)",
+    "value": 93.0,
+    "source": "DeepSeek-V4 model card - instruct models and frontier comparison",
+    "table": "deepseek_v4",
+    "column": "GPQA Diamond (Pass@1)",
+    "setting": "",
+    "closed": true,
+    "own": false
+   },
+   {
+    "model": "Claude Fable 5",
+    "value": 92.6,
+    "source": "GPT-6 Astra launch tables (OpenAI)",
+    "table": "openai_gpt6_astra",
+    "column": "GPQA Diamond",
+    "setting": "maximum over efforts",
+    "closed": true,
+    "own": false
+   },
+   {
+    "model": "Claude Opus 4.6 (max)",
+    "value": 91.3,
+    "source": "DeepSeek-V4 model card - instruct models and frontier comparison",
+    "table": "deepseek_v4",
+    "column": "GPQA Diamond (Pass@1)",
+    "setting": "",
+    "closed": true,
+    "own": false
+   },
+   {
+    "model": "Kimi K2.6 (thinking)",
+    "value": 90.5,
+    "source": "DeepSeek-V4 model card - instruct models and frontier comparison",
+    "table": "deepseek_v4",
+    "column": "GPQA Diamond (Pass@1)",
+    "setting": "",
+    "closed": false,
+    "own": false
+   },
+   {
+    "model": "DeepSeek-V4-Pro (max)",
+    "value": 90.1,
+    "source": "DeepSeek-V4 model card - instruct models and frontier comparison",
+    "table": "deepseek_v4",
+    "column": "GPQA Diamond (Pass@1)",
+    "setting": "",
+    "closed": false,
+    "own": true
+   },
+   {
+    "model": "DeepSeek-V4-Pro (high)",
+    "value": 89.1,
+    "source": "DeepSeek-V4 model card - instruct models and frontier comparison",
+    "table": "deepseek_v4",
+    "column": "GPQA Diamond (Pass@1)",
+    "setting": "",
+    "closed": false,
+    "own": true
+   }
+  ],
+  "best_open": {
+   "model": "Kimi K2.6 (thinking)",
+   "value": 90.5,
+   "source": "DeepSeek-V4 model card - instruct models and frontier comparison",
+   "table": "deepseek_v4",
+   "column": "GPQA Diamond (Pass@1)",
+   "setting": "",
+   "closed": false,
+   "own": false
+  }
+ },
+ {
+  "name": "Humanity's Last Exam",
+  "kind": "instruct",
+  "category": "Knowledge",
+  "metric": "accuracy (%)",
+  "about": "~2,500 expert-written questions at the frontier of human knowledge, built to resist saturation.",
+  "note": "Without tools or search.",
+  "n_models": 30,
+  "sources": [
+   "DeepSeek-V3.1 model card",
+   "DeepSeek-V3.2-Exp model card",
+   "DeepSeek-V4 model card - instruct models and frontier comparison",
+   "Gemma 4 model card - benchmark results",
+   "Qwen3-2507 model cards (with the original Qwen3 thinking / non-thinking models)",
+   "gpt-oss-120b & gpt-oss-20b model card (OpenAI)"
+  ],
+  "top": [
+   {
+    "model": "Gemini 3.1 Pro (high)",
+    "value": 44.4,
+    "source": "DeepSeek-V4 model card - instruct models and frontier comparison",
+    "table": "deepseek_v4",
+    "column": "HLE (Pass@1)",
+    "setting": "",
+    "closed": true,
+    "own": false
+   },
+   {
+    "model": "Claude Opus 4.6 (max)",
+    "value": 40.0,
+    "source": "DeepSeek-V4 model card - instruct models and frontier comparison",
+    "table": "deepseek_v4",
+    "column": "HLE (Pass@1)",
+    "setting": "",
+    "closed": true,
+    "own": false
+   },
+   {
+    "model": "GPT-5.4 (xhigh)",
+    "value": 39.8,
+    "source": "DeepSeek-V4 model card - instruct models and frontier comparison",
+    "table": "deepseek_v4",
+    "column": "HLE (Pass@1)",
+    "setting": "",
+    "closed": true,
+    "own": false
+   },
+   {
+    "model": "DeepSeek-V4-Pro (max)",
+    "value": 37.7,
+    "source": "DeepSeek-V4 model card - instruct models and frontier comparison",
+    "table": "deepseek_v4",
+    "column": "HLE (Pass@1)",
+    "setting": "",
+    "closed": false,
+    "own": true
+   },
+   {
+    "model": "Kimi K2.6 (thinking)",
+    "value": 36.4,
+    "source": "DeepSeek-V4 model card - instruct models and frontier comparison",
+    "table": "deepseek_v4",
+    "column": "HLE (Pass@1)",
+    "setting": "",
+    "closed": false,
+    "own": false
+   },
+   {
+    "model": "DeepSeek-V4-Flash (max)",
+    "value": 34.8,
+    "source": "DeepSeek-V4 model card - instruct models and frontier comparison",
+    "table": "deepseek_v4",
+    "column": "HLE (Pass@1)",
+    "setting": "",
+    "closed": false,
+    "own": true
+   },
+   {
+    "model": "GLM-5.1 (thinking)",
+    "value": 34.7,
+    "source": "DeepSeek-V4 model card - instruct models and frontier comparison",
+    "table": "deepseek_v4",
+    "column": "HLE (Pass@1)",
+    "setting": "",
+    "closed": false,
+    "own": false
+   },
+   {
+    "model": "DeepSeek-V4-Pro (high)",
+    "value": 34.5,
+    "source": "DeepSeek-V4 model card - instruct models and frontier comparison",
+    "table": "deepseek_v4",
+    "column": "HLE (Pass@1)",
+    "setting": "",
+    "closed": false,
+    "own": true
+   },
+   {
+    "model": "DeepSeek-V4-Flash (high)",
+    "value": 29.4,
+    "source": "DeepSeek-V4 model card - instruct models and frontier comparison",
+    "table": "deepseek_v4",
+    "column": "HLE (Pass@1)",
+    "setting": "",
+    "closed": false,
+    "own": true
+   },
+   {
+    "model": "DeepSeek-V3.1-Terminus",
+    "value": 21.7,
+    "source": "DeepSeek-V3.2-Exp model card",
+    "table": "deepseek_v32",
+    "column": "Humanity's Last Exam",
+    "setting": "",
+    "closed": false,
+    "own": true
+   },
+   {
+    "model": "Gemini-2.5 Pro",
+    "value": 21.6,
+    "source": "Qwen3-2507 model cards (with the original Qwen3 thinking / non-thinking models)",
+    "table": "qwen3_2507",
+    "column": "HLE",
+    "setting": "",
+    "closed": true,
+    "own": false
+   },
+   {
+    "model": "OpenAI o3",
+    "value": 20.3,
+    "source": "Qwen3-2507 model cards (with the original Qwen3 thinking / non-thinking models)",
+    "table": "qwen3_2507",
+    "column": "HLE",
+    "setting": "",
+    "closed": true,
+    "own": false
+   }
+  ],
+  "best_open": {
+   "model": "DeepSeek-V4-Pro (max)",
+   "value": 37.7,
+   "source": "DeepSeek-V4 model card - instruct models and frontier comparison",
+   "table": "deepseek_v4",
+   "column": "HLE (Pass@1)",
+   "setting": "",
+   "closed": false,
+   "own": true
+  }
+ },
+ {
+  "name": "AIME 2025",
+  "kind": "instruct",
+  "category": "Math",
+  "metric": "pass@1 (%)",
+  "about": "30 problems of the 2025 American Invitational Mathematics Examination; integer answers.",
+  "note": "No tools; pass@1 is usually averaged over several samples per problem.",
+  "n_models": 36,
+  "sources": [
+   "DeepSeek-V3.1 model card",
+   "DeepSeek-V3.2-Exp model card",
+   "Gemma 3n model card",
+   "Qwen3-2507 model cards (with the original Qwen3 thinking / non-thinking models)",
+   "gpt-oss-120b & gpt-oss-20b model card (OpenAI)"
+  ],
+  "top": [
+   {
+    "model": "OpenAI o4-mini",
+    "value": 92.7,
+    "source": "Qwen3-2507 model cards (with the original Qwen3 thinking / non-thinking models)",
+    "table": "qwen3_2507",
+    "column": "AIME25",
+    "setting": "",
+    "closed": true,
+    "own": false
+   },
+   {
+    "model": "gpt-oss-120b (high)",
+    "value": 92.5,
+    "source": "gpt-oss-120b & gpt-oss-20b model card (OpenAI)",
+    "table": "gpt_oss",
+    "column": "AIME 2025 (no tools)",
+    "setting": "",
+    "closed": false,
+    "own": true
+   },
+   {
+    "model": "Qwen3-235B-A22B-Thinking-2507",
+    "value": 92.3,
+    "source": "Qwen3-2507 model cards (with the original Qwen3 thinking / non-thinking models)",
+    "table": "qwen3_2507",
+    "column": "AIME25",
+    "setting": "",
+    "closed": false,
+    "own": true
+   },
+   {
+    "model": "gpt-oss-20b (high)",
+    "value": 91.7,
+    "source": "gpt-oss-120b & gpt-oss-20b model card (OpenAI)",
+    "table": "gpt_oss",
+    "column": "AIME 2025 (no tools)",
+    "setting": "",
+    "closed": false,
+    "own": true
+   },
+   {
+    "model": "DeepSeek-V3.2-Exp",
+    "value": 89.3,
+    "source": "DeepSeek-V3.2-Exp model card",
+    "table": "deepseek_v32",
+    "column": "AIME 2025",
+    "setting": "",
+    "closed": false,
+    "own": true
+   },
+   {
+    "model": "OpenAI o3",
+    "value": 88.9,
+    "source": "Qwen3-2507 model cards (with the original Qwen3 thinking / non-thinking models)",
+    "table": "qwen3_2507",
+    "column": "AIME25",
+    "setting": "",
+    "closed": true,
+    "own": false
+   },
+   {
+    "model": "DeepSeek-V3.1 (thinking)",
+    "value": 88.4,
+    "source": "DeepSeek-V3.1 model card",
+    "table": "deepseek_v31",
+    "column": "AIME 2025 (Pass@1)",
+    "setting": "",
+    "closed": false,
+    "own": true
+   },
+   {
+    "model": "DeepSeek-V3.1-Terminus",
+    "value": 88.4,
+    "source": "DeepSeek-V3.2-Exp model card",
+    "table": "deepseek_v32",
+    "column": "AIME 2025",
+    "setting": "",
+    "closed": false,
+    "own": true
+   },
+   {
+    "model": "Gemini-2.5 Pro",
+    "value": 88.0,
+    "source": "Qwen3-2507 model cards (with the original Qwen3 thinking / non-thinking models)",
+    "table": "qwen3_2507",
+    "column": "AIME25",
+    "setting": "",
+    "closed": true,
+    "own": false
+   },
+   {
+    "model": "DeepSeek-R1-0528",
+    "value": 87.5,
+    "source": "DeepSeek-V3.1 model card",
+    "table": "deepseek_v31",
+    "column": "AIME 2025 (Pass@1)",
+    "setting": "",
+    "closed": false,
+    "own": true
+   },
+   {
+    "model": "Qwen3-30B-A3B-Thinking-2507",
+    "value": 85.0,
+    "source": "Qwen3-2507 model cards (with the original Qwen3 thinking / non-thinking models)",
+    "table": "qwen3_2507",
+    "column": "AIME25",
+    "setting": "",
+    "closed": false,
+    "own": true
+   },
+   {
+    "model": "Qwen3-235B-A22B (thinking)",
+    "value": 81.5,
+    "source": "Qwen3-2507 model cards (with the original Qwen3 thinking / non-thinking models)",
+    "table": "qwen3_2507",
+    "column": "AIME25",
+    "setting": "",
+    "closed": false,
+    "own": true
+   }
+  ],
+  "best_open": {
+   "model": "gpt-oss-120b (high)",
+   "value": 92.5,
+   "source": "gpt-oss-120b & gpt-oss-20b model card (OpenAI)",
+   "table": "gpt_oss",
+   "column": "AIME 2025 (no tools)",
+   "setting": "",
+   "closed": false,
+   "own": true
+  }
+ },
+ {
+  "name": "AIME 2024",
+  "kind": "instruct",
+  "category": "Math",
+  "metric": "pass@1 (%)",
+  "about": "30 problems of AIME 2024; widely reported for reasoning models since 2024.",
+  "note": "pass@1, no tools (cons@64 majority-vote results excluded).",
+  "n_models": 34,
+  "sources": [
+   "DeepSeek-R1 model card",
+   "DeepSeek-V3 report - chat models",
+   "DeepSeek-V3.1 model card",
+   "Qwen2.5-Coder Technical Report - instruct models",
+   "gpt-oss-120b & gpt-oss-20b model card (OpenAI)"
+  ],
+  "top": [
+   {
+    "model": "gpt-oss-120b (high)",
+    "value": 95.8,
+    "source": "gpt-oss-120b & gpt-oss-20b model card (OpenAI)",
+    "table": "gpt_oss",
+    "column": "AIME 2024 (no tools)",
+    "setting": "",
+    "closed": false,
+    "own": true
+   },
+   {
+    "model": "DeepSeek-V3.1 (thinking)",
+    "value": 93.1,
+    "source": "DeepSeek-V3.1 model card",
+    "table": "deepseek_v31",
+    "column": "AIME 2024 (Pass@1)",
+    "setting": "",
+    "closed": false,
+    "own": true
+   },
+   {
+    "model": "gpt-oss-20b (high)",
+    "value": 92.1,
+    "source": "gpt-oss-120b & gpt-oss-20b model card (OpenAI)",
+    "table": "gpt_oss",
+    "column": "AIME 2024 (no tools)",
+    "setting": "",
+    "closed": false,
+    "own": true
+   },
+   {
+    "model": "DeepSeek-R1-0528",
+    "value": 91.4,
+    "source": "DeepSeek-V3.1 model card",
+    "table": "deepseek_v31",
+    "column": "AIME 2024 (Pass@1)",
+    "setting": "",
+    "closed": false,
+    "own": true
+   },
+   {
+    "model": "gpt-oss-120b (medium)",
+    "value": 80.4,
+    "source": "gpt-oss-120b & gpt-oss-20b model card (OpenAI)",
+    "table": "gpt_oss",
+    "column": "AIME 2024 (no tools)",
+    "setting": "",
+    "closed": false,
+    "own": true
+   },
+   {
+    "model": "gpt-oss-20b (medium)",
+    "value": 80.0,
+    "source": "gpt-oss-120b & gpt-oss-20b model card (OpenAI)",
+    "table": "gpt_oss",
+    "column": "AIME 2024 (no tools)",
+    "setting": "",
+    "closed": false,
+    "own": true
+   },
+   {
+    "model": "DeepSeek-R1",
+    "value": 79.8,
+    "source": "DeepSeek-R1 model card",
+    "table": "deepseek_r1",
+    "column": "AIME 2024 (Pass@1)",
+    "setting": "",
+    "closed": false,
+    "own": true
+   },
+   {
+    "model": "OpenAI o1-1217",
+    "value": 79.2,
+    "source": "DeepSeek-R1 model card",
+    "table": "deepseek_r1",
+    "column": "AIME 2024 (Pass@1)",
+    "setting": "",
+    "closed": true,
+    "own": false
+   },
+   {
+    "model": "DeepSeek-R1-Distill-Qwen-32B",
+    "value": 72.6,
+    "source": "DeepSeek-R1 model card",
+    "table": "deepseek_r1",
+    "column": "AIME 2024 pass@1",
+    "setting": "",
+    "closed": false,
+    "own": true
+   },
+   {
+    "model": "DeepSeek-R1-Distill-Llama-70B",
+    "value": 70.0,
+    "source": "DeepSeek-R1 model card",
+    "table": "deepseek_r1",
+    "column": "AIME 2024 pass@1",
+    "setting": "",
+    "closed": false,
+    "own": true
+   },
+   {
+    "model": "DeepSeek-R1-Distill-Qwen-14B",
+    "value": 69.7,
+    "source": "DeepSeek-R1 model card",
+    "table": "deepseek_r1",
+    "column": "AIME 2024 pass@1",
+    "setting": "",
+    "closed": false,
+    "own": true
+   },
+   {
+    "model": "DeepSeek-V3.1 (non-thinking)",
+    "value": 66.3,
+    "source": "DeepSeek-V3.1 model card",
+    "table": "deepseek_v31",
+    "column": "AIME 2024 (Pass@1)",
+    "setting": "",
+    "closed": false,
+    "own": true
+   }
+  ],
+  "best_open": {
+   "model": "gpt-oss-120b (high)",
+   "value": 95.8,
+   "source": "gpt-oss-120b & gpt-oss-20b model card (OpenAI)",
+   "table": "gpt_oss",
+   "column": "AIME 2024 (no tools)",
+   "setting": "",
+   "closed": false,
+   "own": true
+  }
+ },
+ {
+  "name": "MATH-500",
+  "kind": "instruct",
+  "category": "Math",
+  "metric": "accuracy (%)",
+  "about": "500-problem subset of the MATH competition dataset (Hendrycks et al.).",
+  "note": "",
+  "n_models": 18,
+  "sources": [
+   "DeepSeek-R1 model card",
+   "DeepSeek-V3 report - chat models"
+  ],
+  "top": [
+   {
+    "model": "DeepSeek-R1",
+    "value": 97.3,
+    "source": "DeepSeek-R1 model card",
+    "table": "deepseek_r1",
+    "column": "MATH-500 (Pass@1)",
+    "setting": "",
+    "closed": false,
+    "own": true
+   },
+   {
+    "model": "OpenAI o1-1217",
+    "value": 96.4,
+    "source": "DeepSeek-R1 model card",
+    "table": "deepseek_r1",
+    "column": "MATH-500 (Pass@1)",
+    "setting": "",
+    "closed": true,
+    "own": false
+   },
+   {
+    "model": "DeepSeek-R1-Distill-Llama-70B",
+    "value": 94.5,
+    "source": "DeepSeek-R1 model card",
+    "table": "deepseek_r1",
+    "column": "MATH-500 pass@1",
+    "setting": "",
+    "closed": false,
+    "own": true
+   },
+   {
+    "model": "DeepSeek-R1-Distill-Qwen-32B",
+    "value": 94.3,
+    "source": "DeepSeek-R1 model card",
+    "table": "deepseek_r1",
+    "column": "MATH-500 pass@1",
+    "setting": "",
+    "closed": false,
+    "own": true
+   },
+   {
+    "model": "DeepSeek-R1-Distill-Qwen-14B",
+    "value": 93.9,
+    "source": "DeepSeek-R1 model card",
+    "table": "deepseek_r1",
+    "column": "MATH-500 pass@1",
+    "setting": "",
+    "closed": false,
+    "own": true
+   },
+   {
+    "model": "DeepSeek-R1-Distill-Qwen-7B",
+    "value": 92.8,
+    "source": "DeepSeek-R1 model card",
+    "table": "deepseek_r1",
+    "column": "MATH-500 pass@1",
+    "setting": "",
+    "closed": false,
+    "own": true
+   },
+   {
+    "model": "QwQ-32B-Preview",
+    "value": 90.6,
+    "source": "DeepSeek-R1 model card",
+    "table": "deepseek_r1",
+    "column": "MATH-500 pass@1",
+    "setting": "",
+    "closed": false,
+    "own": false
+   },
+   {
+    "model": "DeepSeek-V3",
+    "value": 90.2,
+    "source": "DeepSeek-R1 model card",
+    "table": "deepseek_r1",
+    "column": "MATH-500 (Pass@1)",
+    "setting": "",
+    "closed": false,
+    "own": true
+   },
+   {
+    "model": "OpenAI o1-mini",
+    "value": 90.0,
+    "source": "DeepSeek-R1 model card",
+    "table": "deepseek_r1",
+    "column": "MATH-500 (Pass@1)",
+    "setting": "",
+    "closed": true,
+    "own": false
+   },
+   {
+    "model": "o1-mini",
+    "value": 90.0,
+    "source": "DeepSeek-R1 model card",
+    "table": "deepseek_r1",
+    "column": "MATH-500 pass@1",
+    "setting": "",
+    "closed": true,
+    "own": false
+   },
+   {
+    "model": "DeepSeek-R1-Distill-Llama-8B",
+    "value": 89.1,
+    "source": "DeepSeek-R1 model card",
+    "table": "deepseek_r1",
+    "column": "MATH-500 pass@1",
+    "setting": "",
+    "closed": false,
+    "own": true
+   },
+   {
+    "model": "DeepSeek-R1-Distill-Qwen-1.5B",
+    "value": 83.9,
+    "source": "DeepSeek-R1 model card",
+    "table": "deepseek_r1",
+    "column": "MATH-500 pass@1",
+    "setting": "",
+    "closed": false,
+    "own": true
+   }
+  ],
+  "best_open": {
+   "model": "DeepSeek-R1",
+   "value": 97.3,
+   "source": "DeepSeek-R1 model card",
+   "table": "deepseek_r1",
+   "column": "MATH-500 (Pass@1)",
+   "setting": "",
+   "closed": false,
+   "own": true
+  }
+ },
+ {
+  "name": "LiveCodeBench v6",
+  "kind": "instruct",
+  "category": "Code",
+  "metric": "pass@1 (%)",
+  "about": "Fresh competitive-programming problems collected over time (contamination-resistant).",
+  "note": "Only v6 results; Qwen cards use problems 2025-02..05, the Gemma 4 window may differ.",
+  "n_models": 30,
+  "sources": [
+   "Gemma 4 model card - benchmark results",
+   "Qwen3-2507 model cards (with the original Qwen3 thinking / non-thinking models)"
+  ],
+  "top": [
+   {
+    "model": "gemma-4-31B-it",
+    "value": 80.0,
+    "source": "Gemma 4 model card - benchmark results",
+    "table": "gemma4",
+    "column": "LiveCodeBench v6",
+    "setting": "",
+    "closed": false,
+    "own": true
+   },
+   {
+    "model": "gemma-4-26B-A4B-it",
+    "value": 77.1,
+    "source": "Gemma 4 model card - benchmark results",
+    "table": "gemma4",
+    "column": "LiveCodeBench v6",
+    "setting": "",
+    "closed": false,
+    "own": true
+   },
+   {
+    "model": "Qwen3-235B-A22B-Thinking-2507",
+    "value": 74.1,
+    "source": "Qwen3-2507 model cards (with the original Qwen3 thinking / non-thinking models)",
+    "table": "qwen3_2507",
+    "column": "LiveCodeBench v6 (25.02-25.05)",
+    "setting": "",
+    "closed": false,
+    "own": true
+   },
+   {
+    "model": "Gemini-2.5 Pro",
+    "value": 72.5,
+    "source": "Qwen3-2507 model cards (with the original Qwen3 thinking / non-thinking models)",
+    "table": "qwen3_2507",
+    "column": "LiveCodeBench v6 (25.02-25.05)",
+    "setting": "",
+    "closed": true,
+    "own": false
+   },
+   {
+    "model": "gemma-4-12B-it",
+    "value": 72.0,
+    "source": "Gemma 4 model card - benchmark results",
+    "table": "gemma4",
+    "column": "LiveCodeBench v6",
+    "setting": "",
+    "closed": false,
+    "own": true
+   },
+   {
+    "model": "OpenAI o4-mini",
+    "value": 71.8,
+    "source": "Qwen3-2507 model cards (with the original Qwen3 thinking / non-thinking models)",
+    "table": "qwen3_2507",
+    "column": "LiveCodeBench v6 (25.02-25.05)",
+    "setting": "",
+    "closed": true,
+    "own": false
+   },
+   {
+    "model": "DeepSeek-R1-0528",
+    "value": 68.7,
+    "source": "Qwen3-2507 model cards (with the original Qwen3 thinking / non-thinking models)",
+    "table": "qwen3_2507",
+    "column": "LiveCodeBench v6 (25.02-25.05)",
+    "setting": "",
+    "closed": false,
+    "own": false
+   },
+   {
+    "model": "Qwen3-30B-A3B-Thinking-2507",
+    "value": 66.0,
+    "source": "Qwen3-2507 model cards (with the original Qwen3 thinking / non-thinking models)",
+    "table": "qwen3_2507",
+    "column": "LiveCodeBench v6 (25.02-25.05)",
+    "setting": "",
+    "closed": false,
+    "own": true
+   },
+   {
+    "model": "Gemini-2.5-Flash-Thinking",
+    "value": 61.2,
+    "source": "Qwen3-2507 model cards (with the original Qwen3 thinking / non-thinking models)",
+    "table": "qwen3_2507",
+    "column": "LiveCodeBench v6 (25.02-25.05)",
+    "setting": "",
+    "closed": true,
+    "own": false
+   },
+   {
+    "model": "OpenAI o3",
+    "value": 58.6,
+    "source": "Qwen3-2507 model cards (with the original Qwen3 thinking / non-thinking models)",
+    "table": "qwen3_2507",
+    "column": "LiveCodeBench v6 (25.02-25.05)",
+    "setting": "",
+    "closed": true,
+    "own": false
+   },
+   {
+    "model": "Qwen3-30B-A3B (thinking)",
+    "value": 57.4,
+    "source": "Qwen3-2507 model cards (with the original Qwen3 thinking / non-thinking models)",
+    "table": "qwen3_2507",
+    "column": "LiveCodeBench v6 (25.02-25.05)",
+    "setting": "",
+    "closed": false,
+    "own": true
+   },
+   {
+    "model": "Qwen3-235B-A22B (thinking)",
+    "value": 55.7,
+    "source": "Qwen3-2507 model cards (with the original Qwen3 thinking / non-thinking models)",
+    "table": "qwen3_2507",
+    "column": "LiveCodeBench v6 (25.02-25.05)",
+    "setting": "",
+    "closed": false,
+    "own": true
+   }
+  ],
+  "best_open": {
+   "model": "gemma-4-31B-it",
+   "value": 80.0,
+   "source": "Gemma 4 model card - benchmark results",
+   "table": "gemma4",
+   "column": "LiveCodeBench v6",
+   "setting": "",
+   "closed": false,
+   "own": true
+  }
+ },
+ {
+  "name": "SWE-bench Verified",
+  "kind": "instruct",
+  "category": "Code",
+  "metric": "resolved (%)",
+  "about": "500 real GitHub issues; the model's patch must make the repository's tests pass.",
+  "note": "Agent scaffolds differ between vendors.",
+  "n_models": 29,
+  "sources": [
+   "DeepSeek-R1 model card",
+   "DeepSeek-V3 report - chat models",
+   "DeepSeek-V3.1 model card",
+   "DeepSeek-V3.2-Exp model card",
+   "DeepSeek-V4 model card - instruct models and frontier comparison",
+   "gpt-oss-120b & gpt-oss-20b model card (OpenAI)"
+  ],
+  "top": [
+   {
+    "model": "Claude Opus 4.6 (max)",
+    "value": 80.8,
+    "source": "DeepSeek-V4 model card - instruct models and frontier comparison",
+    "table": "deepseek_v4",
+    "column": "SWE Verified (Resolved)",
+    "setting": "",
+    "closed": true,
+    "own": false
+   },
+   {
+    "model": "DeepSeek-V4-Pro (max)",
+    "value": 80.6,
+    "source": "DeepSeek-V4 model card - instruct models and frontier comparison",
+    "table": "deepseek_v4",
+    "column": "SWE Verified (Resolved)",
+    "setting": "",
+    "closed": false,
+    "own": true
+   },
+   {
+    "model": "Gemini 3.1 Pro (high)",
+    "value": 80.6,
+    "source": "DeepSeek-V4 model card - instruct models and frontier comparison",
+    "table": "deepseek_v4",
+    "column": "SWE Verified (Resolved)",
+    "setting": "",
+    "closed": true,
+    "own": false
+   },
+   {
+    "model": "Kimi K2.6 (thinking)",
+    "value": 80.2,
+    "source": "DeepSeek-V4 model card - instruct models and frontier comparison",
+    "table": "deepseek_v4",
+    "column": "SWE Verified (Resolved)",
+    "setting": "",
+    "closed": false,
+    "own": false
+   },
+   {
+    "model": "DeepSeek-V4-Pro (high)",
+    "value": 79.4,
+    "source": "DeepSeek-V4 model card - instruct models and frontier comparison",
+    "table": "deepseek_v4",
+    "column": "SWE Verified (Resolved)",
+    "setting": "",
+    "closed": false,
+    "own": true
+   },
+   {
+    "model": "DeepSeek-V4-Flash (max)",
+    "value": 79.0,
+    "source": "DeepSeek-V4 model card - instruct models and frontier comparison",
+    "table": "deepseek_v4",
+    "column": "SWE Verified (Resolved)",
+    "setting": "",
+    "closed": false,
+    "own": true
+   },
+   {
+    "model": "DeepSeek-V4-Flash (high)",
+    "value": 78.6,
+    "source": "DeepSeek-V4 model card - instruct models and frontier comparison",
+    "table": "deepseek_v4",
+    "column": "SWE Verified (Resolved)",
+    "setting": "",
+    "closed": false,
+    "own": true
+   },
+   {
+    "model": "DeepSeek-V4-Flash (non-think)",
+    "value": 73.7,
+    "source": "DeepSeek-V4 model card - instruct models and frontier comparison",
+    "table": "deepseek_v4",
+    "column": "SWE Verified (Resolved)",
+    "setting": "",
+    "closed": false,
+    "own": true
+   },
+   {
+    "model": "DeepSeek-V4-Pro (non-think)",
+    "value": 73.6,
+    "source": "DeepSeek-V4 model card - instruct models and frontier comparison",
+    "table": "deepseek_v4",
+    "column": "SWE Verified (Resolved)",
+    "setting": "",
+    "closed": false,
+    "own": true
+   },
+   {
+    "model": "DeepSeek-V3.1-Terminus",
+    "value": 68.4,
+    "source": "DeepSeek-V3.2-Exp model card",
+    "table": "deepseek_v32",
+    "column": "SWE Verified",
+    "setting": "",
+    "closed": false,
+    "own": true
+   },
+   {
+    "model": "DeepSeek-V3.2-Exp",
+    "value": 67.8,
+    "source": "DeepSeek-V3.2-Exp model card",
+    "table": "deepseek_v32",
+    "column": "SWE Verified",
+    "setting": "",
+    "closed": false,
+    "own": true
+   },
+   {
+    "model": "DeepSeek-V3.1 (non-thinking)",
+    "value": 66.0,
+    "source": "DeepSeek-V3.1 model card",
+    "table": "deepseek_v31",
+    "column": "SWE Verified (Agent mode)",
+    "setting": "",
+    "closed": false,
+    "own": true
+   }
+  ],
+  "best_open": {
+   "model": "DeepSeek-V4-Pro (max)",
+   "value": 80.6,
+   "source": "DeepSeek-V4 model card - instruct models and frontier comparison",
+   "table": "deepseek_v4",
+   "column": "SWE Verified (Resolved)",
+   "setting": "",
+   "closed": false,
+   "own": true
+  }
+ },
+ {
+  "name": "IFEval",
+  "kind": "instruct",
+  "category": "Instruction following",
+  "metric": "accuracy (%)",
+  "about": "541 prompts with verifiable format instructions ('answer in 3 bullet points', ...).",
+  "note": "DeepSeek and Qwen2.5: prompt-level strict; other sources do not always state the variant.",
+  "n_models": 65,
+  "sources": [
+   "DeepSeek-R1 model card",
+   "DeepSeek-V3 report - chat models",
+   "Llama 3.1 model card - instruction tuned models",
+   "Llama 3.3 model card - instruction tuned models",
+   "Mistral-Small-24B-Instruct-2501 model card - publicly accessible benchmarks",
+   "Qwen2.5 Technical Report - instruct models (all sizes)",
+   "Qwen2.5-Coder Technical Report - instruct models",
+   "Qwen3-2507 model cards (with the original Qwen3 thinking / non-thinking models)"
+  ],
+  "top": [
+   {
+    "model": "OpenAI o4-mini",
+    "value": 92.4,
+    "source": "Qwen3-2507 model cards (with the original Qwen3 thinking / non-thinking models)",
+    "table": "qwen3_2507",
+    "column": "IFEval",
+    "setting": "",
+    "closed": true,
+    "own": false
+   },
+   {
+    "model": "OpenAI o3",
+    "value": 92.1,
+    "source": "Qwen3-2507 model cards (with the original Qwen3 thinking / non-thinking models)",
+    "table": "qwen3_2507",
+    "column": "IFEval",
+    "setting": "",
+    "closed": true,
+    "own": false
+   },
+   {
+    "model": "Llama-3.3-70B-Instruct",
+    "value": 92.1,
+    "source": "Llama 3.3 model card - instruction tuned models",
+    "table": "llama33_it",
+    "column": "IFEval",
+    "setting": "",
+    "closed": false,
+    "own": true
+   },
+   {
+    "model": "Gemini-2.5 Pro",
+    "value": 90.8,
+    "source": "Qwen3-2507 model cards (with the original Qwen3 thinking / non-thinking models)",
+    "table": "qwen3_2507",
+    "column": "IFEval",
+    "setting": "",
+    "closed": true,
+    "own": false
+   },
+   {
+    "model": "Gemini-2.5-Flash-Thinking",
+    "value": 89.8,
+    "source": "Qwen3-2507 model cards (with the original Qwen3 thinking / non-thinking models)",
+    "table": "qwen3_2507",
+    "column": "IFEval",
+    "setting": "",
+    "closed": true,
+    "own": false
+   },
+   {
+    "model": "Kimi K2",
+    "value": 89.8,
+    "source": "Qwen3-2507 model cards (with the original Qwen3 thinking / non-thinking models)",
+    "table": "qwen3_2507",
+    "column": "IFEval",
+    "setting": "",
+    "closed": false,
+    "own": false
+   },
+   {
+    "model": "Claude Opus 4 (thinking)",
+    "value": 89.7,
+    "source": "Qwen3-2507 model cards (with the original Qwen3 thinking / non-thinking models)",
+    "table": "qwen3_2507",
+    "column": "IFEval",
+    "setting": "",
+    "closed": true,
+    "own": false
+   },
+   {
+    "model": "Qwen3-30B-A3B-Thinking-2507",
+    "value": 88.9,
+    "source": "Qwen3-2507 model cards (with the original Qwen3 thinking / non-thinking models)",
+    "table": "qwen3_2507",
+    "column": "IFEval",
+    "setting": "",
+    "closed": false,
+    "own": true
+   },
+   {
+    "model": "Qwen3-235B-A22B-Instruct-2507",
+    "value": 88.7,
+    "source": "Qwen3-2507 model cards (with the original Qwen3 thinking / non-thinking models)",
+    "table": "qwen3_2507",
+    "column": "IFEval",
+    "setting": "",
+    "closed": false,
+    "own": true
+   },
+   {
+    "model": "Llama-3.1-405B-Instruct",
+    "value": 88.6,
+    "source": "Llama 3.1 model card - instruction tuned models",
+    "table": "llama31_it",
+    "column": "IFEval",
+    "setting": "",
+    "closed": false,
+    "own": true
+   },
+   {
+    "model": "Qwen3-235B-A22B-Thinking-2507",
+    "value": 87.8,
+    "source": "Qwen3-2507 model cards (with the original Qwen3 thinking / non-thinking models)",
+    "table": "qwen3_2507",
+    "column": "IFEval",
+    "setting": "",
+    "closed": false,
+    "own": true
+   },
+   {
+    "model": "Llama-3.1-70B-Instruct",
+    "value": 87.5,
+    "source": "Llama 3.1 model card - instruction tuned models",
+    "table": "llama31_it",
+    "column": "IFEval",
+    "setting": "",
+    "closed": false,
+    "own": true
+   }
+  ],
+  "best_open": {
+   "model": "Llama-3.3-70B-Instruct",
+   "value": 92.1,
+   "source": "Llama 3.3 model card - instruction tuned models",
+   "table": "llama33_it",
+   "column": "IFEval",
+   "setting": "",
+   "closed": false,
+   "own": true
+  }
+ },
+ {
+  "name": "HumanEval+ (EvalPlus)",
+  "kind": "instruct",
+  "category": "Code",
+  "metric": "pass@1 (%)",
+  "about": "HumanEval with ~80x more tests per problem (EvalPlus); catches code that only passes the original tests.",
+  "note": "EvalPlus leaderboard (greedy decoding, same harness for every model).",
+  "n_models": 125,
+  "sources": [
+   "EvalPlus leaderboard"
+  ],
+  "top": [
+   {
+    "model": "O1 Preview (Sept 2024)",
+    "value": 89.0,
+    "base": 96.3,
+    "source": "EvalPlus leaderboard",
+    "table": "evalplus",
+    "column": "humaneval+",
+    "setting": "greedy, 0-shot",
+    "closed": true,
+    "own": true
+   },
+   {
+    "model": "O1 Mini (Sept 2024)",
+    "value": 89.0,
+    "base": 96.3,
+    "source": "EvalPlus leaderboard",
+    "table": "evalplus",
+    "column": "humaneval+",
+    "setting": "greedy, 0-shot",
+    "closed": true,
+    "own": true
+   },
+   {
+    "model": "Qwen2.5-Coder-32B-Instruct",
+    "value": 87.2,
+    "base": 92.1,
+    "source": "EvalPlus leaderboard",
+    "table": "evalplus",
+    "column": "humaneval+",
+    "setting": "greedy, 0-shot",
+    "closed": false,
+    "own": true
+   },
+   {
+    "model": "GPT 4o (Aug 2024)",
+    "value": 87.2,
+    "base": 92.7,
+    "source": "EvalPlus leaderboard",
+    "table": "evalplus",
+    "column": "humaneval+",
+    "setting": "greedy, 0-shot",
+    "closed": true,
+    "own": true
+   },
+   {
+    "model": "DeepSeek-V3 (Nov 2024)",
+    "value": 86.6,
+    "base": 91.5,
+    "source": "EvalPlus leaderboard",
+    "table": "evalplus",
+    "column": "humaneval+",
+    "setting": "greedy, 0-shot",
+    "closed": false,
+    "own": true
+   },
+   {
+    "model": "GPT-4-Turbo (April 2024)",
+    "value": 86.6,
+    "base": 90.2,
+    "source": "EvalPlus leaderboard",
+    "table": "evalplus",
+    "column": "humaneval+",
+    "setting": "greedy, 0-shot",
+    "closed": true,
+    "own": true
+   },
+   {
+    "model": "DeepSeek-V2.5 (Nov 2024)",
+    "value": 83.5,
+    "base": 90.2,
+    "source": "EvalPlus leaderboard",
+    "table": "evalplus",
+    "column": "humaneval+",
+    "setting": "greedy, 0-shot",
+    "closed": false,
+    "own": true
+   },
+   {
+    "model": "GPT 4o Mini (July 2024)",
+    "value": 83.5,
+    "base": 88.4,
+    "source": "EvalPlus leaderboard",
+    "table": "evalplus",
+    "column": "humaneval+",
+    "setting": "greedy, 0-shot",
+    "closed": true,
+    "own": true
+   },
+   {
+    "model": "DeepSeek-Coder-V2-Instruct",
+    "value": 82.3,
+    "base": 85.4,
+    "source": "EvalPlus leaderboard",
+    "table": "evalplus",
+    "column": "humaneval+",
+    "setting": "greedy, 0-shot",
+    "closed": false,
+    "own": true
+   },
+   {
+    "model": "Claude Sonnet 3.5 (June 2024)",
+    "value": 81.7,
+    "base": 87.2,
+    "source": "EvalPlus leaderboard",
+    "table": "evalplus",
+    "column": "humaneval+",
+    "setting": "greedy, 0-shot",
+    "closed": true,
+    "own": true
+   },
+   {
+    "model": "GPT-4-Turbo (Nov 2023)",
+    "value": 81.7,
+    "base": 85.4,
+    "source": "EvalPlus leaderboard",
+    "table": "evalplus",
+    "column": "humaneval+",
+    "setting": "greedy, 0-shot",
+    "closed": true,
+    "own": true
+   },
+   {
+    "model": "Grok Beta",
+    "value": 80.5,
+    "base": 88.4,
+    "source": "EvalPlus leaderboard",
+    "table": "evalplus",
+    "column": "humaneval+",
+    "setting": "greedy, 0-shot",
+    "closed": true,
+    "own": true
+   }
+  ],
+  "best_open": {
+   "model": "Qwen2.5-Coder-32B-Instruct",
+   "value": 87.2,
+   "base": 92.1,
+   "source": "EvalPlus leaderboard",
+   "table": "evalplus",
+   "column": "humaneval+",
+   "setting": "greedy, 0-shot",
+   "closed": false,
+   "own": true
+  }
+ },
+ {
+  "name": "MMLU (base)",
+  "kind": "base",
+  "category": "Knowledge",
+  "metric": "accuracy (%)",
+  "about": "14,042 multiple-choice questions in 57 subjects; the classic knowledge benchmark (5-shot).",
+  "note": "Mostly 5-shot; scoring (letter vs. answer text) differs between vendors.",
+  "n_models": 66,
+  "sources": [
+   "DeepSeek-V3 report - base models",
+   "DeepSeek-V4 model card - base models",
+   "Gemma 2 model card - pre-trained models",
+   "Gemma 3 model card - pre-trained models",
+   "Llama 3.1 model card - pre-trained models",
+   "Llama 3.2 model card - pre-trained models",
+   "Llama 4 model card - pre-trained models",
+   "Ministral model card - base models",
+   "Mistral-Small-24B-Base-2501 model card",
+   "OLMo 2 model card - base models",
+   "Qwen2.5 Technical Report - base models (all sizes)",
+   "Qwen2.5-Coder Technical Report - base models"
+  ],
+  "top": [
+   {
+    "model": "DeepSeek-V4-Pro-Base",
+    "value": 90.1,
+    "source": "DeepSeek-V4 model card - base models",
+    "table": "deepseek_v4_base",
+    "column": "MMLU (EM)",
+    "setting": "5-shot",
+    "closed": false,
+    "own": true
+   },
+   {
+    "model": "DeepSeek-V4-Flash-Base",
+    "value": 88.7,
+    "source": "DeepSeek-V4 model card - base models",
+    "table": "deepseek_v4_base",
+    "column": "MMLU (EM)",
+    "setting": "5-shot",
+    "closed": false,
+    "own": true
+   },
+   {
+    "model": "DeepSeek-V3.2-Base",
+    "value": 87.8,
+    "source": "DeepSeek-V4 model card - base models",
+    "table": "deepseek_v4_base",
+    "column": "MMLU (EM)",
+    "setting": "5-shot",
+    "closed": false,
+    "own": true
+   },
+   {
+    "model": "DeepSeek-V3-Base",
+    "value": 87.1,
+    "source": "DeepSeek-V3 report - base models",
+    "table": "deepseek_v3_base",
+    "column": "MMLU (Acc.)",
+    "setting": "5-shot",
+    "closed": false,
+    "own": true
+   },
+   {
+    "model": "Qwen2.5-72B",
+    "value": 86.1,
+    "source": "Qwen2.5 Technical Report - base models (all sizes)",
+    "table": "qwen25_report_base",
+    "column": "MMLU",
+    "setting": "5-shot",
+    "closed": false,
+    "own": true
+   },
+   {
+    "model": "Llama-4-Maverick-17B-128E",
+    "value": 85.5,
+    "source": "Llama 4 model card - pre-trained models",
+    "table": "llama4_pt",
+    "column": "MMLU",
+    "setting": "5-shot, macro_avg/acc_char",
+    "closed": false,
+    "own": true
+   },
+   {
+    "model": "Qwen2.5-Plus (base)",
+    "value": 85.4,
+    "source": "Qwen2.5 Technical Report - base models (all sizes)",
+    "table": "qwen25_report_base",
+    "column": "MMLU",
+    "setting": "5-shot",
+    "closed": true,
+    "own": true
+   },
+   {
+    "model": "Llama-3.1-405B",
+    "value": 85.2,
+    "source": "Llama 3.1 model card - pre-trained models",
+    "table": "llama31_pt",
+    "column": "MMLU",
+    "setting": "5-shot, macro_avg/acc_char",
+    "closed": false,
+    "own": true
+   },
+   {
+    "model": "Qwen2-72B",
+    "value": 84.2,
+    "source": "Qwen2.5 Technical Report - base models (all sizes)",
+    "table": "qwen25_report_base",
+    "column": "MMLU",
+    "setting": "5-shot",
+    "closed": false,
+    "own": true
+   },
+   {
+    "model": "Qwen2.5-32B",
+    "value": 83.3,
+    "source": "Qwen2.5 Technical Report - base models (all sizes)",
+    "table": "qwen25_report_base",
+    "column": "MMLU",
+    "setting": "5-shot",
+    "closed": false,
+    "own": true
+   },
+   {
+    "model": "Mistral-Small-24B-Base-2501",
+    "value": 80.73,
+    "source": "Mistral-Small-24B-Base-2501 model card",
+    "table": "mistral_small3_base",
+    "column": "MMLU",
+    "setting": "5-shot",
+    "closed": false,
+    "own": true
+   },
+   {
+    "model": "Qwen2.5-14B",
+    "value": 79.7,
+    "source": "Qwen2.5 Technical Report - base models (all sizes)",
+    "table": "qwen25_report_base",
+    "column": "MMLU",
+    "setting": "5-shot",
+    "closed": false,
+    "own": true
+   }
+  ],
+  "best_open": {
+   "model": "DeepSeek-V4-Pro-Base",
+   "value": 90.1,
+   "source": "DeepSeek-V4 model card - base models",
+   "table": "deepseek_v4_base",
+   "column": "MMLU (EM)",
+   "setting": "5-shot",
+   "closed": false,
+   "own": true
+  }
+ },
+ {
+  "name": "GSM8K (base)",
+  "kind": "base",
+  "category": "Math",
+  "metric": "accuracy (%)",
+  "about": "1,319 grade-school word problems; few-shot chain of thought, final number compared.",
+  "note": "4- to 8-shot; Ministral reports maj@8.",
+  "n_models": 70,
+  "sources": [
+   "DeepSeek-V3 report - base models",
+   "DeepSeek-V4 model card - base models",
+   "Gemma 2 model card - pre-trained models",
+   "Gemma 3 model card - pre-trained models",
+   "Ministral model card - base models",
+   "Mistral-Small-24B-Base-2501 model card",
+   "OLMo 2 model card - base models",
+   "Qwen2.5 Technical Report - base models (all sizes)",
+   "Qwen2.5-Coder Technical Report - base models",
+   "SmolLM2 model cards - base models"
+  ],
+  "top": [
+   {
+    "model": "Qwen2.5-Plus (base)",
+    "value": 93.0,
+    "source": "Qwen2.5 Technical Report - base models (all sizes)",
+    "table": "qwen25_report_base",
+    "column": "GSM8K",
+    "setting": "4-shot",
+    "closed": true,
+    "own": true
+   },
+   {
+    "model": "Qwen2.5-32B",
+    "value": 92.9,
+    "source": "Qwen2.5 Technical Report - base models (all sizes)",
+    "table": "qwen25_report_base",
+    "column": "GSM8K",
+    "setting": "4-shot",
+    "closed": false,
+    "own": true
+   },
+   {
+    "model": "DeepSeek-V4-Pro-Base",
+    "value": 92.6,
+    "source": "DeepSeek-V4 model card - base models",
+    "table": "deepseek_v4_base",
+    "column": "GSM8K (EM)",
+    "setting": "8-shot",
+    "closed": false,
+    "own": true
+   },
+   {
+    "model": "Qwen2.5-72B",
+    "value": 91.5,
+    "source": "Qwen2.5 Technical Report - base models (all sizes)",
+    "table": "qwen25_report_base",
+    "column": "GSM8K",
+    "setting": "4-shot",
+    "closed": false,
+    "own": true
+   },
+   {
+    "model": "DeepSeek-V3.2-Base",
+    "value": 91.1,
+    "source": "DeepSeek-V4 model card - base models",
+    "table": "deepseek_v4_base",
+    "column": "GSM8K (EM)",
+    "setting": "8-shot",
+    "closed": false,
+    "own": true
+   },
+   {
+    "model": "Qwen2.5-Coder-32B",
+    "value": 91.1,
+    "source": "Qwen2.5-Coder Technical Report - base models",
+    "table": "qwen25_coder_base",
+    "column": "GSM8K",
+    "setting": "4-shot",
+    "closed": false,
+    "own": true
+   },
+   {
+    "model": "DeepSeek-V4-Flash-Base",
+    "value": 90.8,
+    "source": "DeepSeek-V4 model card - base models",
+    "table": "deepseek_v4_base",
+    "column": "GSM8K (EM)",
+    "setting": "8-shot",
+    "closed": false,
+    "own": true
+   },
+   {
+    "model": "Qwen2.5-14B",
+    "value": 90.2,
+    "source": "Qwen2.5 Technical Report - base models (all sizes)",
+    "table": "qwen25_report_base",
+    "column": "GSM8K",
+    "setting": "4-shot",
+    "closed": false,
+    "own": true
+   },
+   {
+    "model": "DeepSeek-V3-Base",
+    "value": 89.3,
+    "source": "DeepSeek-V3 report - base models",
+    "table": "deepseek_v3_base",
+    "column": "GSM8K (EM)",
+    "setting": "8-shot",
+    "closed": false,
+    "own": true
+   },
+   {
+    "model": "Llama-3.1-405B",
+    "value": 89.0,
+    "source": "Qwen2.5 Technical Report - base models (all sizes)",
+    "table": "qwen25_report_base",
+    "column": "GSM8K",
+    "setting": "4-shot",
+    "closed": false,
+    "own": false
+   },
+   {
+    "model": "Qwen2-72B",
+    "value": 89.0,
+    "source": "Qwen2.5 Technical Report - base models (all sizes)",
+    "table": "qwen25_report_base",
+    "column": "GSM8K",
+    "setting": "4-shot",
+    "closed": false,
+    "own": true
+   },
+   {
+    "model": "Qwen2.5-Coder-14B",
+    "value": 88.7,
+    "source": "Qwen2.5-Coder Technical Report - base models",
+    "table": "qwen25_coder_base",
+    "column": "GSM8K",
+    "setting": "4-shot",
+    "closed": false,
+    "own": true
+   }
+  ],
+  "best_open": {
+   "model": "Qwen2.5-32B",
+   "value": 92.9,
+   "source": "Qwen2.5 Technical Report - base models (all sizes)",
+   "table": "qwen25_report_base",
+   "column": "GSM8K",
+   "setting": "4-shot",
+   "closed": false,
+   "own": true
+  }
+ },
+ {
+  "name": "MATH (base)",
+  "kind": "base",
+  "category": "Math",
+  "metric": "accuracy (%)",
+  "about": "5,000 competition problems (algebra ... number theory); 4-shot, answer checked for equivalence.",
+  "note": "",
+  "n_models": 50,
+  "sources": [
+   "DeepSeek-V3 report - base models",
+   "DeepSeek-V4 model card - base models",
+   "Gemma 2 model card - pre-trained models",
+   "Gemma 3 model card - pre-trained models",
+   "Llama 4 model card - pre-trained models",
+   "Mistral-Small-24B-Base-2501 model card",
+   "Qwen2.5 Technical Report - base models (all sizes)",
+   "Qwen2.5-Coder Technical Report - base models"
+  ],
+  "top": [
+   {
+    "model": "DeepSeek-V4-Pro-Base",
+    "value": 64.5,
+    "source": "DeepSeek-V4 model card - base models",
+    "table": "deepseek_v4_base",
+    "column": "MATH (EM)",
+    "setting": "4-shot",
+    "closed": false,
+    "own": true
+   },
+   {
+    "model": "Qwen2.5-Plus (base)",
+    "value": 64.4,
+    "source": "Qwen2.5 Technical Report - base models (all sizes)",
+    "table": "qwen25_report_base",
+    "column": "MATH",
+    "setting": "4-shot",
+    "closed": true,
+    "own": true
+   },
+   {
+    "model": "Qwen2.5-72B",
+    "value": 62.1,
+    "source": "Qwen2.5 Technical Report - base models (all sizes)",
+    "table": "qwen25_report_base",
+    "column": "MATH",
+    "setting": "4-shot",
+    "closed": false,
+    "own": true
+   },
+   {
+    "model": "DeepSeek-V3-Base",
+    "value": 61.6,
+    "source": "DeepSeek-V3 report - base models",
+    "table": "deepseek_v3_base",
+    "column": "MATH (EM)",
+    "setting": "4-shot",
+    "closed": false,
+    "own": true
+   },
+   {
+    "model": "Llama-4-Maverick-17B-128E",
+    "value": 61.2,
+    "source": "Llama 4 model card - pre-trained models",
+    "table": "llama4_pt",
+    "column": "MATH",
+    "setting": "4-shot, em_maj1@1",
+    "closed": false,
+    "own": true
+   },
+   {
+    "model": "DeepSeek-V3.2-Base",
+    "value": 60.5,
+    "source": "DeepSeek-V4 model card - base models",
+    "table": "deepseek_v4_base",
+    "column": "MATH (EM)",
+    "setting": "4-shot",
+    "closed": false,
+    "own": true
+   },
+   {
+    "model": "Qwen2.5-32B",
+    "value": 57.7,
+    "source": "Qwen2.5 Technical Report - base models (all sizes)",
+    "table": "qwen25_report_base",
+    "column": "MATH",
+    "setting": "4-shot",
+    "closed": false,
+    "own": true
+   },
+   {
+    "model": "DeepSeek-V4-Flash-Base",
+    "value": 57.4,
+    "source": "DeepSeek-V4 model card - base models",
+    "table": "deepseek_v4_base",
+    "column": "MATH (EM)",
+    "setting": "4-shot",
+    "closed": false,
+    "own": true
+   },
+   {
+    "model": "Qwen2.5-Coder-32B",
+    "value": 57.2,
+    "source": "Qwen2.5-Coder Technical Report - base models",
+    "table": "qwen25_coder_base",
+    "column": "MATH",
+    "setting": "4-shot",
+    "closed": false,
+    "own": true
+   },
+   {
+    "model": "Qwen2.5-Turbo (base)",
+    "value": 55.6,
+    "source": "Qwen2.5 Technical Report - base models (all sizes)",
+    "table": "qwen25_report_base",
+    "column": "MATH",
+    "setting": "4-shot",
+    "closed": true,
+    "own": true
+   },
+   {
+    "model": "Qwen2.5-14B",
+    "value": 55.6,
+    "source": "Qwen2.5 Technical Report - base models (all sizes)",
+    "table": "qwen25_report_base",
+    "column": "MATH",
+    "setting": "4-shot",
+    "closed": false,
+    "own": true
+   },
+   {
+    "model": "Llama-3.1-405B",
+    "value": 53.5,
+    "source": "Llama 4 model card - pre-trained models",
+    "table": "llama4_pt",
+    "column": "MATH",
+    "setting": "4-shot, em_maj1@1",
+    "closed": false,
+    "own": true
+   }
+  ],
+  "best_open": {
+   "model": "DeepSeek-V4-Pro-Base",
+   "value": 64.5,
+   "source": "DeepSeek-V4 model card - base models",
+   "table": "deepseek_v4_base",
+   "column": "MATH (EM)",
+   "setting": "4-shot",
+   "closed": false,
+   "own": true
+  }
+ },
+ {
+  "name": "HumanEval (base)",
+  "kind": "base",
+  "category": "Code",
+  "metric": "pass@1 (%)",
+  "about": "164 Python functions to complete from a docstring; the unit tests decide (pass@1).",
+  "note": "",
+  "n_models": 51,
+  "sources": [
+   "DeepSeek-V3 report - base models",
+   "DeepSeek-V4 model card - base models",
+   "Gemma 2 model card - pre-trained models",
+   "Gemma 3 model card - pre-trained models",
+   "Ministral model card - base models",
+   "Qwen2.5 Technical Report - base models (all sizes)",
+   "Qwen2.5-Coder Technical Report - base models"
+  ],
+  "top": [
+   {
+    "model": "DeepSeek-V4-Pro-Base",
+    "value": 76.8,
+    "source": "DeepSeek-V4 model card - base models",
+    "table": "deepseek_v4_base",
+    "column": "HumanEval (Pass@1)",
+    "setting": "0-shot",
+    "closed": false,
+    "own": true
+   },
+   {
+    "model": "DeepSeek-V4-Flash-Base",
+    "value": 69.5,
+    "source": "DeepSeek-V4 model card - base models",
+    "table": "deepseek_v4_base",
+    "column": "HumanEval (Pass@1)",
+    "setting": "0-shot",
+    "closed": false,
+    "own": true
+   },
+   {
+    "model": "Qwen2.5-Coder-32B",
+    "value": 65.9,
+    "source": "Qwen2.5-Coder Technical Report - base models",
+    "table": "qwen25_coder_base",
+    "column": "HumanEval",
+    "setting": "0-shot (EvalPlus)",
+    "closed": false,
+    "own": true
+   },
+   {
+    "model": "DeepSeek-V3-Base",
+    "value": 65.2,
+    "source": "DeepSeek-V3 report - base models",
+    "table": "deepseek_v3_base",
+    "column": "HumanEval (Pass@1)",
+    "setting": "0-shot",
+    "closed": false,
+    "own": true
+   },
+   {
+    "model": "Qwen2-72B",
+    "value": 64.6,
+    "source": "Qwen2.5 Technical Report - base models (all sizes)",
+    "table": "qwen25_report_base",
+    "column": "HumanEval",
+    "setting": "0-shot",
+    "closed": false,
+    "own": true
+   },
+   {
+    "model": "Qwen2.5-Coder-14B",
+    "value": 64.0,
+    "source": "Qwen2.5-Coder Technical Report - base models",
+    "table": "qwen25_coder_base",
+    "column": "HumanEval",
+    "setting": "0-shot (EvalPlus)",
+    "closed": false,
+    "own": true
+   },
+   {
+    "model": "DeepSeek-V3.2-Base",
+    "value": 62.8,
+    "source": "DeepSeek-V4 model card - base models",
+    "table": "deepseek_v4_base",
+    "column": "HumanEval (Pass@1)",
+    "setting": "0-shot",
+    "closed": false,
+    "own": true
+   },
+   {
+    "model": "Qwen2.5-Coder-7B",
+    "value": 61.6,
+    "source": "Qwen2.5-Coder Technical Report - base models",
+    "table": "qwen25_coder_base",
+    "column": "HumanEval",
+    "setting": "0-shot (EvalPlus)",
+    "closed": false,
+    "own": true
+   },
+   {
+    "model": "Llama-3.1-405B",
+    "value": 61.0,
+    "source": "Qwen2.5 Technical Report - base models (all sizes)",
+    "table": "qwen25_report_base",
+    "column": "HumanEval",
+    "setting": "0-shot",
+    "closed": false,
+    "own": false
+   },
+   {
+    "model": "Qwen2.5-72B",
+    "value": 59.1,
+    "source": "Qwen2.5 Technical Report - base models (all sizes)",
+    "table": "qwen25_report_base",
+    "column": "HumanEval",
+    "setting": "0-shot",
+    "closed": false,
+    "own": true
+   },
+   {
+    "model": "Qwen2.5-Plus (base)",
+    "value": 59.1,
+    "source": "Qwen2.5 Technical Report - base models (all sizes)",
+    "table": "qwen25_report_base",
+    "column": "HumanEval",
+    "setting": "0-shot",
+    "closed": true,
+    "own": true
+   },
+   {
+    "model": "Qwen2.5-32B",
+    "value": 58.5,
+    "source": "Qwen2.5 Technical Report - base models (all sizes)",
+    "table": "qwen25_report_base",
+    "column": "HumanEval",
+    "setting": "0-shot",
+    "closed": false,
+    "own": true
+   }
+  ],
+  "best_open": {
+   "model": "DeepSeek-V4-Pro-Base",
+   "value": 76.8,
+   "source": "DeepSeek-V4 model card - base models",
+   "table": "deepseek_v4_base",
+   "column": "HumanEval (Pass@1)",
+   "setting": "0-shot",
+   "closed": false,
+   "own": true
+  }
+ },
+ {
+  "name": "Humanity's Last Exam (with tools)",
+  "kind": "frontier",
+  "category": "Knowledge",
+  "metric": "accuracy (%)",
+  "about": "HLE with tools (search and / or code): the headline knowledge number of the 2026 launch tables.",
+  "note": "Tool sets differ between vendors; no-tools results are on the separate HLE slide.",
+  "n_models": 21,
+  "sources": [
+   "Claude Fable 5.2 launch table (Anthropic)",
+   "Claude Opus 5.5 launch table (Anthropic)",
+   "DeepSeek-V4 model card - instruct models and frontier comparison",
+   "GPT-6 Astra launch tables (OpenAI)",
+   "gpt-oss-120b & gpt-oss-20b model card (OpenAI)"
+  ],
+  "top": [
+   {
+    "model": "Claude Fable 5.2",
+    "value": 74.2,
+    "source": "Claude Fable 5.2 launch table (Anthropic)",
+    "table": "anthropic_fable52",
+    "column": "Humanity's Last Exam (with tools)",
+    "setting": "",
+    "closed": true,
+    "own": true
+   },
+   {
+    "model": "Claude Opus 5.5",
+    "value": 67.7,
+    "source": "Claude Fable 5.2 launch table (Anthropic)",
+    "table": "anthropic_fable52",
+    "column": "Humanity's Last Exam (with tools)",
+    "setting": "",
+    "closed": true,
+    "own": true
+   },
+   {
+    "model": "Claude Fable 5.1",
+    "value": 65.6,
+    "source": "Claude Fable 5.2 launch table (Anthropic)",
+    "table": "anthropic_fable52",
+    "column": "Humanity's Last Exam (with tools)",
+    "setting": "",
+    "closed": true,
+    "own": true
+   },
+   {
+    "model": "Claude Fable 5",
+    "value": 63.8,
+    "source": "GPT-6 Astra launch tables (OpenAI)",
+    "table": "openai_gpt6_astra",
+    "column": "Humanity's Last Exam (w/ tools)",
+    "setting": "",
+    "closed": true,
+    "own": false
+   },
+   {
+    "model": "Claude Opus 5",
+    "value": 63.6,
+    "source": "Claude Opus 5.5 launch table (Anthropic)",
+    "table": "anthropic_opus55",
+    "column": "Humanity's Last Exam (with tools)",
+    "setting": "",
+    "closed": true,
+    "own": true
+   },
+   {
+    "model": "GPT-6 Astra",
+    "value": 57.2,
+    "source": "GPT-6 Astra launch tables (OpenAI)",
+    "table": "openai_gpt6_astra",
+    "column": "Humanity's Last Exam (w/ tools)",
+    "setting": "",
+    "closed": true,
+    "own": true
+   },
+   {
+    "model": "Kimi K2.6 (thinking)",
+    "value": 54.0,
+    "source": "DeepSeek-V4 model card - instruct models and frontier comparison",
+    "table": "deepseek_v4",
+    "column": "HLE w/ tools (Pass@1)",
+    "setting": "",
+    "closed": false,
+    "own": false
+   },
+   {
+    "model": "Claude Opus 4.6 (max)",
+    "value": 53.1,
+    "source": "DeepSeek-V4 model card - instruct models and frontier comparison",
+    "table": "deepseek_v4",
+    "column": "HLE w/ tools (Pass@1)",
+    "setting": "",
+    "closed": true,
+    "own": false
+   },
+   {
+    "model": "GPT-5.4 (xhigh)",
+    "value": 52.0,
+    "source": "DeepSeek-V4 model card - instruct models and frontier comparison",
+    "table": "deepseek_v4",
+    "column": "HLE w/ tools (Pass@1)",
+    "setting": "",
+    "closed": true,
+    "own": false
+   },
+   {
+    "model": "Gemini 3.1 Pro (high)",
+    "value": 51.6,
+    "source": "DeepSeek-V4 model card - instruct models and frontier comparison",
+    "table": "deepseek_v4",
+    "column": "HLE w/ tools (Pass@1)",
+    "setting": "",
+    "closed": true,
+    "own": false
+   },
+   {
+    "model": "GLM-5.1 (thinking)",
+    "value": 50.4,
+    "source": "DeepSeek-V4 model card - instruct models and frontier comparison",
+    "table": "deepseek_v4",
+    "column": "HLE w/ tools (Pass@1)",
+    "setting": "",
+    "closed": false,
+    "own": false
+   },
+   {
+    "model": "DeepSeek-V4-Pro (max)",
+    "value": 48.2,
+    "source": "DeepSeek-V4 model card - instruct models and frontier comparison",
+    "table": "deepseek_v4",
+    "column": "HLE w/ tools (Pass@1)",
+    "setting": "",
+    "closed": false,
+    "own": true
+   }
+  ],
+  "best_open": {
+   "model": "Kimi K2.6 (thinking)",
+   "value": 54.0,
+   "source": "DeepSeek-V4 model card - instruct models and frontier comparison",
+   "table": "deepseek_v4",
+   "column": "HLE w/ tools (Pass@1)",
+   "setting": "",
+   "closed": false,
+   "own": false
+  }
+ },
+ {
+  "name": "Terminal-Bench 4.0",
+  "kind": "frontier",
+  "category": "Agentic coding",
+  "metric": "% tasks solved",
+  "about": "Multi-step tasks in a real shell; the 2026 successor of agentic-coding benchmarks.",
+  "note": "Harness and effort differ (Anthropic: Claude Code harness, 5 trials/task). Vendors report slightly different numbers for the same rival model.",
+  "n_models": 8,
+  "sources": [
+   "Claude Opus 5.5 launch table (Anthropic)",
+   "GPT-6 Astra launch tables (OpenAI)",
+   "Gemini 4 Argon model card (Google DeepMind)"
+  ],
+  "top": [
+   {
+    "model": "Claude Opus 5.5",
+    "value": 66.4,
+    "source": "Claude Opus 5.5 launch table (Anthropic)",
+    "table": "anthropic_opus55",
+    "column": "Terminal-Bench 4.0",
+    "setting": "Opus 5.5 at xhigh effort, GPT-6 Astra at high effort; 5 trials/task, Claude Code harness; SE ±2.6 pts for Opus 5.5",
+    "closed": true,
+    "own": true
+   },
+   {
+    "model": "GPT-6 Astra",
+    "value": 57.9,
+    "source": "GPT-6 Astra launch tables (OpenAI)",
+    "table": "openai_gpt6_astra",
+    "column": "Terminal-Bench 4.0",
+    "setting": "",
+    "closed": true,
+    "own": true
+   },
+   {
+    "model": "Gemini 4 Argon",
+    "value": 57.4,
+    "source": "Gemini 4 Argon model card (Google DeepMind)",
+    "table": "google_gemini4_argon",
+    "column": "Terminal-bench 4.0",
+    "setting": "",
+    "closed": true,
+    "own": true
+   },
+   {
+    "model": "Claude Fable 5.1",
+    "value": 55.8,
+    "source": "Claude Opus 5.5 launch table (Anthropic)",
+    "table": "anthropic_opus55",
+    "column": "Terminal-Bench 4.0",
+    "setting": "Opus 5.5 at xhigh effort, GPT-6 Astra at high effort; 5 trials/task, Claude Code harness; SE ±2.6 pts for Opus 5.5",
+    "closed": true,
+    "own": true
+   },
+   {
+    "model": "Claude Opus 5",
+    "value": 52.3,
+    "source": "Claude Opus 5.5 launch table (Anthropic)",
+    "table": "anthropic_opus55",
+    "column": "Terminal-Bench 4.0",
+    "setting": "Opus 5.5 at xhigh effort, GPT-6 Astra at high effort; 5 trials/task, Claude Code harness; SE ±2.6 pts for Opus 5.5",
+    "closed": true,
+    "own": true
+   },
+   {
+    "model": "Claude Fable 5",
+    "value": 44.5,
+    "source": "GPT-6 Astra launch tables (OpenAI)",
+    "table": "openai_gpt6_astra",
+    "column": "Terminal-Bench 4.0",
+    "setting": "",
+    "closed": true,
+    "own": false
+   },
+   {
+    "model": "GPT-5.6 Sol",
+    "value": 37.3,
+    "source": "GPT-6 Astra launch tables (OpenAI)",
+    "table": "openai_gpt6_astra",
+    "column": "Terminal-Bench 4.0",
+    "setting": "",
+    "closed": true,
+    "own": true
+   },
+   {
+    "model": "Gemini 3.8 Flash",
+    "value": 19.1,
+    "source": "GPT-6 Astra launch tables (OpenAI)",
+    "table": "openai_gpt6_astra",
+    "column": "Terminal-Bench 4.0",
+    "setting": "",
+    "closed": true,
+    "own": false
+   }
+  ],
+  "best_open": null
+ },
+ {
+  "name": "Terminal-Bench-Science 0.1",
+  "kind": "frontier",
+  "category": "Science",
+  "metric": "% tasks solved",
+  "about": "Scientific research tasks done by an agent in a terminal.",
+  "note": "Anthropic: 3 trials/task, SE ±3.5-5 pts; the vendors' numbers for the same rival model differ by up to ~4 pts.",
+  "n_models": 11,
+  "sources": [
+   "Claude Fable 5.2 launch table (Anthropic)",
+   "Claude Opus 5.5 launch table (Anthropic)",
+   "GPT-6 Astra launch tables (OpenAI)",
+   "Gemini 4 Argon model card (Google DeepMind)",
+   "Gemini 4 Hydrogen model card (Google DeepMind)"
+  ],
+  "top": [
+   {
+    "model": "Claude Fable 5.2",
+    "value": 74.6,
+    "source": "Claude Fable 5.2 launch table (Anthropic)",
+    "table": "anthropic_fable52",
+    "column": "Terminal-Bench-Science 0.1",
+    "setting": "Fable 5.2 at max effort in Claude Code; other columns not transcribed (ambiguous in the page text)",
+    "closed": true,
+    "own": true
+   },
+   {
+    "model": "GPT-6 Astra",
+    "value": 64.6,
+    "source": "GPT-6 Astra launch tables (OpenAI)",
+    "table": "openai_gpt6_astra",
+    "column": "Terminal-Bench Science 0.1",
+    "setting": "",
+    "closed": true,
+    "own": true
+   },
+   {
+    "model": "Claude Sonnet 5.5",
+    "value": 59.9,
+    "source": "Gemini 4 Hydrogen model card (Google DeepMind)",
+    "table": "google_gemini4_hydrogen",
+    "column": "Terminal-Bench-Science 0.1",
+    "setting": "",
+    "closed": true,
+    "own": false
+   },
+   {
+    "model": "Claude Opus 5.5",
+    "value": 58.7,
+    "source": "Claude Opus 5.5 launch table (Anthropic)",
+    "table": "anthropic_opus55",
+    "column": "Terminal-Bench-Science 0.1",
+    "setting": "3 trials/task, Claude Code harness; SE ±3.5–5 pts",
+    "closed": true,
+    "own": true
+   },
+   {
+    "model": "GPT-6.1 Terra",
+    "value": 58.3,
+    "source": "Gemini 4 Hydrogen model card (Google DeepMind)",
+    "table": "google_gemini4_hydrogen",
+    "column": "Terminal-Bench-Science 0.1",
+    "setting": "",
+    "closed": true,
+    "own": false
+   },
+   {
+    "model": "Gemini 4 Argon",
+    "value": 57.6,
+    "source": "Gemini 4 Argon model card (Google DeepMind)",
+    "table": "google_gemini4_argon",
+    "column": "Terminal-Bench Science 0.1",
+    "setting": "",
+    "closed": true,
+    "own": true
+   },
+   {
+    "model": "Claude Fable 5.1",
+    "value": 52.6,
+    "source": "Claude Opus 5.5 launch table (Anthropic)",
+    "table": "anthropic_opus55",
+    "column": "Terminal-Bench-Science 0.1",
+    "setting": "3 trials/task, Claude Code harness; SE ±3.5–5 pts",
+    "closed": true,
+    "own": true
+   },
+   {
+    "model": "Gemini 4 Hydrogen",
+    "value": 51.4,
+    "source": "Gemini 4 Hydrogen model card (Google DeepMind)",
+    "table": "google_gemini4_hydrogen",
+    "column": "Terminal-Bench-Science 0.1",
+    "setting": "",
+    "closed": true,
+    "own": true
+   },
+   {
+    "model": "Claude Opus 5",
+    "value": 29.0,
+    "source": "Claude Opus 5.5 launch table (Anthropic)",
+    "table": "anthropic_opus55",
+    "column": "Terminal-Bench-Science 0.1",
+    "setting": "3 trials/task, Claude Code harness; SE ±3.5–5 pts",
+    "closed": true,
+    "own": true
+   },
+   {
+    "model": "GPT-5.6 Sol",
+    "value": 22.4,
+    "source": "GPT-6 Astra launch tables (OpenAI)",
+    "table": "openai_gpt6_astra",
+    "column": "Terminal-Bench Science 0.1",
+    "setting": "",
+    "closed": true,
+    "own": true
+   },
+   {
+    "model": "Claude Fable 5",
+    "value": 21.4,
+    "source": "GPT-6 Astra launch tables (OpenAI)",
+    "table": "openai_gpt6_astra",
+    "column": "Terminal-Bench Science 0.1",
+    "setting": "",
+    "closed": true,
+    "own": false
+   }
+  ],
+  "best_open": null
+ },
+ {
+  "name": "FrontierSWE v2",
+  "kind": "frontier",
+  "category": "Agentic coding",
+  "metric": "% resolved",
+  "about": "Hard real-world software-engineering tasks (successor family of SWE-bench).",
+  "note": "Highest-available effort per model (Anthropic); settings not stated on the Gemini card.",
+  "n_models": 6,
+  "sources": [
+   "Claude Fable 5.2 launch table (Anthropic)",
+   "Gemini 4 Argon model card (Google DeepMind)"
+  ],
+  "top": [
+   {
+    "model": "Claude Fable 5.2",
+    "value": 69.9,
+    "source": "Claude Fable 5.2 launch table (Anthropic)",
+    "table": "anthropic_fable52",
+    "column": "FrontierSWE v2",
+    "setting": "",
+    "closed": true,
+    "own": true
+   },
+   {
+    "model": "GPT-6 Astra",
+    "value": 65.5,
+    "source": "Claude Fable 5.2 launch table (Anthropic)",
+    "table": "anthropic_fable52",
+    "column": "FrontierSWE v2",
+    "setting": "",
+    "closed": true,
+    "own": false
+   },
+   {
+    "model": "Claude Opus 5.5",
+    "value": 62.3,
+    "source": "Claude Fable 5.2 launch table (Anthropic)",
+    "table": "anthropic_fable52",
+    "column": "FrontierSWE v2",
+    "setting": "",
+    "closed": true,
+    "own": true
+   },
+   {
+    "model": "Gemini 4 Carbon",
+    "value": 61.2,
+    "source": "Claude Fable 5.2 launch table (Anthropic)",
+    "table": "anthropic_fable52",
+    "column": "FrontierSWE v2",
+    "setting": "",
+    "closed": true,
+    "own": false
+   },
+   {
+    "model": "Claude Fable 5.1",
+    "value": 56.3,
+    "source": "Claude Fable 5.2 launch table (Anthropic)",
+    "table": "anthropic_fable52",
+    "column": "FrontierSWE v2",
+    "setting": "",
+    "closed": true,
+    "own": true
+   },
+   {
+    "model": "Gemini 4 Argon",
+    "value": 55.0,
+    "source": "Gemini 4 Argon model card (Google DeepMind)",
+    "table": "google_gemini4_argon",
+    "column": "FrontierSWE v2",
+    "setting": "",
+    "closed": true,
+    "own": true
+   }
+  ],
+  "best_open": null
+ },
+ {
+  "name": "DeepSWE v1.1",
+  "kind": "frontier",
+  "category": "Agentic coding",
+  "metric": "% resolved",
+  "about": "Software-engineering agent benchmark used by OpenAI and Google in place of SWE-bench Pro.",
+  "note": "Maximum over efforts (OpenAI).",
+  "n_models": 8,
+  "sources": [
+   "GPT-6 Astra launch tables (OpenAI)",
+   "Gemini 4 Argon model card (Google DeepMind)"
+  ],
+  "top": [
+   {
+    "model": "Gemini 4 Argon",
+    "value": 77.9,
+    "source": "Gemini 4 Argon model card (Google DeepMind)",
+    "table": "google_gemini4_argon",
+    "column": "DeepSWE v1.1",
+    "setting": "",
+    "closed": true,
+    "own": true
+   },
+   {
+    "model": "Claude Opus 5.5",
+    "value": 74.2,
+    "source": "Gemini 4 Argon model card (Google DeepMind)",
+    "table": "google_gemini4_argon",
+    "column": "DeepSWE v1.1",
+    "setting": "",
+    "closed": true,
+    "own": false
+   },
+   {
+    "model": "GPT-6 Astra",
+    "value": 74.1,
+    "source": "GPT-6 Astra launch tables (OpenAI)",
+    "table": "openai_gpt6_astra",
+    "column": "DeepSWE v1.1",
+    "setting": "",
+    "closed": true,
+    "own": true
+   },
+   {
+    "model": "Gemini 3.8 Flash",
+    "value": 73.8,
+    "source": "GPT-6 Astra launch tables (OpenAI)",
+    "table": "openai_gpt6_astra",
+    "column": "DeepSWE v1.1",
+    "setting": "",
+    "closed": true,
+    "own": false
+   },
+   {
+    "model": "Claude Opus 5",
+    "value": 73.7,
+    "source": "GPT-6 Astra launch tables (OpenAI)",
+    "table": "openai_gpt6_astra",
+    "column": "DeepSWE v1.1",
+    "setting": "",
+    "closed": true,
+    "own": false
+   },
+   {
+    "model": "GPT-5.6 Sol",
+    "value": 72.7,
+    "source": "GPT-6 Astra launch tables (OpenAI)",
+    "table": "openai_gpt6_astra",
+    "column": "DeepSWE v1.1",
+    "setting": "",
+    "closed": true,
+    "own": true
+   },
+   {
+    "model": "Claude Fable 5",
+    "value": 69.9,
+    "source": "GPT-6 Astra launch tables (OpenAI)",
+    "table": "openai_gpt6_astra",
+    "column": "DeepSWE v1.1",
+    "setting": "",
+    "closed": true,
+    "own": false
+   },
+   {
+    "model": "Claude Fable 5.1",
+    "value": 67.4,
+    "source": "GPT-6 Astra launch tables (OpenAI)",
+    "table": "openai_gpt6_astra",
+    "column": "DeepSWE v1.1",
+    "setting": "",
+    "closed": true,
+    "own": false
+   }
+  ],
+  "best_open": null
+ },
+ {
+  "name": "AutomationBench",
+  "kind": "frontier",
+  "category": "Business workflows",
+  "metric": "score (%)",
+  "about": "Business-workflow automation across apps (Zapier).",
+  "note": "Anthropic's Opus 5.5 page also reports a no-fallback variant (Opus 5.5: 40.0) - not pooled.",
+  "n_models": 9,
+  "sources": [
+   "Claude Fable 5.2 launch table (Anthropic)",
+   "GPT-6 Astra launch tables (OpenAI)",
+   "Gemini 4 Argon model card (Google DeepMind)"
+  ],
+  "top": [
+   {
+    "model": "Gemini 4 Carbon",
+    "value": 53.9,
+    "source": "Claude Fable 5.2 launch table (Anthropic)",
+    "table": "anthropic_fable52",
+    "column": "AutomationBench",
+    "setting": "",
+    "closed": true,
+    "own": false
+   },
+   {
+    "model": "Claude Fable 5.2",
+    "value": 51.4,
+    "source": "Claude Fable 5.2 launch table (Anthropic)",
+    "table": "anthropic_fable52",
+    "column": "AutomationBench",
+    "setting": "",
+    "closed": true,
+    "own": true
+   },
+   {
+    "model": "Gemini 4 Argon",
+    "value": 51.3,
+    "source": "Gemini 4 Argon model card (Google DeepMind)",
+    "table": "google_gemini4_argon",
+    "column": "AutomationBench",
+    "setting": "",
+    "closed": true,
+    "own": true
+   },
+   {
+    "model": "Claude Opus 5.5",
+    "value": 42.5,
+    "source": "Claude Fable 5.2 launch table (Anthropic)",
+    "table": "anthropic_fable52",
+    "column": "AutomationBench",
+    "setting": "",
+    "closed": true,
+    "own": true
+   },
+   {
+    "model": "GPT-6 Astra",
+    "value": 41.4,
+    "source": "GPT-6 Astra launch tables (OpenAI)",
+    "table": "openai_gpt6_astra",
+    "column": "AutomationBench",
+    "setting": "",
+    "closed": true,
+    "own": true
+   },
+   {
+    "model": "Claude Fable 5.1",
+    "value": 31.4,
+    "source": "Claude Fable 5.2 launch table (Anthropic)",
+    "table": "anthropic_fable52",
+    "column": "AutomationBench",
+    "setting": "",
+    "closed": true,
+    "own": true
+   },
+   {
+    "model": "Claude Opus 5",
+    "value": 26.9,
+    "source": "GPT-6 Astra launch tables (OpenAI)",
+    "table": "openai_gpt6_astra",
+    "column": "AutomationBench",
+    "setting": "",
+    "closed": true,
+    "own": false
+   },
+   {
+    "model": "GPT-5.6 Sol",
+    "value": 18.1,
+    "source": "GPT-6 Astra launch tables (OpenAI)",
+    "table": "openai_gpt6_astra",
+    "column": "AutomationBench",
+    "setting": "",
+    "closed": true,
+    "own": true
+   },
+   {
+    "model": "Claude Fable 5",
+    "value": 17.4,
+    "source": "GPT-6 Astra launch tables (OpenAI)",
+    "table": "openai_gpt6_astra",
+    "column": "AutomationBench",
+    "setting": "",
+    "closed": true,
+    "own": false
+   }
+  ],
+  "best_open": null
+ },
+ {
+  "name": "ARC-AGI-2",
+  "kind": "frontier",
+  "category": "Abstract reasoning",
+  "metric": "% solved",
+  "about": "Abstract grid-transformation puzzles (ARC Prize), version 2.",
+  "note": "Single source: OpenAI's GPT-6 Astra table.",
+  "n_models": 5,
+  "sources": [
+   "GPT-6 Astra launch tables (OpenAI)"
+  ],
+  "top": [
+   {
+    "model": "GPT-6 Astra",
+    "value": 95.0,
+    "source": "GPT-6 Astra launch tables (OpenAI)",
+    "table": "openai_gpt6_astra",
+    "column": "ARC-AGI-2",
+    "setting": "",
+    "closed": true,
+    "own": true
+   },
+   {
+    "model": "GPT-5.6 Sol",
+    "value": 92.5,
+    "source": "GPT-6 Astra launch tables (OpenAI)",
+    "table": "openai_gpt6_astra",
+    "column": "ARC-AGI-2",
+    "setting": "",
+    "closed": true,
+    "own": true
+   },
+   {
+    "model": "Claude Opus 5",
+    "value": 90.4,
+    "source": "GPT-6 Astra launch tables (OpenAI)",
+    "table": "openai_gpt6_astra",
+    "column": "ARC-AGI-2",
+    "setting": "",
+    "closed": true,
+    "own": false
+   },
+   {
+    "model": "Claude Fable 5.1",
+    "value": 90.0,
+    "source": "GPT-6 Astra launch tables (OpenAI)",
+    "table": "openai_gpt6_astra",
+    "column": "ARC-AGI-2",
+    "setting": "",
+    "closed": true,
+    "own": false
+   },
+   {
+    "model": "Claude Fable 5",
+    "value": 89.2,
+    "source": "GPT-6 Astra launch tables (OpenAI)",
+    "table": "openai_gpt6_astra",
+    "column": "ARC-AGI-2",
+    "setting": "",
+    "closed": true,
+    "own": false
+   }
+  ],
+  "best_open": null
+ }
+]

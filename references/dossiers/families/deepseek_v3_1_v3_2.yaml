@@ -1,0 +1,76 @@
+# Family dossier: DeepSeek-V3.1 / V3.2. Curated from fetched sources; every quote verified by scripts/reference-sources/dossiers.py check.
+family: DeepSeek-V3.1 / V3.2
+organization: DeepSeek-AI
+release_date:
+  value: "2025-08-21 (DeepSeek-V3.1); V3.1-Terminus 2025-09-22; V3.2-Exp 2025-09-29; V3.2 2025-12-01"
+  source: https://api-docs.deepseek.com/updates
+  quote: "Date: 2025-08-21 DeepSeek-V3.1 Both deepseek-chat and deepseek-reasoner have been upgraded to DeepSeek-V3.1."
+  other:
+  - {fact: V3.1-Terminus 2025-09-22, source: https://api-docs.deepseek.com/updates, quote: "Date: 2025-09-22 DeepSeek-V3.1-Terminus Both deepseek-chat and deepseek-reasoner have been upgraded to DeepSeek-V3.1-Terminus."}
+  - {fact: V3.2-Exp 2025-09-29, source: https://api-docs.deepseek.com/updates, quote: "Date: 2025-09-29 DeepSeek-V3.2-Exp Both deepseek-chat and deepseek-reasoner have been upgraded to DeepSeek-V3.2-Exp."}
+  - {fact: V3.2 2025-12-01, source: https://api-docs.deepseek.com/updates, quote: "Date: 2025-12-01 DeepSeek-V3.2 Both deepseek-chat and deepseek-reasoner have been upgraded to DeepSeek-V3.2."}
+license:
+  value: MIT (code and weights)
+  source: https://huggingface.co/deepseek-ai/DeepSeek-V3.2-Exp/raw/main/README.md
+  quote: "This repository and the model weights are licensed under the [MIT License](LICENSE)."
+  other:
+  - {fact: V3.1-Terminus MIT, source: https://huggingface.co/deepseek-ai/DeepSeek-V3.1-Terminus/raw/main/README.md, quote: "This repository and the model weights are licensed under the [MIT License](LICENSE)."}
+paper: {title: "DeepSeek-V3.2: Pushing the Frontier of Open Large Language Models", url: "https://arxiv.org/abs/2512.02556"}
+models: [DeepSeek-V3.1 (non-thinking), DeepSeek-V3.1 (thinking), DeepSeek-V3.1-Terminus, DeepSeek-V3.2-Exp, DeepSeek-V3.2-Base]
+architecture:
+  summary: >-
+    V3.1 and V3.1-Terminus keep the DeepSeek-V3 architecture (671B total / 37B active, 128K context); V3.1 is one hybrid
+    model with thinking and non-thinking modes selected by the chat template, trained with the UE8M0 FP8 scale format.
+    V3.2-Exp / V3.2 add DeepSeek Sparse Attention (DSA): a lightning indexer plus fine-grained top-k token selection
+    (2048 key-value tokens per query), instantiated on the MQA mode of MLA, reducing core attention from O(L^2) to O(Lk).
+    V3.2 and V3.2-Speciale share the V3.2-Exp structure.
+  facts:
+  - {fact: V3.1 is a hybrid thinking / non-thinking model, source: https://huggingface.co/deepseek-ai/DeepSeek-V3.1/raw/main/README.md, quote: "DeepSeek-V3.1 is a hybrid model that supports both thinking mode and non-thinking mode."}
+  - {fact: Mode is switched by the chat template, source: https://huggingface.co/deepseek-ai/DeepSeek-V3.1/raw/main/README.md, quote: "One model supports both thinking mode and non-thinking mode by changing the chat template."}
+  - {fact: V3.1 is 671B total / 37B active, 128K, source: https://huggingface.co/deepseek-ai/DeepSeek-V3.1/raw/main/README.md, quote: "| DeepSeek-V3.1 | 671B | 37B | 128K |"}
+  - {fact: UE8M0 FP8 scale format, source: https://huggingface.co/deepseek-ai/DeepSeek-V3.1/raw/main/README.md, quote: "Additionally, DeepSeek-V3.1 is trained using the UE8M0 FP8 scale data format on both model weights and activations to ensure compatibility with microscaling data formats."}
+  - {fact: V3.1-Terminus has the same structure as V3, source: https://huggingface.co/deepseek-ai/DeepSeek-V3.1-Terminus/raw/main/README.md, quote: "The model structure of DeepSeek-V3.1-Terminus is the same as DeepSeek-V3."}
+  - {fact: V3.2-Exp builds on V3.1-Terminus adding DeepSeek Sparse Attention, source: https://huggingface.co/deepseek-ai/DeepSeek-V3.2-Exp/raw/main/README.md, quote: "As an intermediate step toward our next-generation architecture, V3.2-Exp builds upon V3.1-Terminus by introducing DeepSeek Sparse Attention"}
+  - {fact: DSA = lightning indexer + fine-grained token selection, source: https://arxiv.org/html/2512.02556, quote: "The prototype of DSA primarily consists of two components: a lightning indexer and a fine-grained token selection mechanism."}
+  - {fact: DSA instantiated under MLA (MQA mode), source: https://arxiv.org/html/2512.02556, quote: "For the consideration of continued training from DeepSeek-V3.1-Terminus, we instantiate DSA based on MLA (DeepSeek-AI, 2024a) for DeepSeek-V3.2."}
+  - {fact: 2048 selected key-value tokens per query, source: https://arxiv.org/html/2512.02556, quote: "and select 2048 key-value tokens for each query token."}
+  - {fact: Core attention complexity O(L^2) -> O(Lk), source: https://arxiv.org/html/2512.02556, quote: "DSA reduces the core attention complexity of the main model from \\order{L^2} to \\order{L k} , where k ( \\ll L ) is the number of selected tokens."}
+  - {fact: Indexer runs in FP8 with few heads, source: https://arxiv.org/html/2512.02556, quote: "Given that the lightning indexer has a small number of heads and can be implemented in FP8, its computational efficiency is remarkable."}
+  - {fact: V3.2 and V3.2-Speciale share the V3.2-Exp structure, source: https://huggingface.co/deepseek-ai/DeepSeek-V3.2/raw/main/README.md, quote: "The model structure of DeepSeek-V3.2 and DeepSeek-V3.2-Speciale are the same as DeepSeek-V3.2-Exp."}
+training:
+  pretraining:
+    tokens: "V3.1-Base: 840B tokens of continued pre-training (630B at 32K + 209B at 128K) on top of V3; V3.2: 2.1B (indexer warm-up) + 943.7B (sparse) tokens from V3.1-Terminus"
+    facts:
+    - {fact: V3.1-Base built from V3 base via two-phase long-context extension, source: https://huggingface.co/deepseek-ai/DeepSeek-V3.1/raw/main/README.md, quote: "DeepSeek-V3.1 is post-trained on the top of DeepSeek-V3.1-Base, which is built upon the original V3 base checkpoint through a two-phase long context extension approach, following the methodology outlined in the original DeepSeek-V3 report."}
+    - {fact: 32K phase 630B tokens, 128K phase 209B tokens, source: https://huggingface.co/deepseek-ai/DeepSeek-V3.1/raw/main/README.md, quote: "The 32K extension phase has been increased 10-fold to 630B tokens, while the 128K extension phase has been extended by 3.3x to 209B tokens."}
+    - {fact: V3.1 Base 840B tokens continued pre-training, source: https://api-docs.deepseek.com/news/news250821, quote: "V3.1 Base: 840B tokens continued pretraining for long context extension on top of V3"}
+    - {fact: V3.2 starts from V3.1-Terminus base (128K), source: https://arxiv.org/html/2512.02556, quote: "Starting from a base checkpoint of DeepSeek-V3.1-Terminus, whose context length has been extended to 128K, we perform continued pre-training followed by post-training to create DeepSeek-V3.2."}
+    - {fact: Dense warm-up of the indexer, 2.1B tokens, source: https://arxiv.org/html/2512.02556, quote: "We train the indexer for only 1000 steps, with each step consisting of 16 sequences of 128K tokens, resulting in a total of 2.1B tokens."}
+    - {fact: Sparse training stage 943.7B tokens, source: https://arxiv.org/html/2512.02556, quote: "We train both the main model and the indexer for 15000 steps, with each step consisting of 480 sequences of 128K tokens, resulting in a total of 943.7B tokens."}
+    - {fact: V3.2-Exp training aligned with V3.1-Terminus, source: https://huggingface.co/deepseek-ai/DeepSeek-V3.2-Exp/raw/main/README.md, quote: "To rigorously evaluate the impact of introducing sparse attention, we deliberately aligned the training configurations of DeepSeek-V3.2-Exp with V3.1-Terminus."}
+  post_training:
+    rl: GRPO with scaled RL compute (post-training budget >10% of pre-training cost); specialist distillation + mixed RL; large-scale agentic task synthesis.
+    facts:
+    - {fact: V3.1 post-training improves tool use / agents, source: https://huggingface.co/deepseek-ai/DeepSeek-V3.1/raw/main/README.md, quote: "Through post-training optimization, the model's performance in tool usage and agent tasks has significantly improved."}
+    - {fact: GRPO, source: https://arxiv.org/html/2512.02556, quote: "For DeepSeek-V3.2, we still adopt Group Relative Policy Optimization (GRPO) (Shao et al., 2024; DeepSeek-AI, 2025) as the RL training algorithm."}
+    - {fact: Post-training budget >10% of pre-training cost, source: https://arxiv.org/html/2512.02556, quote: "Notably, this framework allocates a post-training computational budget exceeding 10% of the pre-training cost, unlocking advanced capabilities."}
+    - {fact: Specialist distillation and mixed RL, source: https://arxiv.org/html/2512.02556, quote: "For DeepSeek-V3.2, we maintain the same post-training pipeline as in DeepSeek-V3.2-Exp, which includes specialist distillation and mixed RL training."}
+    - {fact: 1,800+ environments and 85,000 prompts for agentic tasks, source: https://arxiv.org/html/2512.02556, quote: "Subsequently, we advance to large-scale agentic task synthesis, where we generate over 1,800 distinct environments and 85,000 complex prompts."}
+    - {fact: V3.2-Speciale relaxes length constraints, source: https://arxiv.org/html/2512.02556, quote: "Notably, with the aim of pushing the boundaries of open models in the reasoning domain, we relaxed the length constraints to develop DeepSeek-V3.2-Speciale."}
+datasets:
+- {name: SWE environments from GitHub issue-PR pairs, description: Executable software issue resolution environments, source: https://arxiv.org/html/2512.02556, quote: "We constructed large-scale, executable environments for software issue resolution by mining millions of issue-Pull Request (PR) pairs from GitHub."}
+- {name: V3.2 continued pre-training data, description: Same distribution as the V3.1-Terminus 128K extension data, source: https://arxiv.org/html/2512.02556, quote: "For both stages, the distribution of training data is totally aligned with the 128K long context extension data used for DeepSeek-V3.1-Terminus."}
+evaluation_notes:
+  summary: V3.2-Exp was evaluated for parity against V3.1-Terminus (public benchmarks, ChatbotArena Elo); V3.2 evaluations use temperature 1.0 and a 128K context window.
+  facts:
+  - {fact: V3.2-Exp on par with V3.1-Terminus, source: https://huggingface.co/deepseek-ai/DeepSeek-V3.2-Exp/raw/main/README.md, quote: "Across public benchmarks in various domains, DeepSeek-V3.2-Exp demonstrates performance on par with V3.1-Terminus."}
+  - {fact: Evaluation temperature and context, source: https://arxiv.org/html/2512.02556, quote: "We set the temperature to 1.0, and the context window to 128K tokens."}
+sources:
+- https://arxiv.org/abs/2512.02556
+- https://arxiv.org/html/2512.02556
+- https://huggingface.co/deepseek-ai/DeepSeek-V3.1/raw/main/README.md
+- https://huggingface.co/deepseek-ai/DeepSeek-V3.1-Terminus/raw/main/README.md
+- https://huggingface.co/deepseek-ai/DeepSeek-V3.2-Exp/raw/main/README.md
+- https://huggingface.co/deepseek-ai/DeepSeek-V3.2/raw/main/README.md
+- https://api-docs.deepseek.com/news/news250821
+- https://api-docs.deepseek.com/updates

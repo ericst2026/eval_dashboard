@@ -1,0 +1,107 @@
+# Family dossier: StarCoder2. Curated from fetched sources; every quote verified by scripts/reference-sources/dossiers.py check.
+family: StarCoder2
+organization: BigCode (Hugging Face, ServiceNow, NVIDIA and collaborators)
+license:
+  value: BigCode OpenRAIL-M
+  source: https://arxiv.org/html/2402.19173
+  quote: "We make the model weights available under an OpenRAIL license"
+paper:
+  title: 'StarCoder 2 and The Stack v2: The Next Generation'
+  url: https://arxiv.org/abs/2402.19173
+models: [StarCoder2-3B, StarCoder2-7B, StarCoder2-15B, starcoder2-3b, starcoder2-7b, starcoder2-15b, starcoder2-15b-instruct-v0.1]
+architecture:
+  summary: >-
+    Decoder-only code models (3B/7B/15B) changed from StarCoderBase: RoPE instead of learned positional embeddings
+    (theta 1e5; 1e4 for 15B due to a config bug), GQA instead of MQA (2 KV heads for 3B, 4 for 7B/15B), 49,152-token
+    byte-level BPE vocabulary, 4k base context then a 16k long-context stage with a 4,096 sliding window, FIM training.
+    Hidden dims 3072/4608/6144, heads 24/36/48, layers 30/32/40.
+  facts:
+  - fact: RoPE replaces learned positional embeddings.
+    source: https://arxiv.org/html/2402.19173
+    quote: "First, we replace learned positional embeddings with Rotary Positional Encodings (Su et al., 2021, RoPE;), as we confirmed significant performance gains in a preliminary ablation study."
+  - fact: RoPE base period 1e5.
+    source: https://arxiv.org/html/2402.19173
+    quote: "we use a base period \\theta=1e5 ."
+  - fact: RoPE theta differs for 15B due to a config parsing bug.
+    source: https://arxiv.org/html/2402.19173
+    quote: "RoPE \\theta values are different for StarCoder2-15B due to a bug in parsing the training configuration."
+  - fact: GQA replaces MQA.
+    source: https://arxiv.org/html/2402.19173
+    quote: "The second architectural modification we make is replacing Multi-Query Attention (Shazeer, 2019, MQA; ) with Grouped Query Attention (Ainslie et al., 2023, GQA; )."
+  - fact: KV heads 2 (3B) and 4 (7B, 15B).
+    source: https://arxiv.org/html/2402.19173
+    quote: "However, we keep the number of key-value heads relatively low—2 for the 3B, 4 for the 7B and 15B—to prevent significantly slowing down inference."
+  - fact: 'Table 6: hidden_dim 3072/4608/6144, n_heads 24/36/48, n_kv_heads 2/4/4, n_layers 30/32/40, vocab 49152.'
+    source: https://arxiv.org/html/2402.19173
+    quote: "hidden_dim 3072 4608 6144 n_heads 24 36 48 n_kv_heads 2 4 4 n_layers 30 32 40 vocab size 49152 49152 49152"
+  - fact: Vocabulary of 49,152 byte-level BPE tokens.
+    source: https://arxiv.org/html/2402.19173
+    quote: "Hence, we decided to maintain a vocabulary size of 49,152 tokens, including the sentinel tokens from Table 5."
+  - fact: 4k base context, then 16k.
+    source: https://arxiv.org/html/2402.19173
+    quote: "We start base model training with a 4k context window and subsequently fine-tune the model with a 16k context window."
+  - fact: Long-context stage on 200B tokens at 16,384 with a 4,096 sliding window.
+    source: https://arxiv.org/html/2402.19173
+    quote: "We further pre-trained each model for long-context on 200B tokens from the same pre-training corpus, using a 16,384 context length with a sliding window of 4,096, with FlashAttention-2"
+  - fact: Repo-context file-level FIM.
+    source: https://arxiv.org/html/2402.19173
+    quote: "While we explored several FIM variants in preliminary experiments, we opted for repo-context file-level FIM in the StarCoder2 models."
+training:
+  pretraining:
+    tokens: 3.3-4.3T (3.1T / 3.5T / 4.1T unique-run tokens for 3B / 7B / 15B per Table 7, ~4-5 epochs)
+    data: The Stack v2 (Software Heritage, 619 languages) plus GitHub PRs, Kaggle notebooks, documentation, intermediate representations etc.
+    facts:
+    - fact: 3.3 to 4.3 trillion training tokens.
+      source: https://arxiv.org/html/2402.19173
+      quote: "We train StarCoder2 models with 3B, 7B, and 15B parameters on 3.3 to 4.3 trillion tokens and thoroughly evaluate them on a comprehensive set of Code LLM benchmarks."
+    - fact: 'Table 7 row 3B: lr 3e-4, RoPE 1e5, 3.1T tokens, 4.98 epochs.'
+      source: https://arxiv.org/html/2402.19173
+      quote: "StarCoder2-3B 3\\times 10^{-4} 1e5 2.6M 1.2M 3.1T 4.98"
+    - fact: 'Table 7 row 7B: RoPE 1e5, 3.5T tokens, 5.31 epochs.'
+      source: https://arxiv.org/html/2402.19173
+      quote: "StarCoder2-7B 3\\times 10^{-4} 1e5 3.5M 1M 3.5T 5.31"
+    - fact: 'Table 7 row 15B: RoPE 1e4, 4.1T tokens.'
+      source: https://arxiv.org/html/2402.19173
+      quote: "StarCoder2-15B 3\\times 10^{-4} 1e4 4.1M 1M 4.1T"
+    - fact: 3B and 7B use a 17-language subset; 15B uses all 619 languages.
+      source: https://arxiv.org/html/2402.19173
+      quote: "We use this variant to train the 3B and 7B models, whereas we use the full version with all 619 programming languages for the 15B model."
+  post_training:
+    sft: Base models are not instruction-tuned; StarCoder2-15B-Instruct-v0.1 is self-aligned on instruction-response pairs generated by StarCoder2-15B itself.
+    facts:
+    - fact: Base models are not instruction-tuned.
+      source: https://arxiv.org/html/2402.19173
+      quote: "StarCoder2 and StarCoderBase are not instruction-tuned thus they are at a disadvantage compared to the other models which are all instruction-tuned."
+    - fact: Instruct v0.1 self-aligned without human annotations or proprietary distillation.
+      source: https://huggingface.co/bigcode/starcoder2-15b-instruct-v0.1/raw/main/README.md
+      quote: "Our open-source pipeline uses StarCoder2-15B to generate thousands of instruction-response pairs, which are then used to fine-tune StarCoder-15B itself without any human annotations or distilled data from huge and proprietary LLMs."
+  compute:
+    summary: 3B on 97,120 A100-80GB hours (ServiceNow); 7B on 145,152 H100 hours (Hugging Face); 15B estimate not given.
+    facts:
+    - fact: 3B compute (ServiceNow, A100).
+      source: https://arxiv.org/html/2402.19173
+      quote: "A cumulative of 97,120 hours of computation was performed on hardware of type A100 SXM4 80 GB (TDP of 400W)."
+    - fact: 7B compute (Hugging Face, H100).
+      source: https://arxiv.org/html/2402.19173
+      quote: "A cumulative of 145,152 hours of computation was performed on hardware of type H100 (TDP of 660W)."
+datasets:
+- name: The Stack v2
+  description: Built on the Software Heritage archive, permissive and unlicensed files, 619 languages after inspection.
+  source: https://arxiv.org/html/2402.19173
+  quote: "Our data inspection step excluded 39 programming languages from the dataset (section A.2), resulting in a final count of 619 programming languages."
+- name: Extra sources
+  description: GitHub pull requests, Kaggle notebooks, code documentation.
+  source: https://arxiv.org/html/2402.19173
+  quote: "Alongside the SWH repositories spanning 619 programming languages, we carefully select other high-quality data sources, such as GitHub pull requests, Kaggle notebooks, and code documentation."
+evaluation_notes:
+  summary: HumanEval(+)/MBPP(+) with greedy decoding and mean pass@1; MultiPL-E and others with 50 (or 40) samples at temperature 0.2, top-p 0.95; only base models compared.
+  facts:
+  - fact: Greedy decoding, mean pass@1 for HumanEval/MBPP.
+    source: https://arxiv.org/html/2402.19173
+    quote: "we use greedy decoding and report the mean pass@1 (mean success rate) for all problems in the benchmark."
+  - fact: MultiPL-E sampling settings.
+    source: https://arxiv.org/html/2402.19173
+    quote: "We sample 50 completions per prompt at temperature 0.2 with top-p 0.95."
+sources:
+- https://arxiv.org/html/2402.19173
+- https://huggingface.co/bigcode/starcoder2-15b-instruct-v0.1/raw/main/README.md

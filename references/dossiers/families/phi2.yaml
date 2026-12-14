@@ -1,0 +1,74 @@
+# Family dossier: Phi-2. Curated from fetched sources; every quote verified by scripts/reference-sources/dossiers.py check.
+# No technical report; sources are the Microsoft Research blog post and the Hugging Face model card.
+family: Phi-2
+organization: Microsoft Research
+release_date:
+  value: 2023-12-12
+  source: https://www.microsoft.com/en-us/research/blog/phi-2-the-surprising-power-of-small-language-models/
+  quote: "December 12, 2023"
+license:
+  value: MIT
+  source: https://huggingface.co/microsoft/phi-2/raw/main/README.md
+  quote: "The model is licensed under the [MIT license](https://huggingface.co/microsoft/phi-2/resolve/main/LICENSE)."
+models: [phi-2, phi-2-2.7B]
+architecture:
+  summary: >-
+    2.7B-parameter Transformer trained with a next-word prediction objective, 2048-token context. Training was
+    initialised by transferring knowledge from the 1.3B Phi-1.5 ("scaled knowledge transfer").
+  facts:
+    - fact: 2.7B parameters.
+      source: https://www.microsoft.com/en-us/research/blog/phi-2-the-surprising-power-of-small-language-models/
+      quote: "We are now releasing Phi-2 (opens in new tab), a 2.7 billion-parameter language model that demonstrates outstanding reasoning and language understanding capabilities"
+    - fact: Transformer with next-word prediction objective.
+      source: https://huggingface.co/microsoft/phi-2/raw/main/README.md
+      quote: "Architecture: a Transformer-based model with next-word prediction objective"
+    - fact: Context length 2048 tokens.
+      source: https://huggingface.co/microsoft/phi-2/raw/main/README.md
+      quote: "Context length: 2048 tokens"
+    - fact: Knowledge of Phi-1.5 embedded into Phi-2 (scaled knowledge transfer).
+      source: https://www.microsoft.com/en-us/research/blog/phi-2-the-surprising-power-of-small-language-models/
+      quote: "Secondly, we use innovative techniques to scale up, starting from our 1.3 billion parameter model, Phi-1.5, and embedding its knowledge within the 2.7 billion parameter Phi-2."
+training:
+  pretraining:
+    tokens: 1.4T training tokens (multiple passes over a 250B-token dataset)
+    data: textbook-quality synthetic data (GPT-3.5) plus filtered web data (Falcon RefinedWeb, SlimPajama, assessed by GPT-4)
+    facts:
+      - fact: Trained on 1.4T tokens from multiple passes over synthetic and web data.
+        source: https://www.microsoft.com/en-us/research/blog/phi-2-the-surprising-power-of-small-language-models/
+        quote: "Phi-2 is a Transformer-based model with a next-word prediction objective, trained on 1.4T tokens from multiple passes on a mixture of Synthetic and Web datasets for NLP and coding."
+      - fact: Focus on textbook-quality data.
+        source: https://www.microsoft.com/en-us/research/blog/phi-2-the-surprising-power-of-small-language-models/
+        quote: "we take this insight to its extreme by focusing on “textbook-quality” data, following upon our prior work “Textbooks Are All You Need.”"
+      - fact: Web data filtered by educational value and content quality.
+        source: https://www.microsoft.com/en-us/research/blog/phi-2-the-surprising-power-of-small-language-models/
+        quote: "We further augment our training corpus with carefully selected web data that is filtered based on educational value and content quality."
+  post_training:
+    sft: none (base model)
+    rl: none
+    facts:
+      - fact: No RLHF, no instruction fine-tuning.
+        source: https://www.microsoft.com/en-us/research/blog/phi-2-the-surprising-power-of-small-language-models/
+        quote: "Phi-2 is a base model that has not undergone alignment through reinforcement learning from human feedback (RLHF), nor has it been instruct fine-tuned."
+  compute:
+    summary: 14 days on 96 A100 GPUs.
+    facts:
+      - fact: 14 days on 96 A100.
+        source: https://www.microsoft.com/en-us/research/blog/phi-2-the-surprising-power-of-small-language-models/
+        quote: "The training for Phi-2 took 14 days on 96 A100 GPUs."
+      - fact: GPUs A100-80G.
+        source: https://huggingface.co/microsoft/phi-2/raw/main/README.md
+        quote: "GPUs: 96xA100-80G"
+datasets:
+  - name: Phi-2 training set (250B tokens)
+    description: synthetic NLP data from GPT-3.5 and filtered web data from Falcon RefinedWeb and SlimPajama
+    source: https://huggingface.co/microsoft/phi-2/raw/main/README.md
+    quote: "Dataset size: 250B tokens, combination of NLP synthetic data created by AOAI GPT-3.5 and filtered web data from Falcon RefinedWeb and SlimPajama, which was assessed by AOAI GPT-4."
+evaluation_notes:
+  summary: Blog compares against Mistral and Llama-2 7B/13B on aggregated benchmarks; decontamination study referenced from the Phi-1 report.
+  facts:
+    - fact: Comparison with 7B/13B models.
+      source: https://www.microsoft.com/en-us/research/blog/phi-2-the-surprising-power-of-small-language-models/
+      quote: "With only 2.7 billion parameters, Phi-2 surpasses the performance of Mistral and Llama-2 models at 7B and 13B parameters on various aggregated benchmarks."
+sources:
+  - https://www.microsoft.com/en-us/research/blog/phi-2-the-surprising-power-of-small-language-models/
+  - https://huggingface.co/microsoft/phi-2/raw/main/README.md

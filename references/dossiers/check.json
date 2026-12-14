@@ -1,0 +1,259 @@
+{
+ "checked": "2026-11-30",
+ "facts": 1033,
+ "verified": 1033,
+ "files": {
+  "codellama.yaml": {
+   "family": "Code Llama",
+   "facts": 22,
+   "verified": 22,
+   "failed": []
+  },
+  "deepseek_coder.yaml": {
+   "family": "DeepSeek-Coder",
+   "facts": 24,
+   "verified": 24,
+   "failed": []
+  },
+  "deepseek_coder_v2.yaml": {
+   "family": "DeepSeek-Coder-V2",
+   "facts": 21,
+   "verified": 21,
+   "failed": []
+  },
+  "deepseek_r1.yaml": {
+   "family": "DeepSeek-R1",
+   "facts": 35,
+   "verified": 35,
+   "failed": []
+  },
+  "deepseek_v2.yaml": {
+   "family": "DeepSeek-V2 / V2.5",
+   "facts": 35,
+   "verified": 35,
+   "failed": []
+  },
+  "deepseek_v3.yaml": {
+   "family": "DeepSeek-V3",
+   "facts": 34,
+   "verified": 34,
+   "failed": []
+  },
+  "deepseek_v3_1_v3_2.yaml": {
+   "family": "DeepSeek-V3.1 / V3.2",
+   "facts": 35,
+   "verified": 35,
+   "failed": []
+  },
+  "deepseek_v4.yaml": {
+   "family": "DeepSeek-V4",
+   "facts": 29,
+   "verified": 29,
+   "failed": []
+  },
+  "falcon.yaml": {
+   "family": "Falcon",
+   "facts": 15,
+   "verified": 15,
+   "failed": []
+  },
+  "falcon3.yaml": {
+   "family": "Falcon3",
+   "facts": 24,
+   "verified": 24,
+   "failed": []
+  },
+  "gemma.yaml": {
+   "family": "Gemma",
+   "facts": 24,
+   "verified": 24,
+   "failed": []
+  },
+  "gemma2.yaml": {
+   "family": "Gemma 2",
+   "facts": 27,
+   "verified": 27,
+   "failed": []
+  },
+  "gemma3.yaml": {
+   "family": "Gemma 3",
+   "facts": 26,
+   "verified": 26,
+   "failed": []
+  },
+  "gemma3n.yaml": {
+   "family": "Gemma 3n",
+   "facts": 17,
+   "verified": 17,
+   "failed": []
+  },
+  "gemma4.yaml": {
+   "family": "Gemma 4",
+   "facts": 25,
+   "verified": 25,
+   "failed": []
+  },
+  "gpt_oss.yaml": {
+   "family": "gpt-oss",
+   "facts": 25,
+   "verified": 25,
+   "failed": []
+  },
+  "internlm2.yaml": {
+   "family": "InternLM2 / InternLM2.5",
+   "facts": 21,
+   "verified": 21,
+   "failed": []
+  },
+  "llama2.yaml": {
+   "family": "Llama 2",
+   "facts": 30,
+   "verified": 30,
+   "failed": []
+  },
+  "llama3.yaml": {
+   "family": "Llama 3",
+   "facts": 29,
+   "verified": 29,
+   "failed": []
+  },
+  "llama3_1.yaml": {
+   "family": "Llama 3.1",
+   "facts": 39,
+   "verified": 39,
+   "failed": []
+  },
+  "llama3_2.yaml": {
+   "family": "Llama 3.2",
+   "facts": 21,
+   "verified": 21,
+   "failed": []
+  },
+  "llama3_3.yaml": {
+   "family": "Llama 3.3",
+   "facts": 16,
+   "verified": 16,
+   "failed": []
+  },
+  "llama4.yaml": {
+   "family": "Llama 4",
+   "facts": 29,
+   "verified": 29,
+   "failed": []
+  },
+  "ministral.yaml": {
+   "family": "Ministral",
+   "facts": 13,
+   "verified": 13,
+   "failed": []
+  },
+  "mistral_7b.yaml": {
+   "family": "Mistral 7B",
+   "facts": 18,
+   "verified": 18,
+   "failed": []
+  },
+  "mistral_small3.yaml": {
+   "family": "Mistral Small 3",
+   "facts": 13,
+   "verified": 13,
+   "failed": []
+  },
+  "mixtral.yaml": {
+   "family": "Mixtral",
+   "facts": 17,
+   "verified": 17,
+   "failed": []
+  },
+  "olmo2.yaml": {
+   "family": "OLMo 2",
+   "facts": 28,
+   "verified": 28,
+   "failed": []
+  },
+  "phi2.yaml": {
+   "family": "Phi-2",
+   "facts": 14,
+   "verified": 14,
+   "failed": []
+  },
+  "phi3.yaml": {
+   "family": "Phi-3",
+   "facts": 28,
+   "verified": 28,
+   "failed": []
+  },
+  "phi3_5.yaml": {
+   "family": "Phi-3.5",
+   "facts": 22,
+   "verified": 22,
+   "failed": []
+  },
+  "phi4.yaml": {
+   "family": "Phi-4",
+   "facts": 26,
+   "verified": 26,
+   "failed": []
+  },
+  "qwen1_5.yaml": {
+   "family": "Qwen1.5",
+   "facts": 22,
+   "verified": 22,
+   "failed": []
+  },
+  "qwen2.yaml": {
+   "family": "Qwen2",
+   "facts": 32,
+   "verified": 32,
+   "failed": []
+  },
+  "qwen2_5.yaml": {
+   "family": "Qwen2.5",
+   "facts": 38,
+   "verified": 38,
+   "failed": []
+  },
+  "qwen2_5_coder.yaml": {
+   "family": "Qwen2.5-Coder",
+   "facts": 24,
+   "verified": 24,
+   "failed": []
+  },
+  "qwen3.yaml": {
+   "family": "Qwen3",
+   "facts": 31,
+   "verified": 31,
+   "failed": []
+  },
+  "qwen3_2507.yaml": {
+   "family": "Qwen3-2507",
+   "facts": 25,
+   "verified": 25,
+   "failed": []
+  },
+  "qwen3_5.yaml": {
+   "family": "Qwen3.5",
+   "facts": 21,
+   "verified": 21,
+   "failed": []
+  },
+  "smollm2.yaml": {
+   "family": "SmolLM2",
+   "facts": 22,
+   "verified": 22,
+   "failed": []
+  },
+  "starcoder2.yaml": {
+   "family": "StarCoder2",
+   "facts": 24,
+   "verified": 24,
+   "failed": []
+  },
+  "yi1_5.yaml": {
+   "family": "Yi-1.5",
+   "facts": 12,
+   "verified": 12,
+   "failed": []
+  }
+ }
+}

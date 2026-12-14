@@ -1,0 +1,113 @@
+# Family dossier: Gemma. Curated from fetched sources; every quote verified by scripts/reference-sources/dossiers.py check.
+family: Gemma
+organization: Google DeepMind
+release_date:
+  value: 2024-02-21
+  source: https://blog.google/technology/developers/gemma-open-models/
+  quote: "Feb 21, 2024"
+license:
+  value: Gemma Terms of Use (commercial use permitted)
+  source: https://blog.google/technology/developers/gemma-open-models/
+  quote: "Terms of use permit responsible commercial usage and distribution for all organizations, regardless of size."
+paper:
+  title: "Gemma: Open Models Based on Gemini Research and Technology"
+  url: https://arxiv.org/abs/2403.08295
+models: [gemma-2b, gemma-2b-it, gemma-7b, gemma-7b-it, gemma-1.1-2b-it, gemma-1.1-7b-it]
+architecture:
+  summary: >-
+    Decoder-only Transformer in two sizes (2B and 7B). The 7B uses multi-head attention, the 2B multi-query attention
+    (one KV head). Rotary position embeddings, input/output embeddings shared, approximate GeGLU activation, RMSNorm on
+    the input of every sub-layer. 8192-token training context; 256k-entry SentencePiece vocabulary inherited from Gemini.
+  facts:
+    - fact: Two sizes, 2B and 7B, with pretrained and fine-tuned checkpoints.
+      source: https://arxiv.org/html/2403.08295
+      quote: "We release two sizes of models (2 billion and 7 billion parameters), and provide both pretrained and fine-tuned checkpoints."
+    - fact: 7B uses multi-head attention; 2B uses multi-query attention (num_kv_heads=1).
+      source: https://arxiv.org/html/2403.08295
+      quote: "Notably, the 7B model uses multi-head attention while the 2B checkpoints use multi-query attention"
+    - fact: Rotary position embeddings; embeddings shared between input and output.
+      source: https://arxiv.org/html/2403.08295
+      quote: "Rather than using absolute positional embeddings, we use rotary positional embeddings in each layer; we also share embeddings across our inputs and outputs to reduce model size."
+    - fact: Approximate GeGLU activation instead of ReLU.
+      source: https://arxiv.org/html/2403.08295
+      quote: "The standard ReLU non-linearity is replaced by the approximated version of the GeGLU activation function."
+    - fact: RMSNorm on the input of each attention and feed-forward sub-layer.
+      source: https://arxiv.org/html/2403.08295
+      quote: "We normalize the input of each transformer sub-layer, the attention layer and the feedforward layer, with RMSNorm (Zhang and Sennrich, 2019) to stabilize the training."
+    - fact: Training context length 8192 tokens.
+      source: https://arxiv.org/html/2403.08295
+      quote: "Models are trained on a context length of 8192 tokens."
+    - fact: Tokenizer is a subset of the Gemini SentencePiece tokenizer; 256k vocabulary.
+      source: https://arxiv.org/html/2403.08295
+      quote: "We use a subset of the SentencePiece tokenizer (Kudo and Richardson, 2018) of Gemini for compatibility."
+    - fact: Vocabulary size 256k.
+      source: https://arxiv.org/html/2403.08295
+      quote: "The vocabulary size is 256k tokens."
+    - fact: Decoder-only, text-to-text, English.
+      source: https://ai.google.dev/gemma/docs/core/model_card
+      quote: "They are text-to-text, decoder-only large language models, available in English,"
+training:
+  pretraining:
+    tokens: 2B on 3T tokens, 7B on 6T tokens
+    data: primarily-English web documents, mathematics and code; filtered; evaluation sets removed
+    stages: corpus mixture staged to up-weight high-quality data towards the end of training
+    facts:
+      - fact: 2B trained on 3T and 7B on 6T tokens of primarily-English web, math and code data.
+        source: https://arxiv.org/html/2403.08295
+        quote: "Gemma 2B and 7B are trained on 3T and 6T tokens respectively of primarily-English data from web documents, mathematics, and code."
+      - fact: Pre-training data filtered for unsafe content and personal data; evaluation sets filtered out.
+        source: https://arxiv.org/html/2403.08295
+        quote: "Further, we filter all evaluation sets from our pre-training data mixture, run targeted contamination analyses to check against evaluation set leakage, and reduce the risk of recitation by minimizing proliferation of sensitive outputs."
+      - fact: Staged training that increases the weight of high-quality data late in training.
+        source: https://arxiv.org/html/2403.08295
+        quote: "we stage training to alter the corpus mixture throughout training to increase the weight of relevant, high-quality data towards the end of training."
+  post_training:
+    sft: English-only synthetic and human prompt-response pairs, mixtures chosen by LM-based side-by-side evaluation
+    rl: RLHF with a reward model trained on English preference data; Gemma 1.1 used a new RLHF method
+    facts:
+      - fact: SFT on synthetic and human prompt-response pairs, then RLHF.
+        source: https://arxiv.org/html/2403.08295
+        quote: "We finetune Gemma 2B and 7B with supervised fine-tuning (SFT) on a mix of text-only, English-only synthetic and human-generated prompt-response pairs and reinforcement learning from human feedback (RLHF)"
+      - fact: SFT data mixtures chosen with LM-based side-by-side evaluations.
+        source: https://arxiv.org/html/2403.08295
+        quote: "We selected our data mixtures for supervised fine-tuning based on LM-based side-by-side evaluations (Zheng et al., 2023)."
+      - fact: Gemma 1.1 instruction-tuned models were trained with a novel RLHF method.
+        source: https://huggingface.co/google/gemma-1.1-7b-it
+        quote: "Gemma 1.1 was trained using a novel RLHF method, leading to substantial gains on quality, coding capabilities, factuality, instruction following and multi-turn conversation quality."
+  compute:
+    summary: TPUv5e; 7B on 4096 chips (16 pods), 2B on 512 chips (2 pods); JAX + ML Pathways.
+    facts:
+      - fact: 7B trained on 4096 TPUv5e.
+        source: https://arxiv.org/html/2403.08295
+        quote: "For the 7B model, we train our model across 16 pods, totaling to 4096 TPUv5e."
+      - fact: 2B trained on 512 TPUv5e.
+        source: https://arxiv.org/html/2403.08295
+        quote: "We pretrain the 2B model across 2 pods, totaling 512 TPUv5e."
+      - fact: Software stack JAX and ML Pathways.
+        source: https://ai.google.dev/gemma/docs/core/model_card
+        quote: "Training was done using JAX and ML Pathways."
+datasets:
+  - name: Gemma pre-training mix
+    description: web documents, code and mathematics, 6 trillion tokens in total (model card)
+    source: https://ai.google.dev/gemma/docs/core/model_card
+    quote: "of sources, totaling 6 trillion tokens."
+  - name: CSAM / sensitive-data filtering
+    description: CSAM filtering applied at multiple stages of data preparation
+    source: https://ai.google.dev/gemma/docs/core/model_card
+    quote: "CSAM Filtering: Rigorous CSAM (Child Sexual Abuse Material) filtering was applied at multiple stages in the data preparation process to ensure the exclusion of harmful and illegal content."
+evaluation_notes:
+  summary: >-
+    Academic benchmarks compared with open models (Tables 6/7); where compared with Mistral the Mistral report's
+    methodology was replicated; human side-by-side evaluation of IT models against Mistral v0.2 7B Instruct.
+  facts:
+    - fact: Comparisons with Mistral replicate the Mistral report's methodology.
+      source: https://arxiv.org/html/2403.08295
+      quote: "Specifically for those where we report performance compared with Mistral, we replicated methodology from the Mistral technical report as closely as possible."
+    - fact: Human evaluation of IT models against Mistral v0.2 7B Instruct.
+      source: https://arxiv.org/html/2403.08295
+      quote: "we sent final release candidates to human evaluation studies to be compared against the Mistral v0.2 7B Instruct model (Jiang et al., 2023)."
+sources:
+  - https://arxiv.org/html/2403.08295
+  - https://blog.google/technology/developers/gemma-open-models/
+  - https://ai.google.dev/gemma/docs/core/model_card
+  - https://huggingface.co/google/gemma-1.1-7b-it

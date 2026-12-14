@@ -1,0 +1,71 @@
+{
+ "acc": {
+  "lines": [
+   {
+    "math": "ŷ=〖\"argmax\"〗_i  log⁡P(\"option\"_i∣q)"
+   },
+   {
+    "math": "ŷ_\"norm\"=〖\"argmax\"〗_i  (log⁡P(\"option\"_i∣q))/(\"bytes\"(\"option\"_i))"
+   }
+  ]
+ },
+ "em": {
+  "lines": [
+   {
+    "math": "𝟙[\"filter\"(\"output\")=\"reference\"]"
+   },
+   {
+    "text": "filter: regex, last number, \\boxed{}, answer letter"
+   }
+  ]
+ },
+ "f1": {
+  "lines": [
+   {
+    "math": "F_1=2PR/(P+R) \"     over answer tokens (partial credit)\""
+   }
+  ]
+ },
+ "passk": {
+  "lines": [
+   {
+    "math": "\"pass@\"k=1−((〖n−c〗¦k))/((n¦k))"
+   }
+  ]
+ },
+ "ppl": {
+  "lines": [
+   {
+    "math": "\"PPL\"=exp⁡(−1/N ∑_i▒log⁡p(w_i∣w_(<i)) )\"     bpb\"=−(∑▒〖log_2⁡p〗)/\"bytes\""
+   }
+  ]
+ },
+ "avg": {
+  "lines": [
+   {
+    "math": "\"avg@\"n=1/n ∑_(j=1)^n▒〖\"acc\"_j〗 \"     lower variance on 30 problems\""
+   }
+  ]
+ },
+ "ci": {
+  "lines": [
+   {
+    "math": "\"score\"±1.96⋅\"SE\",   \"SE\"=√(p(1−p)/n)"
+   }
+  ]
+ },
+ "mcnemar": {
+  "lines": [
+   {
+    "math": "\"under \"H_0:  b∼\"Binomial\"(b+c, 1/2)"
+   }
+  ]
+ },
+ "regress": {
+  "lines": [
+   {
+    "math": "Δ<0\"  and  \"|Δ|>1.96⋅\"SE\"(Δ)"
+   }
+  ]
+ }
+}

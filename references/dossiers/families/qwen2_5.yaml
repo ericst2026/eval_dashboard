@@ -1,0 +1,149 @@
+# Family dossier: Qwen2.5. Curated from fetched sources; every quote verified by scripts/reference-sources/dossiers.py check.
+family: Qwen2.5
+organization: Alibaba Cloud (Qwen team)
+release_date:
+  value: 2024-09-19
+  source: https://qwenlm.github.io/blog/qwen2.5/
+  quote: "September 19, 2024 · 9 min · 1738 words · Qwen Team"
+license:
+  value: Apache 2.0 except the 3B and 72B models (Qwen Research / Qwen license, see the per-repo license files)
+  source: https://qwenlm.github.io/blog/qwen2.5/
+  quote: "All our open-source models, except for the 3B and 72B variants, are licensed under Apache 2.0."
+paper: {title: Qwen2.5 Technical Report, url: https://arxiv.org/abs/2412.15115}
+models: [Qwen2.5-0.5B, Qwen2.5-0.5B-Instruct, Qwen2.5-1.5B, Qwen2.5-1.5B-Instruct, Qwen2.5-3B, Qwen2.5-3B-Instruct, Qwen2.5-7B,
+  Qwen2.5-7B-Instruct, Qwen2.5-14B, Qwen2.5-14B-Instruct, Qwen2.5-32B, Qwen2.5-32B-Instruct, Qwen2.5-72B, Qwen2.5-72B-Instruct,
+  Qwen2.5-7B-Instruct-1M, Qwen2.5-14B-Instruct-1M]
+architecture:
+  summary: >-
+    Open-weight models are dense decoder-only Transformers (0.5B-72B) with GQA, SwiGLU, RoPE, QKV bias and pre-RMSNorm, as
+    in Qwen2; API models Qwen2.5-Turbo/Plus are MoE (fine-grained experts + shared experts). RoPE base raised to 1,000,000
+    (ABF) with context extended from 4,096 to 32,768 tokens at the end of pretraining; YARN + DCA extend inference to
+    131,072 tokens. Byte-level BPE tokenizer with 151,643 regular tokens; control tokens expanded from 3 to 22. The
+    Qwen2.5-7B/14B-Instruct-1M models (separate Qwen2.5-1M report) are trained progressively to 262,144 tokens (RoPE base
+    up to 10,000,000) and use DCA plus sparse attention to serve 1M-token contexts.
+  facts:
+  - fact: Open-weight sizes 0.5B-72B, base and instruct.
+    source: https://arxiv.org/html/2412.15115
+    quote: "The open-weight offerings include base models and instruction-tuned models in sizes of 0.5B, 1.5B, 3B, 7B, 14B, 32B, and 72B parameters."
+  - fact: Dense open models; MoE models (Turbo, Plus) only via API.
+    source: https://arxiv.org/html/2412.15115
+    quote: "Basically, the Qwen2.5 series include dense models for opensource, namely Qwen2.5-0.5B / 1.5B / 3B / 7B / 14B / 32B / 72B, and MoE models for API service, namely Qwen2.5-Turbo and Qwen2.5-Plus."
+  - fact: Decoder-only Transformer architecture kept from Qwen2.
+    source: https://arxiv.org/html/2412.15115
+    quote: "For dense models, we maintain the Transformer-based decoder architecture (Vaswani et al., 2017; Radford et al., 2018) as Qwen2 (Yang et al., 2024a)."
+  - fact: GQA, SwiGLU, RoPE, QKV bias, RMSNorm.
+    source: https://arxiv.org/html/2412.15115
+    quote: "The architecture incorporates several key components: Grouped Query Attention (GQA, Ainslie et al., 2023) for efficient KV cache utilization, SwiGLU activation function (Dauphin et al., 2017) for non-linear activation, Rotary Positional Embeddings (RoPE, Su et al., 2024) for encoding position information, QKV bias (Su, 2023) in the attention mechanism and RMSNorm (Jiang et al., 2023b) with pre-nor"
+  - fact: MoE (API models) uses fine-grained expert segmentation and shared-expert routing.
+    source: https://arxiv.org/html/2412.15115
+    quote: "Following the approaches demonstrated in Qwen1.5-MoE (Yang et al., 2024a), we implement fine-grained expert segmentation (Dai et al., 2024) and shared experts routing (Rajbhandari et al., 2022; Dai et al., 2024)."
+  - fact: Byte-level BPE tokenizer with 151,643 regular tokens.
+    source: https://arxiv.org/html/2412.15115
+    quote: "For tokenization, we utilize Qwen’s tokenizer (Bai et al., 2023), which implements byte-level byte-pair encoding (BBPE, Brown et al., 2020; Wang et al., 2020; Sennrich et al., 2016) with a vocabulary of 151,643 regular tokens."
+  - fact: Control tokens expanded from 3 to 22 (incl. two tool tokens).
+    source: https://arxiv.org/html/2412.15115
+    quote: "We have expanded the set of control tokens from 3 to 22 compared to previous Qwen versions, adding two new tokens for tool functionality and allocating the remainder for other model capabilities."
+  - fact: RoPE base increased from 10,000 to 1,000,000 (ABF).
+    source: https://arxiv.org/html/2412.15115
+    quote: "Concurrently, we increase the base frequency of RoPEfrom 10,000 to 1,000,000 using the ABF technique (Xiong et al., 2023)."
+  - fact: YARN and DCA for long sequences at inference.
+    source: https://arxiv.org/html/2412.15115
+    quote: "To enhance our models’ ability to process longer sequences during inference, we implement two key strategies: YARN (Peng et al., 2023) and Dual Chunk Attention (DCA, An et al., 2024)."
+  - fact: Open models handle up to 131,072 tokens; Turbo up to 1M.
+    source: https://arxiv.org/html/2412.15115
+    quote: "Through these innovations, we achieve a four-fold increase in sequence length capacity, enabling Qwen2.5-Turbo to handle up to 1 million tokens and other models to process up to 131,072 tokens."
+  - fact: 128K context and 8K generation.
+    source: https://qwenlm.github.io/blog/qwen2.5/
+    quote: "Like Qwen2, the Qwen2.5 language models support up to 128K tokens and can generate up to 8K tokens."
+  - fact: Qwen2.5-1M open models are Qwen2.5-7B-Instruct-1M and Qwen2.5-14B-Instruct-1M.
+    source: https://arxiv.org/html/2501.15383
+    quote: "In terms of open-source weights, we release two instruction-tuned models: Qwen2.5-7B-Instruct-1M and Qwen2.5-14B-Instruct-1M."
+  - fact: Qwen2.5-1M extends context to 1M tokens.
+    source: https://arxiv.org/html/2501.15383
+    quote: "In this report, we introduce Qwen2.5-1M, a series of models that extend the context length to 1 million tokens."
+  - fact: 1M inference via training-free extrapolation from 256K training length, plus sparse attention.
+    source: https://arxiv.org/html/2501.15383
+    quote: "Our inference framework encompasses three key components: (1) a training-free length extrapolation method that allows models trained on 256k context lengths to seamlessly scale up to 1M contexts without requiring additional training;"
+  - fact: DCA remaps relative positions so no distance exceeds the pretraining length.
+    source: https://arxiv.org/html/2501.15383
+    quote: "The DCA method addresses this issue by dividing the entire sequence into multiple chunks and remapping the relative positions into smaller numbers, ensuring that the distance between any two tokens does not exceed the pre-training length."
+  - fact: 3x-7x prefill speedup at 1M context.
+    source: https://arxiv.org/html/2501.15383
+    quote: "By leveraging our inference framework, the Qwen2.5-1M models achieve a remarkable 3x to 7x prefill speedup in scenarios with 1 million tokens of context."
+training:
+  pretraining:
+    tokens: 18T
+    data: quality-filtered web data (Qwen2-Instruct as filter), domain rebalancing, Qwen2.5-Math / Qwen2.5-Coder data, synthetic math/code/knowledge data
+    stages: 4,096-token main stage, final stage at 32,768 tokens; 1M models add stages at 65,536 / 131,072 / 262,144 tokens
+    facts:
+    - fact: Pretraining data scaled from 7T to 18T tokens.
+      source: https://arxiv.org/html/2412.15115
+      quote: "In terms of pre-training, we have scaled the high-quality pre-training datasets from the previous 7 trillion tokens to 18 trillion tokens."
+    - fact: Qwen2-Instruct models used as data-quality filters.
+      source: https://arxiv.org/html/2412.15115
+      quote: "We leverage Qwen2-Instruct models as data quality filters that perform comprehensive, multi-dimensional analysis to evaluate and score training samples."
+    - fact: Qwen2-Instruct used to classify and balance domains.
+      source: https://arxiv.org/html/2412.15115
+      quote: "To optimize the pre-training data distribution, we employ Qwen2-Instruct models to classify and balance content across different domains."
+    - fact: Qwen2.5-Math and Qwen2.5-Coder data included in pretraining.
+      source: https://arxiv.org/html/2412.15115
+      quote: "During the pre-training phase of Qwen2.5, we incorporate training data from Qwen2.5-Math (Yang et al., 2024b) and Qwen2.5-Coder (Hui et al., 2024)."
+    - fact: Synthetic data generated with Qwen2-72B-Instruct and Qwen2-Math-72B-Instruct.
+      source: https://arxiv.org/html/2412.15115
+      quote: "To generate high-quality synthetic data, particularly in mathematics, code, and knowledge domains, we leverage both Qwen2-72B-Instruct (Yang et al., 2024a) and Qwen2-Math-72B-Instruct (Qwen Team, 2024c)."
+    - fact: Scaling laws used to choose hyper-parameters (batch size, learning rate).
+      source: https://arxiv.org/html/2412.15115
+      quote: "We develop scaling laws for hyper-parameter based on the pre-training data of Qwen2.5 (Hoffmann et al., 2022; Kaplan et al., 2020)."
+    - fact: Context extended from 4,096 to 32,768 in the final pretraining stage.
+      source: https://arxiv.org/html/2412.15115
+      quote: "Following the strategy used in Qwen2, we extend the context length from 4,096 to 32,768 tokens during the final pre-training stage for all model variants except Qwen2.5-Turbo."
+    - fact: Qwen2.5-1M progressive context stages with RoPE bases up to 10,000,000.
+      source: https://arxiv.org/html/2501.15383
+      quote: "In the subsequent three stages, the context lengths are expanded to 65,536 tokens, 131,072 tokens, and 262,144 tokens, with the RoPE base frequencies set to 1,000,000, 5,000,000, and 10,000,000, respectively."
+    - fact: Qwen2.5-1M pretraining adds synthetic long-range-dependency data.
+      source: https://arxiv.org/html/2501.15383
+      quote: "The pre-training of Qwen2.5-1M incorporates synthetic data emphasizing long-range dependencies, with a progressive length extension strategy to reduce costs and enhance efficiency."
+  post_training:
+    sft: over 1M examples
+    rl: offline RL (DPO) then online RL (GRPO) with a reward model
+    facts:
+    - fact: SFT with over 1M samples plus DPO (offline) and GRPO (online).
+      source: https://arxiv.org/html/2412.15115
+      quote: "In terms of post-training, we implement intricate supervised finetuning with over 1 million samples, as well as multistage reinforcement learning, including offline learning DPO and online learning GRPO."
+    - fact: Two-stage RL, offline then online.
+      source: https://arxiv.org/html/2412.15115
+      quote: "Two-stage Reinforcement Learning: The reinforcement learning (RL) process in Qwen 2.5 is divided into two distinct stages: Offline RL and Online RL."
+    - fact: Offline RL targets reasoning, factuality, instruction following.
+      source: https://arxiv.org/html/2412.15115
+      quote: "Offline RL: This stage focuses on developing capabilities that are challenging for the reward model to evaluate, such as reasoning, factuality, and instruction-following."
+    - fact: Online RL uses the reward model.
+      source: https://arxiv.org/html/2412.15115
+      quote: "Online RL: The Online RL phase leverages the reward model’s ability to detect nuances in output quality, including truthfulness, helpfulness, conciseness, relevance, harmlessness and debiasing."
+    - fact: Rejection sampling with reward modeling for reasoning data.
+      source: https://arxiv.org/html/2412.15115
+      quote: "To ensure high-quality reasoning, we employ rejection sampling (Yuan et al., 2023) along with reward modeling and annotated answers for guidance, producing step-by-step reasoning process."
+    - fact: Long-context SFT at 32,768 then mixed with up-to-262,144-token instructions (Turbo).
+      source: https://arxiv.org/html/2412.15115
+      quote: "In the second stage, the fine-tuning process combines both short instructions (up to 32,768 tokens) and long instructions (up to 262,144 tokens)."
+    - fact: Qwen2.5-1M uses multi-stage SFT.
+      source: https://arxiv.org/html/2501.15383
+      quote: "Key techniques such as long data synthesis, progressive pre-training, and multi-stage supervised fine-tuning are employed to effectively enhance long-context performance while reducing training costs."
+evaluation_notes:
+  summary: Base models are evaluated few-shot, e.g. MMLU / MMLU-Pro / MMLU-redux 5-shot, BBH 3-shot, ARC-C 25-shot, GSM8K and MATH 4-shot, code benchmarks 0-shot.
+  facts:
+  - fact: General-task shot counts.
+    source: https://arxiv.org/html/2412.15115
+    quote: "MMLU (Hendrycks et al., 2021a) (5-shot), MMLU-Pro (Wang et al., 2024b) (5-shot), MMLU-redux (Gema et al., 2024) (5-shot), BBH (Suzgun et al., 2023) (3-shot), ARC-C (Clark et al., 2018) (25-shot), TruthfulQA (Lin et al., 2022a) (0-shot)"
+  - fact: Math/science shot counts.
+    source: https://arxiv.org/html/2412.15115
+    quote: "GPQA (Rein et al., 2023) (5-shot), Theorem QA (Chen et al., 2023a) (5-shot), GSM8K (Cobbe et al., 2021) (4-shot), MATH (Hendrycks et al., 2021b) (4-shot)."
+  - fact: Code benchmarks 0-shot.
+    source: https://arxiv.org/html/2412.15115
+    quote: "HumanEval (Chen et al., 2021) (0-shot), HumanEval+ (Liu et al., 2023)(0-shot), MBPP (Austin et al., 2021) (0-shot), MBPP+ (Liu et al., 2023) (0-shot)"
+  - fact: YARN+DCA does not change behaviour within 32K tokens (long-context tables).
+    source: https://arxiv.org/html/2412.15115
+    quote: "YARN+DCA does not change the model behavior within 32K tokens."
+sources:
+- https://arxiv.org/html/2412.15115
+- https://qwenlm.github.io/blog/qwen2.5/
+- https://arxiv.org/html/2501.15383

@@ -1,0 +1,81 @@
+# Family dossier: Falcon (first generation: 7B / 40B / 180B). Curated from fetched sources; every quote verified by scripts/reference-sources/dossiers.py check.
+family: Falcon
+organization: Technology Innovation Institute (TII)
+license:
+  value: Apache 2.0 for Falcon-7B / 40B (Falcon-180B card is gated and was not fetched)
+  source: https://huggingface.co/tiiuae/falcon-7b/raw/main/README.md
+  quote: "It is made available under a permissive Apache 2.0 license allowing for commercial use"
+paper:
+  title: 'The Falcon Series of Open Language Models'
+  url: https://arxiv.org/abs/2311.16867
+models: [falcon-7b, falcon-7b-instruct, falcon-40b, falcon-40b-instruct, falcon-180B-chat]
+architecture:
+  summary: >-
+    Causal decoder-only models with multigroup attention (an extension of multiquery: 1 KV head for 7B, 8 KV groups for
+    40B/180B), rotary embeddings, vanilla GeLU (no GLU), parallel attention/MLP blocks and no biases in linear layers.
+    7B: 32 layers, d_model 4,544, 71 query heads; 40B: 60 layers, 8,192, 128 heads; 180B: 80 layers, 14,848, 232 heads;
+    head dim 64, 65,024-token vocabulary, 2,048-token context.
+  facts:
+  - fact: Overall architecture choices.
+    source: https://arxiv.org/html/2311.16867
+    quote: "We use multigroup attention (Section 4.3.1) to improve the scalability of inference, an extension of multiquery (Shazeer,, 2019); we use rotary embeddings (Su et al.,, 2021); we do not use GLU (Shazeer,, 2020) because of the increased memory footprint, and use vanilla GeLU instead"
+  - fact: Parallel attention/MLP, no biases in linear layers.
+    source: https://arxiv.org/html/2311.16867
+    quote: "We adopt parallel attention and MLP, and remove biases from linear layers."
+  - fact: 'Table 16 shapes: layers 32/60/80, d_model 4,544/8,192/14,848, d_head 64, n_q 71/128/232, n_kv 1/8/8, vocab 65,024, context 2,048.'
+    source: https://arxiv.org/html/2311.16867
+    quote: "n_{\\text{layer}} 32 60 80 d_{\\text{model}} 4,544 8,192 14,848 d_{\\text{head}} 64 n_{\\text{q}} 71 128 232 n_{\\text{kv}} 1 8 8 d_{\\text{vocab}} 65,024 n_{\\text{tokens}} 2,048"
+  - fact: Falcon-7B switched to a single layer norm.
+    source: https://arxiv.org/html/2311.16867
+    quote: "For Falcon-7B (later trained), we switched to a single layer norm."
+  - fact: Multiquery shares one KV head across all query heads.
+    source: https://arxiv.org/html/2311.16867
+    quote: "In this so-called multiquery attention, the number of heads for the queries remains n_{q}=n_{\\text{head}} but there is only one head for the keys and values, n_{kv}=1 ."
+training:
+  pretraining:
+    tokens: 1,500B (7B), 1,000B (40B), 3,500B (180B)
+    data: Predominantly RefinedWeb (~85% web) plus curated corpora (books, conversations, code, technical), no upsampling
+    facts:
+    - fact: 'Table 16 data: 1,500B / 1,000B / 3,500B tokens.'
+      source: https://arxiv.org/html/2311.16867
+      quote: "Falcon-7B Falcon-40B Falcon-180B Data 1,500B 1,000B 3,500B"
+    - fact: Falcon-180B trained on 3,500B tokens without upsampling.
+      source: https://arxiv.org/html/2311.16867
+      quote: "with a total pretraining length of 3,500 billion tokens, without any upsampling."
+    - fact: Final mixture nearly 85% web.
+      source: https://arxiv.org/html/2311.16867
+      quote: "The final Falcon mixture is predominantly web-based (nearly 85%), but includes other curated corpora (without any upsampling) to broaden the expressiveness of the model."
+  post_training:
+    sft: Instruct/chat variants fine-tuned on chat data (Falcon-40B-Instruct - 150M tokens of Baize mixed with 5% RefinedWeb).
+    facts:
+    - fact: Falcon-40B-Instruct fine-tuning data.
+      source: https://huggingface.co/tiiuae/falcon-40b-instruct/raw/main/README.md
+      quote: "Falcon-40B-Instruct was finetuned on a 150M tokens from Bai ze mixed with 5% of RefinedWeb data."
+  compute:
+    summary: Up to 4,096 A100 40GB on AWS with 50 Gbps interconnect per accelerator; Falcon-7B on 384 A100 40GB.
+    facts:
+    - fact: 180B trained on 4,096 A100 40GB on AWS.
+      source: https://arxiv.org/html/2311.16867
+      quote: "With Falcon-180B, we demonstrate scaling-up pretraining to 4,096 A100 40GB with only 50 Gbps interconnect per accelerator on cost-efficient AWS cloud infrastructure."
+    - fact: Falcon-7B on 384 A100 40GB.
+      source: https://huggingface.co/tiiuae/falcon-7b/raw/main/README.md
+      quote: "Falcon-7B was trained on 384 A100 40GB GPUs, using a 2D parallelism strategy (PP=2, DP=192) combined with ZeRO."
+datasets:
+- name: RefinedWeb
+  description: 5T-token filtered and deduplicated web dataset; a 600B-token extract is public.
+  source: https://arxiv.org/html/2311.16867
+  quote: "To sustain the Falcon series, we developed RefinedWeb (Penedo et al.,, 2023), a 5 trillion tokens high-quality filtered and deduplicated web dataset–the largest publicly documented."
+- name: RefinedWeb public extract
+  description: 600B tokens released.
+  source: https://arxiv.org/html/2311.16867
+  quote: "We release a 600B tokens extract of our web dataset"
+evaluation_notes:
+  summary: Small-scale ablations used the EleutherAI harness and BigBench; final results use a different inference/evaluation codebase, so results are not directly comparable.
+  facts:
+  - fact: Ablation vs final evaluation setups differ.
+    source: https://arxiv.org/html/2311.16867
+    quote: "For our small-scale evaluations, we use both the EleutherAI harness (Gao et al.,, 2021) and BigBench (Srivastava et al.,, 2023)"
+sources:
+- https://arxiv.org/html/2311.16867
+- https://huggingface.co/tiiuae/falcon-7b/raw/main/README.md
+- https://huggingface.co/tiiuae/falcon-40b-instruct/raw/main/README.md

@@ -1,0 +1,124 @@
+# Family dossier: Phi-3. Curated from fetched sources; every quote verified by scripts/reference-sources/dossiers.py check.
+family: Phi-3
+organization: Microsoft
+release_date:
+  value: 2024-04-23
+  source: https://azure.microsoft.com/en-us/blog/introducing-phi-3-redefining-whats-possible-with-slms/
+  quote: "April 23, 2024"
+license:
+  value: MIT
+  source: https://huggingface.co/microsoft/Phi-3-mini-4k-instruct/raw/main/README.md
+  quote: "license: mit"
+paper:
+  title: "Phi-3 Technical Report: A Highly Capable Language Model Locally on Your Phone"
+  url: https://arxiv.org/abs/2404.14219
+models: [Phi-3-mini-4k-instruct, Phi-3-mini-128k-instruct, Phi-3-small-8k-instruct, Phi-3-small-128k-instruct, Phi-3-medium-4k-instruct, Phi-3-medium-128k-instruct, Phi-3-medium-14B-instruct]
+architecture:
+  summary: >-
+    phi-3-mini (3.8B): decoder-only, Llama-2-like block structure and tokenizer (vocab 32064), 3072 hidden, 32 heads,
+    32 layers, 4K context; 128K variant via LongRoPE. phi-3-small (7B): tiktoken tokenizer (~100k vocab), 8K context,
+    GEGLU, muP, GQA (4 queries per key), alternating dense and blocksparse attention layers. phi-3-medium (14B):
+    mini architecture/tokenizer, 40 heads, 40 layers, 5120 hidden.
+  facts:
+    - fact: phi-3-mini is a decoder with default 4K context.
+      source: https://arxiv.org/html/2404.14219
+      quote: "The phi-3-mini model is a transformer decoder architecture [VSP+17], with default context length 4K ."
+    - fact: 128K variant via LongRope.
+      source: https://arxiv.org/html/2404.14219
+      quote: "We also introduce a long context version via LongRope [DZZ+24a] that extends the context length to 128K , called phi-3-mini-128K."
+    - fact: Llama-2-like block structure and tokenizer.
+      source: https://arxiv.org/html/2404.14219
+      quote: "phi-3-mini is built upon a similar block structure as Llama-2 [TLI+23] and uses the same tokenizer with vocabulary size of"
+    - fact: phi-3-mini dimensions.
+      source: https://arxiv.org/html/2404.14219
+      quote: "The model uses 3072 hidden dimension, 32 heads and 32 layers."
+    - fact: Vocabulary up to 32064 tokens (mini).
+      source: https://huggingface.co/microsoft/Phi-3-mini-4k-instruct/raw/main/README.md
+      quote: "Phi-3 Mini-4K-Instruct supports a vocabulary size of up to `32064` tokens."
+    - fact: phi-3-small uses tiktoken tokenizer for multilingual tokenization.
+      source: https://arxiv.org/html/2404.14219
+      quote: "The phi-3-small model (7B parameters) leverages the tiktoken tokenizer (for better multilingual tokenization) with a vocabulary size of"
+    - fact: phi-3-small dimensions.
+      source: https://arxiv.org/html/2404.14219
+      quote: "It follows the standard decoder architecture of a 7B model class, having 32 heads, 32 layers and a hidden size of 4096 ."
+    - fact: phi-3-small uses GEGLU and muP.
+      source: https://arxiv.org/html/2404.14219
+      quote: "We switched to GEGLU activation and used Maximal Update Parametrization (muP) [YHB+22] to tune hyperparameters on a small proxy model and transfer them to the target 7B model."
+    - fact: phi-3-small uses GQA with 4 queries per key.
+      source: https://arxiv.org/html/2404.14219
+      quote: "Also, the model leverages a grouped-query attention, with 4 queries sharing 1 key."
+    - fact: phi-3-small alternates dense and blocksparse attention layers.
+      source: https://arxiv.org/html/2404.14219
+      quote: "Lastly, in phi-3-small architecture, we alternate dense attention layers and blocksparse attention layers to optimize KV cache savings while maintaining long context retrieval performance."
+    - fact: phi-3-medium dimensions.
+      source: https://arxiv.org/html/2404.14219
+      quote: "The model has 40 heads and 40 layers, with embedding dimension 5120."
+training:
+  pretraining:
+    tokens: mini 3.3T tokens; small and medium 4.8T tokens
+    data: heavily filtered public web data ("educational level") and synthetic LLM-generated data, scaled up from phi-2
+    stages: phase 1 mostly web (general knowledge), phase 2 more heavily filtered web plus synthetic data (reasoning)
+    facts:
+      - fact: phi-3-mini trained on 3.3T tokens.
+        source: https://arxiv.org/html/2404.14219
+        quote: "We introduce phi-3-mini, a 3.8 billion parameter language model trained on 3.3 trillion tokens"
+      - fact: small and medium trained for 4.8T tokens.
+        source: https://arxiv.org/html/2404.14219
+        quote: "We also provide parameter-scaling results with a 7B, 14B models trained for 4.8T tokens, called phi-3-small, phi-3-medium"
+      - fact: Dataset = scaled-up phi-2 data, filtered web plus synthetic.
+        source: https://arxiv.org/html/2404.14219
+        quote: "Our training dataset is a scaled-up version of the one used for phi-2, composed of heavily filtered publicly available web data and synthetic data."
+      - fact: Two sequential pre-training phases.
+        source: https://arxiv.org/html/2404.14219
+        quote: "Pre-training is performed in two disjoint and sequential phases; phase-1 comprises mostly of web sources aimed at teaching the model general knowledge and language understanding."
+      - fact: Phase 2 adds synthetic data for reasoning.
+        source: https://arxiv.org/html/2404.14219
+        quote: "Phase-2 merges even more heavily filtered webdata (a subset used in Phase-1) with some synthetic data that teach the model logical reasoning and various niche skills."
+      - fact: Trained in bfloat16.
+        source: https://arxiv.org/html/2404.14219
+        quote: "We trained using bfloat16 for a total of 3.3T tokens."
+  post_training:
+    sft: curated data across math, coding, reasoning, conversation, model identity, safety
+    rl: DPO (no RLHF stated)
+    facts:
+      - fact: SFT then DPO.
+        source: https://arxiv.org/html/2404.14219
+        quote: "Post-training of phi-3 went through two stages, including supervised finetuning (SFT) and direct preference optimization (DPO)."
+      - fact: SFT data domains.
+        source: https://arxiv.org/html/2404.14219
+        quote: "SFT leverages highly curated high-quality data across diverse domains, e.g., math, coding, reasoning, conversation, model identity, and safety."
+      - fact: DPO data scope.
+        source: https://arxiv.org/html/2404.14219
+        quote: "DPO data covers chat format data, reasoning, and responsible AI (RAI) efforts."
+  compute:
+    summary: The (June 2024 updated) Phi-3-mini-4k card states 512 H100-80G for 10 days.
+    facts:
+      - fact: GPUs (mini card).
+        source: https://huggingface.co/microsoft/Phi-3-mini-4k-instruct/raw/main/README.md
+        quote: "GPUs: 512 H100-80G"
+      - fact: Training time (mini card).
+        source: https://huggingface.co/microsoft/Phi-3-mini-4k-instruct/raw/main/README.md
+        quote: "Training time: 10 days"
+datasets:
+  - name: Safety post-training data
+    description: helpfulness/harmlessness preference datasets plus in-house generated datasets
+    source: https://arxiv.org/html/2404.14219
+    quote: "Helpfulness and harmlessness preference datasets [BJN+22, JLD+23] with modifications inspired by [BSA+24] and multiple in-house generated datasets were leveraged to address the RAI harm categories in safety post-training."
+evaluation_notes:
+  summary: >-
+    The current Phi-3-mini-4k card describes a June 2024 update with additional post-training data (4.9T training
+    tokens, data cutoff October 2023); the paper numbers refer to the original April 2024 release.
+  facts:
+    - fact: Card states updated release with more post-training data.
+      source: https://huggingface.co/microsoft/Phi-3-mini-4k-instruct/raw/main/README.md
+      quote: "The model used additional post-training data leading to substantial gains on instruction following and structure output."
+    - fact: Card training data 4.9T tokens.
+      source: https://huggingface.co/microsoft/Phi-3-mini-4k-instruct/raw/main/README.md
+      quote: "Training data: 4.9T tokens"
+    - fact: Card data cutoff.
+      source: https://huggingface.co/microsoft/Phi-3-mini-4k-instruct/raw/main/README.md
+      quote: "Status: This is a static model trained on an offline dataset with cutoff date October 2023."
+sources:
+  - https://arxiv.org/html/2404.14219
+  - https://azure.microsoft.com/en-us/blog/introducing-phi-3-redefining-whats-possible-with-slms/
+  - https://huggingface.co/microsoft/Phi-3-mini-4k-instruct/raw/main/README.md

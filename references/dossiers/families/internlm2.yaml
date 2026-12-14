@@ -1,0 +1,96 @@
+# Family dossier: InternLM2 / InternLM2.5. Curated from fetched sources; every quote verified by scripts/reference-sources/dossiers.py check.
+family: InternLM2 / InternLM2.5
+organization: Shanghai AI Laboratory (InternLM team)
+license:
+  value: Code Apache-2.0; weights open for research, free commercial use on application
+  source: https://huggingface.co/internlm/internlm2_5-7b-chat/raw/main/README.md
+  quote: "The code is licensed under Apache-2.0, while model weights are fully open for academic research and also allow free commercial usage."
+paper:
+  title: InternLM2 Technical Report
+  url: https://arxiv.org/abs/2403.17297
+models: [internlm2-1_8b, internlm2-7b, internlm2-20b, internlm2-chat-1_8b, internlm2_5-1_8b-chat, internlm2_5-7b-chat, internlm2_5-20b-chat]
+architecture:
+  summary: >-
+    LLaMA-style decoder (RMSNorm, SwiGLU) with GQA in all sizes, fused and per-head interleaved Wqkv, RoPE base raised from
+    50,000 to 1,000,000 for 32k training, and a ~92.5K vocabulary (60,004 cl100k tokens + 32,397 Chinese tokens + 147 spare).
+    InternLM2.5 adds a 1M-token context window (no InternLM2.5 report; card only).
+  facts:
+  - fact: Follows LLaMA structural design.
+    source: https://arxiv.org/html/2403.17297
+    quote: "we opt to adhere to the structural design principles of LLaMA."
+  - fact: LLaMA design means RMSNorm and SwiGLU.
+    source: https://arxiv.org/html/2403.17297
+    quote: "LLaMA (Touvron et al., 2023a) builds on Transformer architecture by replacing LayerNorm (Ba et al., 2016) with RMSNorm (Zhang & Sennrich, 2019) and setting the activation function to SwiGLU (Shazeer, 2020), resulting in improved training efficiency and performance."
+  - fact: Fused Wqkv for >5% training speed-up.
+    source: https://arxiv.org/html/2403.17297
+    quote: "In pursuit of enhancing efficiency, we consolidate the W_{k} , W_{q} , and W_{v} matrices, which has resulted in a training acceleration of over 5% during the pre-training phase."
+  - fact: Per-head interleaving of Wq/Wk/Wv.
+    source: https://arxiv.org/html/2403.17297
+    quote: "Rather than stacking the W_{k} , W_{q} , and W_{v} matrices in a straightforward manner, we adopt an interleaving approach for each head’s W_{k} , W_{q} , and W_{v} , as depicted in Figure 2."
+  - fact: All sizes use GQA.
+    source: https://arxiv.org/html/2403.17297
+    quote: "InternLM2 aims to infer beyond 32K context, therefore, InternLM2 series models all choose Grouped-Query Attention (GQA) (Ainslie et al., 2023)"
+  - fact: RoPE base raised from 50,000 to 1,000,000 for long sequences.
+    source: https://arxiv.org/html/2403.17297
+    quote: "When accommodated to these longer sequences, we adjusted the Rotary Positional Embedding (RoPE) base from 50,000 to 1,000,000, ensuring more effective positional encoding for long contexts"
+  - fact: Vocabulary built from 60,004 cl100k tokens and 32,397 Chinese tokens.
+    source: https://arxiv.org/html/2403.17297
+    quote: "we carefully selected the top 60,004 tokens from the cl100k vocabulary and integrated them with 32,397 Chinese tokens."
+  - fact: Plus 147 spare tokens to reach a multiple of 256.
+    source: https://arxiv.org/html/2403.17297
+    quote: "Additionally, we included 147 spare tokens to round out the selection, culminating in a vocabulary size that aligns with a multiple of 256, thereby facilitating efficient training."
+  - fact: 4k then 32k training; 200k needle-in-a-haystack via extrapolation.
+    source: https://arxiv.org/html/2403.17297
+    quote: "InternLM2 efficiently captures long-term dependencies, initially trained on 4k tokens before advancing to 32k tokens in pre-training and fine-tuning stages, exhibiting remarkable performance on the 200k “Needle-in-a-Haystack” test."
+  - fact: InternLM2.5 has a 1M context window.
+    source: https://huggingface.co/internlm/internlm2_5-7b-chat/raw/main/README.md
+    quote: "1M Context window: Nearly perfect at finding needles in the haystack with 1M-long context, with leading performance on long-context tasks like LongBench."
+training:
+  pretraining:
+    tokens: 2.0T-2.6T (1.8B / 7B / 20B)
+    stages: (1) <=4k corpora, (2) 50% of corpora up to 32k (~9% of steps), (3) capability-specific enhancement data; English, Chinese and code throughout.
+    facts:
+    - fact: 2.0-2.6T tokens, three phases.
+      source: https://arxiv.org/html/2403.17297
+      quote: "The total number of tokens used for pre-training the 1.8B, 7B, and 20B models ranges from 2.0T to 2.6T, and the pre-training process consists of three distinct phases."
+    - fact: Phase 2 includes 50% corpora up to 32k.
+      source: https://arxiv.org/html/2403.17297
+      quote: "In the second phase, we included 50% of pre-training corpora with lengths not exceeding 32k."
+    - fact: Long-context phase is ~9% of steps.
+      source: https://arxiv.org/html/2403.17297
+      quote: "This long context training phase accounts for about 9% of the total steps."
+    - fact: Phase 3 capability-specific enhancement data.
+      source: https://arxiv.org/html/2403.17297
+      quote: "In the third phase, we utilized capability-specific enhancement data."
+    - fact: Base vs enhanced checkpoints released as InternLM2-{size}-Base and InternLM2-{size}.
+      source: https://arxiv.org/html/2403.17297
+      quote: "To aid the research community, we have released checkpoints before and after the enhancement training, naming them InternLM2-{size}-Base and InternLM2-{size}, respectively."
+  post_training:
+    sft: Supervised fine-tuning (with 32k data)
+    rl: COOL RLHF - conditional reward model, multi-round online PPO
+    facts:
+    - fact: SFT and COOL RLHF.
+      source: https://arxiv.org/html/2403.17297
+      quote: "InternLM2 is further aligned using Supervised Fine-Tuning (SFT) and a novel Conditional Online Reinforcement Learning from Human Feedback (COOL RLHF) strategy that addresses conflicting human preferences and reward hacking."
+    - fact: COOL RLHF uses a conditional reward model and multi-round PPO.
+      source: https://arxiv.org/html/2403.17297
+      quote: "which adopts a conditional reward model to reconcile diverse but potentially conflicting preferences and executes Proximal Policy Optimization (PPO) over multiple rounds to mitigate emerging reward hacking in each phase."
+  compute:
+    summary: Trained with the InternEvo framework (data/tensor/sequence/pipeline parallelism + ZeRO-style sharding); GPU count for the final runs not stated.
+    facts:
+    - fact: InternEvo framework.
+      source: https://arxiv.org/html/2403.17297
+      quote: "We utilize InternEvo, an efficient and lightweight pretraining framework, for model training."
+evaluation_notes:
+  summary: All evaluations use OpenCompass unless stated; the InternLM2.5 card also reports OpenCompass numbers (may shift with OpenCompass versions).
+  facts:
+  - fact: OpenCompass used for evaluation.
+    source: https://arxiv.org/html/2403.17297
+    quote: "All evaluations are performed using OpenCompass (Contributors, 2023b) unless explicitly specified otherwise"
+  - fact: InternLM2.5 card numbers may differ across OpenCompass versions.
+    source: https://huggingface.co/internlm/internlm2_5-7b-chat/raw/main/README.md
+    quote: "The evaluation data may have numerical differences due to the version iteration of OpenCompass"
+sources:
+- https://arxiv.org/html/2403.17297
+- https://huggingface.co/internlm/internlm2_5-7b-chat/raw/main/README.md
+- https://huggingface.co/internlm/internlm2-7b/raw/main/README.md

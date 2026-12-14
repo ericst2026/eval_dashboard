@@ -1,0 +1,1392 @@
+# eval_dashboard: Developer Guide
+
+This guide is for working on eval_dashboard itself: setup, a tour of every source file, request
+flows, how it drives eval_project, the data model, training-progress analysis, the analysis LLM,
+internationalization, conventions, and step-by-step recipes to extend and debug it.
+
+> For using the application, see the [User Guide](USER_GUIDE.md).
+
+---
+
+## Contents
+
+1. [Ground rules](#1-ground-rules)
+2. [Setup](#2-setup)
+3. [Configuration (.env)](#3-configuration-env)
+4. [Running and debugging](#4-running-and-debugging)
+5. [Repository layout](#5-repository-layout)
+5a. [Codebase tour](#5a-codebase-tour)
+6. [Architecture](#6-architecture)
+6a. [Request flows](#6a-request-flows)
+7. [Integration with eval_project](#7-integration-with-eval_project)
+8. [The evaluation lifecycle (runner)](#8-the-evaluation-lifecycle-runner)
+9. [Results import](#9-results-import)
+10. [Data model (MongoDB)](#10-data-model-mongodb)
+11. [Statistics](#11-statistics)
+11a. [Accounts and access control](#11a-accounts-and-access-control)
+11b. [Dataset verification](#11b-dataset-verification)
+11c. [Reference scores (storage)](#11c-reference-scores-storage)
+11d. [Dataset inventory](#11d-dataset-inventory)
+11e. [Training progress analysis](#11e-training-progress-analysis)
+11f. [Analysis LLM](#11f-analysis-llm)
+11g. [Internationalization](#11g-internationalization)
+12. [REST API and Socket.IO](#12-rest-api-and-socketio)
+13. [Frontend](#13-frontend)
+14. [Runtime folder and warmup](#14-runtime-folder-and-warmup)
+15. [Testing](#15-testing)
+15a. [Conventions](#15a-conventions)
+16. [How-to recipes](#16-how-to-recipes)
+16a. [More extension points](#16a-more-extension-points)
+17. [Pitfalls](#17-pitfalls)
+
+---
+
+## 1. Ground rules
+
+* **eval_project is read-only.** The dashboard reads its configs, data and job folders, and runs
+  its `main.py`. It never edits eval_project's files, and by default writes nothing there:
+  * job outputs are redirected into `runtime/outputs`;
+  * generated YAML goes to `runtime/configs`.
+* **Everything the dashboard writes stays inside `eval_dashboard/`**: `runtime/`, `datasets/`,
+  `.tools/`. Keep it that way, including in tests (see [Testing](#15-testing)).
+* **evalkit's semantics are the source of truth.** Model and suite keys, headline-metric choice
+  and subtask combination follow evalkit. When evalkit changes, update
+  `services/evalkitSchema.js` and `services/stats.js` to match, rather than inventing dashboard
+  rules.
+* **English text is the i18n key.** Every UI string goes through `t('English text')`; Japanese lives
+  in `client/src/i18n/ja/*.js` (see [Internationalization](#11g-internationalization)).
+* **Secrets stay in `.env`.** API keys are never stored in MongoDB or sent to the browser; settings
+  store only the *name* of an environment variable.
+* **Reference data is separate.** Published scores live in `Suite` / `ModelProfile` with
+  `category: 'reference'` and `Evaluation` with `origin: 'reference'`; the access filters keep them out
+  of your own data.
+
+---
+
+## 2. Setup
+
+Requirements:
+
+* **Windows** (the scripts are PowerShell; the server code itself is portable);
+* **Python 3.12** with eval_project's dependencies (`lm_eval`, ...), i.e. the interpreter that runs
+  `python main.py` in eval_project.
+
+Install, from `eval_dashboard/`:
+
+```powershell
+.\scripts\setup.ps1
+```
+
+`setup.ps1`:
+
+1. downloads **Node.js 22.23.5** and **MongoDB 4.4.32** into `.tools/` (portable, SHA-256
+   verified; nothing is installed system-wide);
+2. runs `npm install` for `server/` and `client/`;
+3. creates `.env` from `.env.example`;
+4. runs the runtime warmup.
+
+To use the portable Node in a terminal, put it first on PATH:
+
+```powershell
+. .\scripts\env.ps1        # or:  $env:Path = "$PWD\.tools\node;$PWD\.tools\mongodb\bin;" + $env:Path
+node --version             # v22.23.5
+```
+
+Stack:
+
+* **Server:** Express 4, Mongoose 8, Socket.IO 4, js-yaml, dotenv.
+* **Client:** React 18.3, Vite 5, antd 5, ECharts 5 (`echarts-for-react`), react-router 6,
+  socket.io-client.
+
+---
+
+## 3. Configuration (.env)
+
+All settings are optional. The defaults are in `server/src/config.js`, and `.env.example`
+documents each one.
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `PORT` | `4000` | API + Socket.IO port (and the built UI) |
+| `MONGO_URI` | `mongodb://127.0.0.1:27017/eval_dashboard` | MongoDB 4.x |
+| `EVAL_PROJECT` | `D:/cosmos/eval_project` | the evalkit project |
+| `PYTHON` | `python` | interpreter with lm_eval installed |
+| `RUNTIME_DIR` | `<eval_dashboard>/runtime` | generated data |
+| `EVALKIT_OUTPUT_DIR` | *(empty)* | where evalkit writes the jobs the dashboard starts. Empty → `runtime/outputs`. `project` → `<EVAL_PROJECT>/outputs` (evalkit's default; writes into eval_project!). Any other path → that folder. |
+| `IMPORT_JOB_DIRS` | `<EVAL_PROJECT>/outputs/jobs` | `;`-separated folders scanned by Import jobs (read-only) |
+| `MAX_CONCURRENT_RUNS` | `1` | parallel `main.py` processes; the rest are queued |
+| `IMPORT_SAMPLES` | `true` | store per-document records (needed for Samples, Breakdown and paired Compare) |
+| `SAMPLE_TEXT_LIMIT` | `6000` | characters kept per prompt / output in MongoDB; the full record is read from `samples.jsonl` on demand |
+
+Restart the server after changing `.env`.
+
+---
+
+## 4. Running and debugging
+
+### Everything at once
+
+```powershell
+.\scripts\dev.ps1
+```
+
+This opens three windows:
+
+* MongoDB, via `scripts/start-mongo.ps1`, if nothing listens on 27017 yet;
+* the API in watch mode, `npm --prefix server run dev`, on http://localhost:4000;
+* the Vite dev server, `npm --prefix client run dev`, on http://localhost:5173. It proxies `/api`
+  and `/socket.io` to :4000.
+
+### Piece by piece
+
+```powershell
+.\scripts\start-mongo.ps1                 # runs the warmup, then mongod (data: runtime\mongo\data, log: runtime\mongo\mongod.log)
+npm --prefix server run dev               # API, restarts on changes in server/src
+npm --prefix client run dev               # UI with hot reload
+```
+
+### Production-style
+
+```powershell
+npm --prefix client run build             # -> client/dist
+npm --prefix server start                 # serves API + client/dist on :4000
+```
+
+### Debugging the backend in VS Code
+
+`.vscode/launch.json` defines these configurations. All of them use `.tools/node/node.exe`:
+
+| Configuration | Use |
+|---|---|
+| **API server** | launch `server/src/index.js` under the debugger |
+| **API server (restart on change)** | same, with `--watch-path=src` |
+| **Attach to server (port 9229)** | attach to `npm --prefix server run debug` (`node --inspect`) |
+| **Unit tests** | debug `server/test/core.test.js` |
+| **Runtime warmup** | debug `server/src/warmup.js --json` |
+
+Only one process can listen on :4000. Stop the normal server before launching the debugger.
+MongoDB must be running.
+
+Useful breakpoints:
+
+* `routes/evaluations.js`: the start, cancel and resume handlers;
+* `services/runner.js`: `startEvaluation`, `prepareConfigs`, `launch`, `handleLine`,
+  `handleEvent`, `finish`;
+* `services/importer.js`: `importTask`, `importJobResults`;
+* `services/analysis.js`: one function per analysis endpoint.
+
+### Where to look when something fails
+
+| Source | Contains |
+|---|---|
+| Server console | startup (warmup, MongoDB, imports), unexpected errors, `[eval_dashboard]` prefix |
+| `runtime/logs/<evaluationId>.log` | everything `main.py` printed, plus `[dashboard]` lines (YAML generated or reused, command, exit code, cancel) |
+| `runtime/outputs/jobs/<job_id>/` | evalkit's `job.json` and, per task, `result.json` and `samples.jsonl` |
+| `runtime/mongo/mongod.log` | MongoDB |
+| `GET /api/evaluations/:id` | status, progress, error, command, pid, exit code |
+| `.tools\mongodb\bin\mongo.exe eval_dashboard` | MongoDB shell, e.g. `db.evaluations.find({status:'error'}).pretty()` |
+
+To reproduce a failing run outside the dashboard, copy the command from the evaluation's
+**Configuration** tab and run it in `D:\cosmos\eval_project`.
+
+---
+
+## 5. Repository layout
+
+```text
+eval_dashboard/
+├─ server/
+│  ├─ src/
+│  │  ├─ index.js            startup: warmup → MongoDB → migrations → first-start imports → HTTP + Socket.IO → datasets → inventory → references → recover()
+│  │  ├─ app.js              Express app, routes, /api/system, serves client/dist and /docs
+│  │  ├─ config.js           .env → config object (all paths)
+│  │  ├─ db.js · socket.js   Mongoose connection · Socket.IO rooms, emitEvaluation()
+│  │  ├─ warmup.js           standalone runtime warmup (npm run warmup)
+│  │  ├─ models/            one Mongoose model per collection (11); index.js re-exports
+│  │  ├─ routes/            auth, models, datasets, suites, evaluations, analysis, references, util
+│  │  └─ services/          all logic; see the codebase tour below
+│  ├─ python/               bridges into eval_project, run as child processes
+│  ├─ scripts/              import-references.mjs (npm run references)
+│  └─ test/core.test.js     13 node:test tests
+├─ client/
+│  ├─ scripts/              i18n-check.mjs (npm run i18n:check)
+│  ├─ vite.config.js        dev server :5173, proxies /api and /socket.io to :4000
+│  └─ src/
+│     ├─ main.jsx · App.jsx  root, shell: menu, routes, theme, language, live / running indicator, checkpoint alerts
+│     ├─ api.js · socket.js  fetch wrapper (X-UI-Lang header) · useSocketEvent(), useEvaluationRoom()
+│     ├─ i18n.jsx · i18n/   t(), tk(), language state · Japanese dictionaries per area
+│     ├─ theme.js · format.js chart palette + ECharts helpers · number / date formatting
+│     ├─ auth.jsx · styles.css
+│     ├─ components/         common.jsx, charts.js, analysisPanels.jsx, ProgressOverview.jsx, Markdown.jsx
+│     └─ pages/              one file per screen; evaluation/ holds the evaluation tabs
+├─ datasets/                user dataset JSON files (auto-loaded)
+├─ references/              published-score tables from official model cards (generated, loaded at start)
+├─ docs/                    this site (site/), USER_GUIDE.md, DEVELOPER_GUIDE.md
+├─ scripts/                 setup.ps1, dev.ps1, start-mongo.ps1, env.ps1, build-reference-tables.py, build-docs-index.py
+├─ .tools/ · runtime/       portable node + mongodb · generated data (both not in git)
+└─ .env · .env.example · package.json · README.md
+```
+
+---
+
+## 5a. Codebase tour
+
+Every source file with its responsibility. Start with `server/src/app.js` (what is mounted where) and `client/src/App.jsx` (which page is which route).
+
+### Server (`server/src`, `server/python`)
+
+| File | Responsibility |
+|---|---|
+| `index.js` | Startup `main()`: `warmupRuntime`, `connectDb`, back-fill `visibility`, `syncIndexes`, `migrateLegacyReferences`, first-start `importProjectModels` / `importProjectSuites`, HTTP + `initSocket`, then `autoloadDatasets`, `refreshInventory`, `autoloadReferences`, `recover`; SIGINT/SIGTERM → `shutdownRunner`. |
+| `app.js` | `createApp()`: JSON body (50 MB), `GET /api/health`, `attachUser`, `/api/auth`, then `requireUser` for the rest; `GET /api/system`, `POST /api/system/warmup`; mounts the routers; JSON 404 for unknown `/api`; static `/docs` and `client/dist` with SPA fallback; `errorHandler`. |
+| `config.js` | Loads `.env` (dotenv) and exports `DASHBOARD_ROOT` and `config` (port, Mongo URI, eval_project, Python, all runtime paths, run limits). |
+| `db.js` | `connectDb(uri)`; returns the MongoDB server version. |
+| `socket.js` | Socket.IO hub: cookie authentication, rooms `users`, `user:<id>`, `eval:<id>` (joined with `eval:join` only if `canSeeEvaluation`); `broadcast`, `toRoom`, `emitEvaluation` (public → `users`, private → owner), `disconnectUser`, `evaluationAccessChanged` / `evaluationAccessReset`. |
+| `warmup.js` | CLI for `npm run warmup` (`--json`); exit 1 when not ok. |
+| `models/_common.js` | Re-exports `mongoose`, `Schema`, `Mixed`, `VISIBILITY`. |
+| `models/index.js` | Re-exports every model: User, Session, ModelProfile, Dataset, Suite, Evaluation, TaskResult, EntryResult, Sample, Setting, Insight. |
+| `models/User.js` · `Session.js` | Accounts (scrypt hash, role) · sessions (SHA-256 token hash, TTL on `expiresAt`). |
+| `models/ModelProfile.js` | Model profiles (evalkit `config`), owner / visibility, `category` own \| reference. |
+| `models/Dataset.js` | Dataset catalog entries, verification details and the inventory fields. |
+| `models/Suite.js` | Test suites (`tasks[]`, defaults, exclude); reference sources use `category: 'reference'`. |
+| `models/Evaluation.js` | Runs: snapshots, options, status, queue / watch flags, job info, live `progress`, `summary`, `checkpoint`, owner / visibility. |
+| `models/TaskResult.js` · `EntryResult.js` · `Sample.js` | Per leaf task metrics · per suite entry headline · per document records. |
+| `models/Setting.js` | Key → value settings edited in the UI (`analysisLlm`). |
+| `models/Insight.js` | Stored AI analyses. |
+| `routes/util.js` | `ah()` async wrapper, `httpError()`, `errorHandler` (duplicate key → 409, Cast/Validation → 400), `escapeRegex`, `listParam`. |
+| `routes/auth.js` | `/api/auth`: me, signup, login (throttled), logout, password. |
+| `routes/models.js` | `/api/models`: list / CRUD / preview / duplicate / reset / check / import-project; visibility changes propagate to evaluations. |
+| `routes/datasets.js` | `/api/datasets`: list with filters (incl. `inventory`), options, facets, sync, upload, inspect, edit, delete, **inventory** add / remove / refresh. |
+| `routes/suites.js` | `/api/suites`: CRUD / preview / duplicate / reset / import-project; middleware runs `refreshInventory()` after every successful write. |
+| `routes/evaluations.js` | `/api/evaluations`: list, create (`cleanCheckpoint`, `cleanOptions`), PATCH, start / resume / cancel / rerun / reimport / watch, log, yaml, results, samples, export, jobs + import. |
+| `routes/analysis.js` | `/api/analysis`: overview, leaderboard, compare, history, breakdown, distribution, references; **progress** (models, overview, alert, model, benchmarks, benchmark), **llm** settings / test, **report**, **ai**. Localizes findings with `localizeMessages`. |
+| `routes/references.js` | `/api/references`: sources, models, families, table, scores, compare, suggest, import, upload, manual scores, benchmark edits, delete source. |
+| `services/access.js` | Visibility rules: `modelFilter`, `evaluationFilter`, `canSee*` / `canEdit*` / `canManageEvaluation`, loaders `visibleEvaluation` (404), `managedEvaluation` (403), `visibleModel`, `editableModel`, `visibleEvaluationIds`, `ownerNames`. |
+| `services/auth.js` | Passwords, sessions, cookies, sign-in throttle, `attachUser` / `requireUser` / `requireAdmin` middleware. |
+| `services/runner.js` | Runs `main.py`: queue (`pump`), `startEvaluation`, `prepareConfigs`, `buildArgs`, `launch`, line / event handling, incremental import, `finish` (+ `notifyCheckpointChanges`), cancel, `recover`, follow of imported jobs. |
+| `services/progressParser.js` | `parseProgressLine` (EVALKIT_PROGRESS), `parseTqdm`, `parseErrorLine`, `lineSplitter`. |
+| `services/importer.js` | Job folder → TaskResult / EntryResult / Sample; `importJobFolder`, `listJobFolders`, `readFullSample`, manifest helpers. |
+| `services/stats.js` | Headline metric, combining, intervals, paired / unpaired tests, Holm, Wilson, `isProportion`. |
+| `services/analysis.js` | Overview counters, leaderboard, compare, history (regressions), breakdown, distribution, per-evaluation reference comparison. |
+| `services/progress.js` | Training progress: `progressModels`, `progressBenchmarks`, `modelProgress`, `modelInsights`, `benchmarkHistory`, `benchmarkInsights`, `progressOverview`, `checkpointAlert`. |
+| `services/aiAnalysis.js` | `modelReport`, `benchmarkReport` (factual Markdown), `runAnalysis` (LLM call + Insight). |
+| `services/llm.js` | Analysis LLM: `LLM_DEFAULTS`, `getLlmConfig`, `cleanLlmConfig`, `saveLlmConfig`, `llmStatus`, `complete` (Anthropic SDK or OpenAI-compatible fetch). |
+| `services/messages.js` | Localizable server texts: `msg`, `requestLang`, `translateMessage`, `localizeMessages`, `dictionaryProblems`, the Japanese templates. |
+| `services/inventory.js` | Dataset inventory: `refreshInventory`, `addToInventory`, `removeFromInventory`. |
+| `services/datasets.js` | Catalog: load `runtime/catalog/datasets.json` + `datasets/*.json` + uploads, `syncCatalog` (export / verify), file watcher, `inspectDataset`. |
+| `services/evalkitSchema.js` | Model / suite keys, backends, endpoints; `cleanModelConfig`, `validateModelConfig`, `cleanSuite`, `validateSuite`. |
+| `services/yamlFiles.js` | Content-addressed YAML: `dumpYaml`, `sameData`, `modelYamlData`, `suiteYamlData`, `ensureYaml`. |
+| `services/projectConfigs.js` | Imports eval_project `configs/models`, `configs/suites`; `loadReferences`. |
+| `services/python.js` | `pythonEnv()`, `runPythonJson(script, args)`. |
+| `services/runtime.js` | `runtimeLayout`, `warmupRuntime`, `lastWarmup`. |
+| `services/references.js` | Reference importers (project, model cards, Leaderboard v1 / v2, CSV, documents), `compareWithReferences`, `suggestModels`, `parseModelName`, `guessSize`. |
+| `services/referenceStore.js` | Only reader / writer of reference data on Suite / ModelProfile / Evaluation / EntryResult; legacy migration. |
+| `python/_bootstrap.py` | `eval_project/src` on `sys.path`, no bytecode, output-dir override in-process. |
+| `python/run_evalkit.py` | Runs `main.py` via `runpy` with the bootstrap. |
+| `python/export_catalog.py` | Exports every runnable task / group / tag / evaluation as JSON (Datasets sync). |
+| `python/verify_datasets.py` | Builds every candidate leaf task in worker processes → `verified.json`. |
+| `python/inspect_dataset.py` | Builds one dataset and prints leaf tasks, types, counts, example (Inspect). |
+
+### Client (`client/src`)
+
+| File | Responsibility |
+|---|---|
+| `main.jsx` | React root: StrictMode, BrowserRouter, `App.jsx`, `styles.css`. |
+| `App.jsx` | Theme + i18n providers, antd `ConfigProvider` (locale `ja_JP` / `en_US`), `AuthProvider`, `RequireAuth`, the shell: `MENU`, `selectedKey()`, header (running badge, live / offline, language, theme, user menu), the `evaluation:alert` notification and the `<Routes>`. |
+| `api.js` | `api.get/post/put/patch/del`, `qs()`; sends `X-UI-Lang`; a 401 dispatches `auth:expired`. |
+| `socket.js` | `socket`, `connectSocket`, `disconnectSocket`, `useSocketEvent`, `useEvaluationRoom`. |
+| `auth.jsx` | `useAuth`, `AuthProvider`, `RequireAuth` (sign-in / sign-up page with language switch), `PasswordDialog`. |
+| `i18n.jsx` | `I18nProvider`, `useI18n()` → `{t, lang, setLang}`, `translate`, `LANGUAGES`, `tk`. |
+| `i18n/ja.js` | Merges the Japanese area dictionaries (later files win). |
+| `i18n/ja/shell.js` · `configure.js` · `evaluate.js` · `analysis.js` · `reference.js` | Japanese texts for: shell, sign-in, shared components · Overview, Models, Datasets, Suites · New evaluation, Evaluations, evaluation tabs · analysis pages · Reference pages. |
+| `theme.js` | `PALETTE` (light / dark chart tokens), `ThemeContext`, `useTokens`, `useThemeMode`, `seriesColor`, `seqCell`, `baseOption`, `valueAxis`, `categoryAxis`. |
+| `format.js` | `fmtMetric`, `fmtCi`, `fmtDiff`, `fmtInt`, `fmtDate`, `fromNow`, `fmtDuration`, `elapsed`, `fmtP`, `isNum`, `isProportion`, `cpLabel` (checkpoint label). |
+| `styles.css` | CSS variables, log colours, heat cells, no-horizontal-scroll table rules, `.clamp-2`, Markdown styles, `.swatch`. |
+| `components/common.jsx` | `useApi`, `useAction`, `StatusTag`, `Visibility`, `TaskStatus`, `EvalProgress`, `RequestTypes`, `Chart`, `JsonInput`, `CodeBlock`, `PageTitle`, `useColumnPager`, `ColumnPager`. |
+| `components/charts.js` | ECharts option builders `ciBars`, `dotCi`, `forest`, `chartHeight`. |
+| `components/analysisPanels.jsx` | `InsightList` (findings card), `AiPanel` (Report, Analyze with AI, history). |
+| `components/ProgressOverview.jsx` | Training overview table with sparklines and states. |
+| `components/Markdown.jsx` | Small safe Markdown → React renderer for LLM output (no raw HTML). |
+| `pages/Dashboard.jsx` | Overview: counters, running / recent evaluations, per-day chart, compact training overview. |
+| `pages/Models.jsx` | Model profiles: list, drawer form with YAML preview, check, duplicate, reset, delete, project import. |
+| `pages/Datasets.jsx` | Datasets: In use / Candidates, filters, *Add datasets* dialog, inspect drawer, admin sync / verify / upload / remove. |
+| `pages/Suites.jsx` · `SuiteEditor.jsx` | Suite list · create / edit a suite with YAML preview. |
+| `pages/NewEvaluation.jsx` | Create an evaluation: model, suite, documents, options, checkpoint. |
+| `pages/Evaluations.jsx` | Evaluation list (live) and `EvalActions` (start, resume, cancel, rerun, delete). |
+| `pages/EvaluationDetail.jsx` | One evaluation: header (rename, `CheckpointTag`, notes, watch, reimport, delete) and the tabs. |
+| `pages/evaluation/ProgressTab.jsx` · `ResultsTab.jsx` · `SamplesTab.jsx` · `BreakdownTab.jsx` · `PerformanceTab.jsx` · `LogTab.jsx` | Live task progress · scores with intervals · per-document samples · per-category breakdown and distributions · latency / tokens / duration · run log (tail + live lines). |
+| `pages/ImportJobs.jsx` | Admin: list and import evalkit job folders. |
+| `pages/Leaderboard.jsx` · `Compare.jsx` · `History.jsx` | Leaderboard · significance comparison · trends and regressions. |
+| `pages/ModelProgress.jsx` | Model progress: line chart, What changed, findings, score table, `CheckpointEditor`, AI panel, training overview. |
+| `pages/BenchmarkView.jsx` | One benchmark across models: chart, models table, findings, AI panel. |
+| `pages/ReferenceScores.jsx` | The four Reference pages: `ReferenceModelsPage`, `ReferenceScoresPage`, `ReferenceComparePage`, `ReferenceSourcesPage`. |
+| `pages/System.jsx` | Versions and paths, runtime card with warmup, admin `LlmCard`. |
+| `../scripts/i18n-check.mjs` | Checks translation coverage; see [Internationalization](#11g-internationalization). |
+
+---
+
+## 6. Architecture
+
+```text
+ Browser (React + antd)
+   │  REST /api/*                         ▲ Socket.IO (evaluation:update / :results / :deleted / :alert / :log, datasets:sync)
+   ▼                                      │
+ Express server (Node 22) ────────────────┘
+   ├─ routes/*  ──►  services/*  ──►  MongoDB 4.4 (Mongoose)
+   │
+   ├─ runner.js ── spawn ──► python -u -B server/python/run_evalkit.py <eval_project> run --model <yaml> --suite <yaml> ...
+   │                           │   (cwd = eval_project; stdout+stderr piped back line by line)
+   │                           ▼
+   │                         eval_project/main.py (evalkit + lm-eval) ──► job folder runtime/outputs/jobs/<job_id>/
+   │                                                                              │
+   └─ importer.js ◄──────────── reads result.json / samples.jsonl after each task ┘
+```
+
+* The server is the only thing that talks to MongoDB and to eval_project.
+* The client talks to the server: REST for data and actions, Socket.IO for live updates.
+* Python code runs only as child processes. Node never imports evalkit.
+* Every request passes `attachUser` → `requireUser` (except `/api/health` and `/api/auth`); every
+  data query is scoped with an access filter from `services/access.js`.
+
+---
+
+## 6a. Request flows
+
+Three walkthroughs through the layers, with the functions to set breakpoints in.
+
+### Start an evaluation
+
+1. **UI**: `pages/NewEvaluation.jsx` builds `{model, suite, name, notes, options, checkpoint, start}` and calls `api.post('/evaluations', body)` inside `useAction()`, then navigates to `/evaluations/:id`.
+2. **Route**: `POST /api/evaluations` (`routes/evaluations.js`): `usableModel()` (the user must see the model), suite lookup, `cleanOptions`, `cleanCheckpoint`, `Evaluation.create` with `owner` = user and `visibility` from the model; `prepareConfigs(ev, {dryRun: true})` validates without writing (on error the evaluation is deleted → 400); `emitEvaluation(id, 'evaluation:update')`; with `start` → `startEvaluation(id)`. Answers 201.
+3. **Runner**: `startEvaluation` validates again (dry run) and queues (`queued: true`) when the `active` map already holds `maxConcurrentRuns` runs, else `launch()`: `prepareConfigs` writes / reuses the YAML, `buildArgs`, `spawn(config.python, args, {cwd: eval_project})` running `python -u -B server/python/run_evalkit.py <project> run …`.
+4. **main.py**: evalkit logs `EVALKIT_PROGRESS {…}` lines and tqdm bars; writes `result.json` / `samples.jsonl` per task into the job folder.
+5. **Progress**: `lineSplitter` → `handleLine` (log file + `evaluation:log` to `eval:<id>`) → `parseProgressLine` → `handleEvent` updates `state.progress`; `scheduleSave` persists it and emits `evaluation:update`. A final `task_done` calls `queueImport` (chained per evaluation) → `importJobResults` with the `syntheticManifest` → `evaluation:results`.
+6. **Socket.IO → UI**: `emitEvaluation` sends to `users` (public) or `user:<owner>` (private). `EvaluationDetail.jsx` joins the log room with `useEvaluationRoom(id)` and patches its state in `useSocketEvent('evaluation:update' | 'evaluation:results')`; `LogTab` listens to `evaluation:log`.
+7. **Finish**: On exit `finish()` waits for `importChain`, imports the whole job, sets completed / error, emits, calls `notifyCheckpointChanges` (completed only; see [Checkpoint alerts](#checkpoint-alerts)) and `pump()` for the next queued evaluation.
+
+### Open Model progress
+
+1. **UI**: `pages/ModelProgress.jsx` reads `model` / `suite` from the URL. `useApi('/analysis/progress/models')` fills the picker; a first `useApi('/analysis/progress', {model, references: 'false'})` (the probe) yields the suites, the second `useApi('/analysis/progress', {model, suite})` the data. `useApi` keys on `[url, params, lang]`, so a language switch reloads.
+2. **Request**: `api.js` adds `X-UI-Lang: en|ja` (from `localStorage['eval-dashboard-lang']`).
+3. **Route**: `GET /api/analysis/progress` → `modelProgress(model, {scope: evaluationFilter(req.user), suite, withReferences})`.
+4. **Aggregation**: `services/progress.js`: `Evaluation.aggregate` counts completed evaluations per suite; `Evaluation.find` (heavy fields projected away) → `orderEvaluations`; `EntryResult.find` → one row per benchmark with values ×100 for proportions; core benchmarks, means, coverage.
+5. **Insights**: `modelInsights()` applies the rules; `referenceGaps()` (via `suggestModels` + `compareWithReferences`) adds behind / ahead findings. Each finding is built with `msg(key, vars)`.
+6. **Localization**: The route calls `localizeMessages(p.insights, requestLang(req))` (and for `references.insights`): `text` is replaced by the Japanese template filled with `vars`.
+7. **Render**: Charts via `<Chart>` with `theme.js` axes; findings via `InsightList`; `ProgressOverview` fetches `/analysis/progress/overview` on its own.
+
+### Analyze with AI
+
+1. **UI**: `AiPanel` (`components/analysisPanels.jsx`) loads `GET /api/analysis/llm` (is it `ready`?) and the history `GET /api/analysis/ai?scope&key&suite`. The button posts `{scope, key, suite, language: lang}` to `POST /api/analysis/ai`.
+2. **Route**: Validates `key`, clamps `scope` to model | benchmark and `language` to en | ja, calls `runAnalysis({…, evaluationScope: evaluationFilter(req.user)})`.
+3. **Report**: `services/aiAnalysis.js`: `modelProgress` or `benchmarkHistory` with the user's scope (404 when empty) → `modelReport` / `benchmarkReport` (English Markdown; the same text as `GET /api/analysis/report`) + the request and “Answer in <language>”.
+4. **LLM**: `llm.complete({system: SYSTEM, prompt})` → `completeAnthropic` or `completeOpenAi`; errors become HTTP 409 / 502 / 503 with a readable message.
+5. **Store**: `Insight.create({scope, key, suite, language, text, provider, model, usage, evaluationIds, user})`; the response is the document plus the prompt.
+6. **Show**: `AiPanel` reloads the history and selects the new document; `Markdown.jsx` renders it.
+
+---
+
+## 7. Integration with eval_project
+
+### Python bridges (`server/python/`)
+
+* **`_bootstrap.py`** puts `eval_project/src` on `sys.path` and sets `dont_write_bytecode`, so no
+  `__pycache__` appears in eval_project. When `EVALKIT_OUTPUT_DIR` is set, it patches
+  `evalkit.paths.OUTPUT_DIR`, `SCRATCH_ROOT` and `RUNS_DIR` *in that process only*.
+* **`run_evalkit.py`** applies the bootstrap and runs `main.py` with `runpy.run_path`. It accepts
+  exactly the same arguments as `main.py`.
+* **`export_catalog.py <project> <out.json> [--all]`** uses evalkit's data check and lm-eval's
+  TaskManager to list tasks, groups and tags that can run from local data. Output format:
+  `eval_dashboard.datasets/1`, written to `runtime/catalog/datasets.json`. Takes about 20-30 s.
+  * Leaves with check status *custom* (e.g. RULER) count as runnable when a project suite uses
+    them.
+  * An entry is *top level* when a suite uses it or it is not a child of any group.
+* **`inspect_dataset.py <project> <name>`** builds the leaf tasks of one dataset and prints JSON.
+
+`services/python.js` runs these with `PYTHON` and the right environment (`pythonEnv()`), and parses
+their JSON output (`runPythonJson()`).
+
+### Live progress: the EVALKIT_PROGRESS protocol
+
+evalkit's runner (`eval_project/src/evalkit/runner/progress.py`) logs one line per event:
+
+```text
+INFO evalkit.progress: EVALKIT_PROGRESS {"event": "task_done", "job_id": "...", "task": "gsm8k", "n_tasks": 11, "n_done": 7, "n_failed": 0, "remaining": [...], ...}
+```
+
+| Event | Meaning |
+|---|---|
+| `plan` | job id, job folder and the full task list (entry, request type, document count per task) |
+| `task_start` | a task begins |
+| `task_done` | a task finished. Its `status` is `done`, or `awaiting_sandbox` for EXEC tasks whose code is executed afterwards (a second `task_done` with `done` follows). |
+| `task_failed` | a task failed (error text included) |
+| `task_skip` | a task was already finished in an earlier attempt (Resume) |
+| `job_done` | the job ended (finished or failed) |
+
+`progressParser.js` handles three kinds of lines:
+
+* `parseProgressLine()` extracts these events;
+* `parseTqdm()` reads lm-eval's request progress bars (label, done/total, ETA). These give the
+  within-task progress;
+* `parseErrorLine()` picks up evalkit's `error: ...` lines.
+
+`lineSplitter()` splits on `\n`, `\r\n` *and* bare `\r`, which tqdm uses to redraw its bars.
+
+### Generated YAML (`yamlFiles.js`)
+
+`ensureYaml(kind, name, data, projectFile, { dryRun })` decides which YAML file a run uses:
+
+1. The profile or suite is turned into evalkit's YAML structure (`evalkitSchema.js` cleans it).
+2. **If the source is a project file and the data deep-equals it**, that file is used directly.
+3. Otherwise the target is `runtime/configs/<kind>/<name>__<sha12>.yaml`, named by a hash of the
+   content. If the file exists, it is reused ("identical file exists"). If not, it is written.
+4. `dryRun` only validates and computes the path. It is used when an evaluation is created, so
+   nothing is written before Start.
+
+---
+
+## 8. The evaluation lifecycle (runner)
+
+`services/runner.js` owns every `main.py` process. In-memory state lives in the `active` map,
+keyed by evaluation id.
+
+```text
+POST /evaluations (start=true) or /:id/start
+  └─ startEvaluation(ev)
+       ├─ prepareConfigs(ev, { dryRun: true })      validate early; nothing written
+       ├─ slots free?  ── no ──► queued = true (status stays pending)
+       └─ yes ─► launch(ev)
+                  ├─ prepareConfigs(ev)              write / reuse YAML; snapshot model + suite into ev
+                  ├─ buildArgs(ev)                   --model --suite --limit --sample --seed --tasks --exclude --judge ...
+                  ├─ spawn python -u -B run_evalkit.py <project> run ...   (cwd = eval_project)
+                  ├─ status = running, pid, command, logFile
+                  └─ stdout/stderr ─► lineSplitter ─► handleLine
+                                         ├─ append to runtime/logs/<id>.log, batch lines to room eval:<id>
+                                         ├─ EVALKIT_PROGRESS ─► handleEvent ─► ev.progress ─► evaluation:update
+                                         │        └─ task_done/done ─► queueImport(task)
+                                         ├─ tqdm ─► current task's request progress
+                                         └─ error / traceback ─► remembered for the final error message
+  child exit ─► finish(state, code)
+                 ├─ wait for queued imports, final import of the whole job
+                 ├─ status = completed (exit 0 and job not failed) | error (cancel / exit code / last error)
+                 └─ pump()  start the next queued evaluation
+```
+
+* **Cancel** (`cancelEvaluation`). For a running evaluation, it sets `cancelRequested` and kills
+  the process tree (`taskkill /T /F` on Windows), and `finish()` marks it *error: cancelled by the
+  user*. For a queued one, it clears `queued`.
+* **Resume.** Starts `main.py run --resume <jobId>` on the existing job. evalkit skips finished
+  tasks (`task_skip`) and reuses cached requests. `attempts` is incremented.
+* **Run again.** Creates a new evaluation with the same model, suite and options.
+* **Recovery** (`recover()`, at startup). For each evaluation still marked *running* (from a
+  server that stopped), it reads the job's `job.json`:
+  * the job is still running and the pid is alive → it is followed (`watch`);
+  * the job finished → *completed*;
+  * otherwise → *error* with "use Resume to continue".
+* **Follow / watch** (`watchTick`, every 20 s). Covers evaluations with `watch: true`: recovered
+  runs, and imported jobs where the user switched *follow* on. For these it reads `job.json`,
+  but **only** if its mtime changed *and* the file has then been quiet for 5 s. It updates
+  progress and imports newly finished tasks.
+
+### Why the runner never reads job.json of its own runs
+
+evalkit writes `job.json` atomically (`write tmp; os.replace(tmp, job.json)`). On Windows,
+`os.replace` fails with `PermissionError [WinError 5]` if any other process has `job.json` open at
+that moment, and evalkit then crashes. So:
+
+* while its own `main.py` is alive, the runner builds a **synthetic manifest** from the `plan` and
+  task events (`syntheticManifest(state)`) instead of reading `job.json`;
+* a task's files are imported only after its *final* `task_done` with status `done`;
+* external jobs are read only via the quiet-period-gated follow described above.
+
+Keep these rules when you touch the runner or the importer.
+
+---
+
+## 9. Results import
+
+`services/importer.js` turns a job folder into database records:
+
+* **`importTask(ev, task)`** reads `<job>/<task dir>/result.json` and streams `samples.jsonl` line
+  by line (files can be large):
+  * writes one `TaskResult` (all metrics, the headline metric chosen by `stats.choosePrimary`, and
+    per-task stats such as token counts, latency percentiles, request errors and unfinished
+    thinking);
+  * if `IMPORT_SAMPLES`, writes `Sample` records with text cut to `SAMPLE_TEXT_LIMIT`.
+* **`refreshEntries(ev)`** combines the leaf tasks of each suite entry into an `EntryResult`
+  (`stats.summarizeEntry`). It is marked `complete: false` while subtasks are missing.
+* **`refreshSummary(ev)`** writes the headline scores into `ev.summary`, for the lists.
+* **`importJobResults(ev, { force, tasks, manifest })`** imports every finished task (or the given
+  ones). Unchanged tasks are skipped unless `force`.
+* **`importJobFolder(dir)`** creates an `origin: 'imported'` evaluation from a job folder. It takes the
+  model, suite and options from the job's `job.json`. `fillTimesFromResults` reconstructs task
+  times for jobs whose `job.json` lacks them.
+* **`readFullSample(ev, task, docId)`** reads the untruncated line from `samples.jsonl` for the
+  Samples tab.
+
+---
+
+## 10. Data model (MongoDB)
+
+Schemas live in `server/src/models/`, one file per collection (`<Model>.js`, shared helpers in `_common.js`); `models/index.js` re-exports them. The collection names are Mongoose's plurals.
+
+| Model (collection) | Key fields |
+|---|---|
+| `User` (`users`) · `Session` (`sessions`) | `username` (unique, lowercase), `displayName`, `passwordHash`, `role` admin\|user, `lastLoginAt` · `tokenHash`, `user`, `expiresAt` (TTL), `userAgent` |
+| `ModelProfile` (`modelprofiles`) | `category` own\|reference, `reference` (family, size, kind of reference models), `name` (unique per category), `description`, `config` (evalkit keys), `source` `project`/`dashboard`/`reference`, `projectFile`, `modified`, `tags`, `owner`, `visibility` |
+| `Dataset` (`datasets`) | `name`, `kind`, `status`, `requestTypes`, `nDocs`, `nSubtasks`, `subtasks`, `family`, `datasetPath`, `license`, `topLevel`, `inSuites`, `description`, `source` (`catalog`, `json:<file>`, `upload`), `inspected`, `verified`, `detail`, `unavailableSubtasks`; inventory: `inventory` active\|pending (default pending), `inventoryReason` suite\|manual\|null, `activatedBy`, `activatedAt` |
+| `Suite` (`suites`) | `category` own\|reference, `reference`, `owner`, `name`, `description`, `priority`, `defaults`, `tasks[{name, num_fewshot, gen_kwargs, limit}]`, `exclude`, `source`, `modified` |
+| `Evaluation` (`evaluations`) | `name`, `modelName`, `suiteName`, snapshots of model and suite, `options`; `status` `pending|running|completed|error`, `queued`, `watch`, `cancelRequested`, `origin` `dashboard|imported|reference`; `jobId`, `jobDir`, `modelYaml`, `suiteYaml`, `command`, `pid`, `exitCode`, `error`, `logFile`, `attempts`; `progress{phase, jobStatus, nTasks, nDone, nFailed, current, remaining, tasks[...]}`; `summary`, `notes`, `startedAt`, `finishedAt`; `checkpoint{label, step}` (both default null; label ≤ 80 chars, step finite, cleaned by `cleanCheckpoint`); `owner`, `visibility` |
+| `TaskResult` (`taskresults`) | `evaluation`, `task`, `entry`, `rows` (metric × filter), `primary` (headline metric, value, stderr, n), `stats`; unique on (evaluation, task) |
+| `EntryResult` (`entryresults`) | `evaluation`, `entry`, `headline`, `metrics`, `complete`; unique on (evaluation, entry) |
+| `Sample` (`samples`) | `evaluation`, `task`, `docId`, `score`, `metrics`, `prompt`, `gold`, `outputs`, `extracted`, `options`, `tokens`, `latency`, `docMeta`; unique on (evaluation, task, docId) |
+| `Setting` (`settings`) | `key` (unique), `value` (Mixed), `updatedBy`. Today one key: `analysisLlm` (the analysis LLM config, never a key) |
+| `Insight` (`insights`) | `scope` model\|benchmark, `key`, `suite`, `language`, `text` (Markdown), `provider`, `model`, `usage`, `evaluationIds[]`, `user`; index `{scope, key, createdAt: -1}` |
+
+Deleting an evaluation deletes its `TaskResult`, `EntryResult` and `Sample` documents. It does not
+delete the job folder.
+
+---
+
+## 11. Statistics
+
+`services/stats.js`. Everything is unit-tested.
+
+* **`choosePrimary(rows, task)`** picks the headline metric and filter the way evalkit does
+  (`PRIMARY_METRICS` / `PRIMARY_FILTERS` order).
+* **`combine(parts)`** computes the size-weighted mean over subtasks:
+  * value = Σ(nᵢ/N)·vᵢ;
+  * SE = √Σ(nᵢ/N)²·SEᵢ²;
+  * only metrics that every finished subtask has are combined.
+* **95% interval** = value ± 1.96·SE.
+* **`summarizeEntry`** builds the `EntryResult` of one suite entry.
+* **`pairedDifference(valuesA, valuesB)`** compares two runs on the same documents, using the mean
+  of the per-document differences and its SE. For binary (0/1) outcomes the p-value comes from the
+  **exact McNemar** test (`mcnemarExact`).
+* **`unpairedDifference(a, seA, b, seB)`** uses a z-test from the two SEs.
+* **`holmAdjust(pValues)`** applies the Holm-Bonferroni correction over the benchmarks of one
+  comparison.
+* **`direction(result, higherIsBetter)`** classifies a difference as better, worse or same, for
+  metrics where higher or lower is better (e.g. perplexity).
+* **`wilson(k, n)`** gives Wilson intervals for category breakdowns.
+
+`analysis.compare` uses the paired test only when the headline metric matches the samples'
+primary metric and both runs have the same document ids. Otherwise it falls back to the unpaired
+test.
+
+---
+
+## 11a. Accounts and access control
+
+* **Accounts** (`services/auth.js`, `routes/auth.js`): `User` (username, displayName, scrypt
+  `passwordHash`, role `admin|user`) and `Session` (SHA-256 of a random 32-byte token, `expiresAt` with a
+  TTL index, 30 days). The browser holds the token in the httpOnly, SameSite=Lax cookie `evd_session`.
+  The first account becomes admin and adopts records that have no owner (dashboard models, suites,
+  evaluations; project profiles stay shared). Failed sign-ins are throttled per username and address.
+  No CORS headers: the API is same-origin only.
+* **Endpoints**: `GET /api/auth/me`, `POST /api/auth/signup | login | logout | password`. Everything else
+  under `/api` requires a session (`requireUser`); dataset sync/upload/edit, `jobs`, `jobs/import`,
+  `system/warmup`, project imports, `datasets/inventory/refresh`, reference imports / uploads / edits,
+  `PUT /analysis/llm` and `POST /analysis/llm/test` require an admin (`requireAdmin`); removing datasets
+  from the inventory (`POST /datasets/inventory {action: 'remove'}`) is checked inside the handler.
+* **Rules** (`services/access.js`): models have `owner` (null = shared) and `visibility`
+  (`public` default | `private`). Evaluations copy `owner` (creator) and `visibility` (from the model);
+  changing a model's visibility updates its evaluations. `evaluationFilter(user)` /
+  `modelFilter(user)` = public or own; every list, detail, result, sample, log, export and analysis query
+  goes through them (`visibleEvaluation`, `managedEvaluation`, `visibleModel`, `editableModel`). Hidden
+  items answer **404**, not 403, so their existence is not revealed.
+* **Live updates** (`socket.js`): the handshake authenticates with the cookie; sockets join `users` and
+  `user:<id>`. `emitEvaluation(id, …)` sends to `users` for public evaluations and to `user:<owner>` for
+  private ones (access cached per evaluation, cleared on visibility changes); `eval:<id>` log rooms are
+  joined only with view access.
+* **Client**: `auth.jsx` (`AuthProvider`, `RequireAuth`, sign-in / sign-up page, password dialog);
+  `api.js` raises `auth:expired` on 401; the socket connects only while signed in. List responses carry
+  `canEdit` / `canManage`, `mine`, `ownerName` so pages show only allowed actions.
+
+## 11b. Dataset verification
+
+`server/python/verify_datasets.py <eval_project> <out.json> [--workers 4]` builds **every** leaf task that
+has local files (or builds its own data) with lm-eval's TaskManager and evalkit's `inspect_task`, in
+worker processes with a per-task timeout, and records `ok` (with document count and request type) or the
+error. `export_catalog.py --verified <file>` uses it as the ground truth for "runnable" (evalkit's
+`datacheck` only checks that files exist). Results live in `runtime/catalog/verified.json`; the
+Datasets page's **Verify all** (`POST /api/datasets/sync {verify: true}`) re-runs it (~5 min for ~1,350
+tasks), plain **Sync** reuses it. Datasets carry `verified`, `detail` (why leaves cannot run) and
+`unavailableSubtasks`.
+
+## 11c. Reference scores (storage)
+
+Published scores of other models reuse the existing collections (`services/referenceStore.js`):
+
+| Concept | Stored as |
+|---|---|
+| source (report, leaderboard, upload) | `Suite` `{category: 'reference', name: <key>, reference: {title, url, notes, benchmarks: {name: {setting, evalkit: [...]}}}}`; entries = benchmarks |
+| reference model | `ModelProfile` `{category: 'reference', reference: {family, version, sizeB, activeB, kind, hfId}}` (not runnable) |
+| published scores | `Evaluation` `{origin: 'reference', status: 'completed'}` per (source, model) + `EntryResult` per benchmark, `headline.value` = score / 100 |
+
+`access.modelFilter` / `evaluationFilter` and the suite list exclude them, so the Configure, Evaluate and
+Analyze sections only show your own data; the frontend's **Reference** section (`pages/ReferenceScores.jsx`)
+shows them. Names are unique per category (`{category, name}` index). The former `referencesources`,
+`referencemodels`, `referencescores` collections are migrated and dropped at startup
+(`migrateLegacyReferences`).
+
+### Reference data: mappings, EvalPlus, standings
+
+* `evalkit` = the parts that make up "your" value; `evalkit_alt` = alternative part lists tried in
+  order (HumanEval → `humaneval`, else `humaneval_instruct`; MBPP 3-shot → `mbpp`, else
+  `mbpp_instruct`). `ourBenchmark()` also returns `uses` (the suite entries used).
+* Map only when the published setting matches the lm-eval task: `MAPPINGS` (by name) and
+  `SETTING_MAPPINGS` (name + setting regex) in `scripts/build-reference-tables.py`; tables from
+  `scripts/reference-sources/*.py` (Qwen2.5 / Qwen2.5-Coder reports, Llama 3.x, OLMo 2, SmolLM2, Phi,
+  Gemma 2, Mistral cards) follow the same rules. Numbers are always parsed from the source —
+  except the 2026 frontier launch tables (`scripts/reference-sources/frontier_2026.py`: Anthropic Fable
+  5.2 / Opus 5.5, OpenAI GPT-6 Astra, Google Gemini 4 Argon / Hydrogen), transcribed from the official pages'
+  text on 2026-12-01 because they have no parseable table; ambiguous and non-0-100 rows are left out.
+* Load `references/*.yaml` into a database without restarting: `npm --prefix server run refs:import
+  [-- --uri <mongodb uri>]` (`server/scripts/import-references.mjs` → `importDashboardReferences()`).
+* `docs/projects-lecture/build/sota.py` pools published scores per benchmark for the decks (own vendor's
+  value first) → `sota.json`, `frontier.json` (newest models × shared benchmarks).
+* `importEvalPlus()` downloads `https://evalplus.github.io/results.json` (source key `evalplus`;
+  HumanEval / HumanEval+ / MBPP / MBPP+); auto-imported once at start, or
+  `POST /api/references/import {kind: 'evalplus'}`.
+* `evaluationStandings(ev, {sources})` (`GET /api/references/standings`): sessions =
+  (source, benchmark) with `refs`, `ours` (incl. `uses`), plus `entries`, `sources`, `sourceInfo`,
+  model metadata. `pages/ReferenceStandings.jsx` groups sessions by `uses` (one row per benchmark of
+  your evaluation), pools models (one score per model, non-leaderboard sources first), ranks against
+  your value by each source's formula (`oursS`), applies filters, computes the Average and flags
+  rankings with fewer than 10 published models.
+
+## 11d. Dataset inventory
+
+The catalog lists everything eval_project could run; the **inventory** is the part the team works with. **Test suites are the source of truth** (`services/inventory.js`):
+
+| `inventory` | `inventoryReason` | Meaning | UI |
+|---|---|---|---|
+| `active` | `suite` | Used by at least one own suite (`category ≠ 'reference'`); `inSuites` lists them. | Datasets page, **In use** |
+| `active` | `manual` | Added by hand (`activatedBy`, `activatedAt`); stays active even when no suite uses it. | blue *added* tag |
+| `pending` | `null` | Everything else. | **Candidates**, *Add datasets* dialog |
+
+* `refreshInventory()` recomputes everything from `Suite.tasks[].name`: a bulk `$set {inventory: 'active', inSuites}` per used name (in chunks of 500), reason `suite` unless `manual`; unused non-manual datasets → `pending`, `inSuites: []`; unused manual ones stay active. Returns `{active, pending, usedBySuites, unknown}` (`unknown` = suite entries with no catalog entry).
+* It runs at server start (`index.js`, after `autoloadDatasets`) and after **every** successful non-GET request on `/api/suites` except `/preview` (a `res.on('finish')` middleware at the top of `routes/suites.js`), and on `POST /api/datasets/inventory/refresh` (admin, no UI button).
+* `addToInventory(names, user)` — `POST /api/datasets/inventory {names}`, any user — sets active + manual on non-active names; returns `{added}`.
+* `removeFromInventory(names)` — `POST /api/datasets/inventory {names, action: 'remove'}`, admin — sets pending except for names still in a suite; returns `{removed, keptBecauseUsed}`.
+* `GET /api/datasets?inventory=active|pending` filters (pending = `{$ne: 'active'}`); `GET /api/datasets/facets` returns `inventory: {active, pending}` counted over the whole catalog. The Overview counts (`services/analysis.js` `overview`) are `datasets` = active and `benchmarks` = pending and not unavailable.
+* The suite editor (`GET /api/datasets/options`) still offers the whole runnable catalog, so adding any dataset to a suite activates it.
+
+---
+
+## 11e. Training progress analysis
+
+`services/progress.js` powers Model progress, Benchmark view, the training overview and checkpoint alerts. All functions take a Mongo `scope` (normally `evaluationFilter(req.user)`) and only read **completed** evaluations.
+
+| Concept | Definition in the code |
+|---|---|
+| Order | `orderEvaluations`: by `checkpoint.step` when every evaluation has a numeric step, otherwise by date (`finishedAt \|\| startedAt \|\| createdAt`). |
+| Score | `EntryResult.headline.value`; proportions (`stats.isProportion(metric)`) ×100, standard errors likewise. Non-numeric headlines are skipped. |
+| Core benchmarks | Proportion benchmarks with a value in at least `ceil(n / 2)` of the `n` evaluations (`commonBenchmarks`). |
+| `meanCommon` · `meanAll` · `coverage` | Per evaluation: mean over the core benchmarks it has · mean over all its proportion benchmarks · (core benchmarks it has) / (all core benchmarks). |
+| Partial evaluation | `coverage < 0.5` (when there are core benchmarks). Excluded from `modelInsights` comparisons, the training overview and the default “What changed” pair. |
+| Significance | `compareScores(a, b)`: `sig = \|b − a\| > 1.96·√(se_a² + se_b²)`; without both SEs, `\|b − a\| ≥ 2`. Direction respects `higher_is_better`. (The client's What-changed chart uses the same formula but colours a bar by direction when there is no SE.) |
+
+#### `modelInsights(evaluations, benchmarks, common)`
+
+| `kind` | severity | Rule (over substantial evaluations, n of them) |
+|---|---|---|
+| `single` | info | n = 1. |
+| `overall` | good / warning / info | n ≥ 2: mean over the proportion benchmarks first and last share; good if Δ > 0.5, warning if Δ < −0.5. |
+| `partial` | info | Evaluations with coverage < 0.5 (names, first 4). |
+| `improved` / `regressed` | good / warning | Previous → latest, significant per benchmark; sorted by \|Δ\|; carry `benchmarks[]`. |
+| `past-best` | warning | Benchmark whose best evaluation is not the latest and is significantly better than the latest. |
+| `plateau` | info | n ≥ 3 and the last 3 `meanCommon` span < 1 point. |
+| `coverage` | info | Benchmarks with values earlier but none in the latest (first 8 listed). |
+| `weakest` | info | Latest has ≥ 4 higher-is-better proportion benchmarks: lowest 3, highest 2. |
+| `reference-behind` / `-ahead` | warning / good | `referenceGaps(latest substantial)`: `suggestModels(ev, {limit: 6})`, `compareWithReferences`; per benchmark ours − median of the published values; ≤ −3 behind, ≥ +3 ahead (top 5). Skipped with `references=false`. |
+
+#### `benchmarkHistory(entry)` and `benchmarkInsights`
+
+Per model: points ordered as above, `first`, `best` (direction-aware), `latest`, `change` = latest − first; models sorted by latest. Findings: `empty`, `leader`, `spread` (latest max − min), `improving` / `declining` (|change| ≥ 1, top 5), `noise` (`1.96 × mean SE` over all points), `saturated` (leader latest ≥ 90, higher is better).
+
+#### `progressOverview(scope, {limit: 60})`
+
+For each of up to 60 models from `progressModels` (most recently finished first): `modelProgress` on the most-used suite without references; substantial evaluations with a `meanCommon`; `first`, `best`, `latest`, `delta`, `trend[]`, and `state` = `single` (one) → `regressed` (a `regressed` finding) → `plateau` → `improving` (Δ > 0.5) → `declining` (Δ < −0.5) → `flat`. It calls `modelProgress` once or twice per model — fine for tens of models, the first thing to cache if it gets slow.
+
+### Checkpoint alerts
+
+1. **Trigger**: `runner.finish()` with status `completed` → `notifyCheckpointChanges(id)` (dynamic import of `progress.js`, errors only logged). Only for runs the dashboard started — not for imported or followed jobs.
+2. **Compare**: `checkpointAlert(id)`: skips non-completed and `origin: 'reference'`; scope = what the evaluation's audience can see (owner only for private, public otherwise); `modelProgress(model, {suite: same suite})`; the evaluation's predecessor in training order; significant changes per benchmark. `null` if it is the first or nothing changed.
+3. **Payload**: `{_id, name, model, suite, label, previous: {_id, label}, meanFrom, meanTo, regressed: [{entry, from, to, better}], improved: […]}` — structured, so the browser words it in its language.
+4. **Emit**: `emitEvaluation(id, 'evaluation:alert', alert)`: only users who can see the evaluation receive it.
+5. **Show**: `App.jsx` `useSocketEvent('evaluation:alert')` → antd `notification.warning` (`duration: 0`) when `regressed` is non-empty, else `notification.success` (8 s), with a button to `/analysis/progress?model=&suite=`.
+
+`GET /api/analysis/progress/alert/:id` returns the same object (or `null`) for an evaluation the user can see — handy for testing the rule without running anything.
+
+---
+
+## 11f. Analysis LLM
+
+`services/llm.js` wraps one optional, stronger model used by [AI analysis](#analyze-with-ai). Its config is a single `Setting` document, `key: 'analysisLlm'`, edited on the System page (`LlmCard` in `pages/System.jsx`).
+
+| Field | Default | `cleanLlmConfig` rule |
+|---|---|---|
+| `enabled` | `false` | Boolean. |
+| `provider` | `'anthropic'` | `anthropic` \| `openai`. |
+| `model` | `'claude-opus-5-5'` | Required, trimmed. |
+| `baseUrl` | `''` | Trimmed; for `openai` must start with `http(s)://`. |
+| `apiKeyEnv` | `'ANTHROPIC_API_KEY'` | Must match `^[A-Za-z_][A-Za-z0-9_]*$` (or be empty). |
+| `effort` | `'high'` | `low \| medium \| high \| xhigh \| max` (Anthropic `output_config.effort`). |
+| `maxTokens` | `16000` | Clamped to 256–64000. |
+| `temperature` | `0.2` | Clamped to 0–2 (OpenAI-compatible only). |
+| `timeoutS` | `300` | Clamped to 10–1800. |
+
+#### anthropic
+
+`new Anthropic({apiKey: process.env[apiKeyEnv], baseURL?, timeout, maxRetries: 2})`; `messages.create` with `thinking: {type: 'adaptive'}` and `output_config: {effort}`. For models in `FALLBACK_MODELS` (claude-fable-5-2, claude-fable-5-1, claude-opus-5-5, claude-opus-5, claude-sonnet-5-5) it uses `beta.messages.create` with `betas: ['server-side-fallback-2026-07-01']` and `fallbacks: 'default'`. Only `text` blocks are returned; `stop_reason: 'refusal'` → error; `max_tokens` → `truncated`. Without a key in the named variable the SDK resolves credentials itself.
+
+#### openai
+
+`POST {baseUrl}/chat/completions` with `{model, max_tokens, temperature, messages: [system, user]}`, `Authorization: Bearer` only if the variable is set, `AbortSignal.timeout`. `<think>…</think>` is stripped (reasoning models on vLLM); `finish_reason: 'length'` → `truncated`.
+
+| Error | HTTP |
+|---|---|
+| Not enabled; OpenAI-compatible without base URL | 409 |
+| Anthropic `AuthenticationError` (message names the variable), `NotFoundError` (model), `BadRequestError`, other `APIError`, network; OpenAI-compatible non-2xx / unreachable / empty text; refusal; no text | 502 |
+| Anthropic `RateLimitError` | 503 |
+| Invalid settings (`cleanLlmConfig`) | 400 |
+
+---
+
+## 11g. Internationalization
+
+English is the source language; Japanese is the second. **The English text is the key.**
+
+| Piece | Role |
+|---|---|
+| `client/src/i18n.jsx` | `I18nProvider` holds `lang`; initial value from `localStorage['eval-dashboard-lang']`, else `navigator.language` starting with `ja` → `ja`, else `en`. Sets `dayjs.locale` and `<html lang>`. `useI18n()` → `{t, lang, setLang}`; `LANGUAGES` drives both language menus. |
+| `t(key, vars)` | Dictionary lookup (missing → the key itself), then `{name}` placeholders. If any value is a React element the result is an array of fragments, so links can sit inside a sentence in any word order. |
+| `tk(key)` | Identity function marking module-level constants (menu items, option lists) for the checker; translate with `t(value)` when rendering. |
+| `client/src/i18n/ja.js` | `{...shell, ...configure, ...evaluate, ...analysis, ...reference}` from `i18n/ja/*.js` (later wins). |
+| `App.jsx` | antd `ConfigProvider locale={lang === 'ja' ? jaJP : enUS}` and a Japanese font stack. |
+| `client/src/api.js` | Header `X-UI-Lang` on every request; `useApi` includes `lang` in its cache key, so data reloads on a switch. |
+| `server/src/services/messages.js` | `msg(key, vars)` → `{text, key, vars}` (English text filled in); `requestLang(req)` (header, then `?lang=`, default en); `localizeMessages(list, lang)` at the route edge; `JA` templates; `dictionaryProblems()` checks placeholders. |
+| `client/scripts/i18n-check.mjs` | Scans `src/**/*.{js,jsx,ts,tsx}` (not `i18n/`, not `i18n.jsx`) for literal `t('…')` / `tk('…')` keys; reports missing translations by file, placeholder mismatches, conflicting translations of one key across area files, and with `--unused` dictionary keys no file uses. `npm run i18n:check` = `--strict` (exit 1 on any problem). |
+
+Not translated on purpose: server error messages (`httpError` texts), names, logs, and the AI report input (the LLM is told the answer language instead).
+
+---
+
+## 12. REST API and Socket.IO
+
+All endpoints are under `/api`. Errors are returned as `{ "error": "message" }` with an HTTP status
+(`routes/util.js`: `httpError`, `errorHandler`). Async handlers are wrapped with `ah()`.
+
+```text
+GET    /api/system                              versions, paths, python check, last runtime warmup
+POST   /api/system/warmup                       run the runtime warmup again
+
+GET    /api/models            POST /api/models            GET|PUT|DELETE /api/models/:id
+GET    /api/models/meta       POST /api/models/preview    POST /api/models/import-project
+POST   /api/models/:id/duplicate | /:id/reset | /:id/check
+
+GET    /api/datasets?kind&status&family&requestType&suite&topLevel&inventory=active|pending&source&q
+GET    /api/datasets/options | /facets (incl. inventory {active, pending}) | /sync
+POST   /api/datasets/upload {filename, payload, addToInventory?}   admin: merge a dataset JSON, save it to DATASET_JSON_DIR, add to inventory -> {loaded, file, names, addedToInventory, unverified}
+POST   /api/datasets/sync {verify?} | /upload                 (admin)
+POST   /api/datasets/inventory {names, action?}               add (any user) / action 'remove' (admin)
+POST   /api/datasets/inventory/refresh                        (admin) recompute from the suites
+GET|PUT|DELETE /api/datasets/:name                POST /api/datasets/:name/inspect
+
+GET    /api/suites            POST /api/suites            GET|PUT|DELETE /api/suites/:id
+POST   /api/suites/preview | /import-project | /:id/duplicate | /:id/reset
+
+GET    /api/evaluations       POST /api/evaluations {model, suite, name, options, notes, checkpoint: {label, step}, start}
+GET|PATCH|DELETE /api/evaluations/:id                 PATCH {name?, notes?, checkpoint?, options? (pending only)}
+POST   /api/evaluations/:id/start | /resume | /cancel | /rerun | /reimport | /watch {watch}
+POST   /api/evaluations/:id/exclude {entries, reason?} | /restore {entries}   remove wrong benchmark results (Evaluation.excludedEntries; importer skips them) / bring them back from the job folder
+GET    /api/evaluations/:id/log | /yaml | /results | /tasks/:task | /samples | /samples/:task/:docId/full
+GET    /api/evaluations/:id/export?format=csv|json
+GET    /api/evaluations/jobs                     POST /api/evaluations/jobs/import {jobIds, force}
+
+GET    /api/analysis/overview | /leaderboard | /compare?ids= | /history?model= | /breakdown/fields
+GET    /api/analysis/breakdown | /distribution | /references | /reference
+
+GET    /api/analysis/progress/models                         models with completed evaluations
+GET    /api/analysis/progress?model=&suite=&references=false modelProgress (findings localized)
+GET    /api/analysis/progress/overview                       training overview rows
+GET    /api/analysis/progress/alert/:id                      checkpoint alert of one evaluation, or null
+GET    /api/analysis/benchmarks | /benchmark?entry=          benchmark list | benchmarkHistory
+GET    /api/analysis/llm                                     LLM status (full config for admins only)
+PUT    /api/analysis/llm             POST /api/analysis/llm/test          (admin)
+GET    /api/analysis/report?scope=model|benchmark&key=&suite=   factual report (text/markdown)
+GET    /api/analysis/ai?scope=&key=&suite=                   up to 10 stored Insights, visibility-filtered
+POST   /api/analysis/ai {scope, key, suite?, language}      run an AI analysis
+
+GET    /api/references/sources | /families | /table?source= | /models | /models/:name | /scores
+GET    /api/references/compare?evaluations=&models=&sources= | /suggest?evaluation= | /import
+GET    /api/references/standings?evaluation=&sources=   one evaluation ranked among all published models per benchmark + average (evaluationStandings)
+POST   /api/references/import {kind} | /upload | /scores      (admin)
+PUT    /api/references/sources/:key/benchmarks/:benchmark     (admin)
+DELETE /api/references/sources/:key                           (admin)
+```
+
+Socket.IO (`server/src/socket.js`; client hooks in `client/src/socket.js`):
+
+| Event | Room | Payload |
+|---|---|---|
+| `evaluation:update` | who can see it* | the evaluation's status and progress |
+| `evaluation:results` | who can see it* | `{ _id, task, entry, summary }`: a task of an evaluation was imported |
+| `evaluation:deleted` | who can see it* | the evaluation was deleted |
+| `evaluation:alert` | who can see it* | checkpoint alert (see [Training progress analysis](#11e-training-progress-analysis)) |
+| `evaluation:log` | `eval:<id>` | `{ id, lines }`, batched log lines |
+| `datasets:sync` | all clients | the dataset catalog was reloaded |
+
+\* `emitEvaluation()`: room `users` for public evaluations, `user:<owner>` for private ones.
+The client joins `eval:<id>` with `useEvaluationRoom(id)` (`eval:join` / `eval:leave`) while an
+evaluation page is open.
+
+---
+
+## 13. Frontend
+
+* **Data loading:** `useApi(url, params, deps)` returns `{ data, loading, error, reload, setData }`.
+  `useAction()` runs an action and shows a success or error message. `api.get/post/put/patch/del`
+  in `api.js` wraps fetch and throws on non-2xx with the server's `error` text.
+* **Live updates:** `useSocketEvent('evaluation:update', handler)` patches the data in place. Pages
+  never poll.
+* **Pages:** one file per route in `pages/`, registered in `App.jsx` (`MENU` plus `<Routes>`).
+  The evaluation tabs are in `pages/evaluation/*Tab.jsx`.
+* **Charts:** always use `<Chart option={...} />` from `components/common.jsx`. It merges the
+  theme's base option (fonts, grid, tooltip, legend) and follows light and dark mode. Builders for
+  the recurring forms are in `components/charts.js` (`ciBars`, `dotCi`, `forest`, `chartHeight`).
+* **Colours:** take them from `theme.js` (`PALETTE[mode]`):
+  * categorical colours are assigned in fixed order and stay with the series (History keeps a
+    persistent slot per line);
+  * magnitudes use the sequential ramp (`seqCell`, the leaderboard shading);
+  * good/critical status colours are only used for status.
+
+  Don't hard-code hex values in pages.
+* **Shared UI:** `StatusTag`, `Visibility`, `TaskStatus`, `EvalProgress`, `RequestTypes`, `JsonInput`,
+  `CodeBlock`, `PageTitle`, `useColumnPager` / `ColumnPager` in `components/common.jsx`; analysis
+  building blocks `InsightList` and `AiPanel` (`components/analysisPanels.jsx`), `ProgressOverview`,
+  `Markdown`.
+* **Texts:** every visible text goes through `t()` from `useI18n()`; see
+  [Internationalization](#11g-internationalization).
+
+---
+
+## 14. Runtime folder and warmup
+
+`runtime/` (or `RUNTIME_DIR`) holds everything generated:
+
+```text
+runtime/
+├─ mongo/data, mongo/mongod.log      MongoDB
+├─ configs/models, configs/suites    generated YAML (<name>__<sha12>.yaml)
+├─ logs/<evaluationId>.log           run logs
+├─ outputs/jobs/<job_id>/            evalkit job folders of dashboard runs (default EVALKIT_OUTPUT_DIR)
+└─ catalog/datasets.json             exported dataset catalog
+```
+
+`services/runtime.js`, `warmupRuntime({ cfg, root, log, strict })`:
+
+1. creates every folder of `runtimeLayout(cfg)`, but only inside eval_dashboard. Folders elsewhere
+   are only checked;
+2. writes and deletes a probe file in each one to prove it is writable;
+3. removes stale probe files, and `*.tmp` files older than 1 h in the dashboard's own folders
+   (never in `mongo/data` or the jobs folder);
+4. warns when less than 5 GB is free, or when `main.py` is missing.
+
+It runs:
+
+* at server start, before MongoDB. With `strict`, an unusable required folder stops startup;
+* in `start-mongo.ps1` before mongod;
+* via `npm run warmup` or `node server/src/warmup.js --json`;
+* from `POST /api/system/warmup` (the System page).
+
+`lastWarmup()` is included in `GET /api/system`.
+
+Deleting `runtime/` resets the dashboard completely (database, logs, generated files, dashboard
+job outputs). The next start recreates the folders and re-imports the project configs.
+
+---
+
+## 15. Testing
+
+```powershell
+npm --prefix server test           # node --test test/core.test.js  (13 tests)
+npm --prefix client run i18n:check # translations: missing keys, placeholders, conflicts (exit 1 on a problem)
+npm --prefix client run build      # the client compiles (Vite)
+```
+
+`server/test/core.test.js` holds 13 `node:test` tests:
+
+| # | Test | Covers |
+|---|---|---|
+| 1–3 | progress events · tqdm bars and errors · `\n` / `\r\n` / `\r` splitting | `progressParser.js` |
+| 4–6 | headline metric · size-weighted entry score · paired McNemar and unpaired tests | `stats.js` |
+| 7 | model and suite validation mirror evalkit | `evalkitSchema.js`, `yamlFiles.js` |
+| 8 | runtime warmup creates, probes and cleans | `runtime.js` |
+| 9 | passwords are salted scrypt hashes | `services/auth.js` |
+| 10 | access rules for public / private models and evaluations | `access.js` |
+| 11 | analysis LLM, both providers, against a local fake HTTP server | `llm.js` |
+| 12 | progress insights: improved, regressed, past-best, plateau | `progress.js` |
+| 13 | Japanese server templates keep placeholders; findings are localized | `messages.js` |
+
+Rules:
+
+* Tests must not need MongoDB, Python or eval_project. Keep pure logic in separate functions so it
+  can be tested without them.
+* **Temporary files go inside eval_dashboard** (e.g. `runtime/.warmup-test-<pid>`) and are removed
+  in `finally`. Do not use `os.tmpdir()`.
+* On Windows, point `node --test` at the file. A folder argument doesn't work there.
+
+### End-to-end check without a GPU
+
+Use evalkit's mock model: New evaluation → model `mock`, suite `smoke`, partial with 3 documents,
+**Start the mock vLLM server**. Check that:
+
+* the status goes pending → in progress → completed;
+* progress events arrive live;
+* results and samples appear.
+
+Run it twice: the second run's log must say "identical file exists" for both YAML files.
+
+---
+
+## 15a. Conventions
+
+| Area | Rule |
+|---|---|
+| Files and folders | Write only inside `D:\cosmos\eval_dashboard` (code, tests, temporary files). `D:\cosmos\eval_project` is read-only: read its configs / data / job folders, run its `main.py`, never edit it. |
+| Collections | One Mongoose model per file in `server/src/models/`, re-exported from `models/index.js`. Import models only from `models/index.js`. |
+| Reference data | Published scores are `Suite` / `ModelProfile` with `category: 'reference'` and `Evaluation` with `origin: 'reference'`; only `referenceStore.js` writes them. New queries over own data must use `modelFilter` / `evaluationFilter` (they exclude reference data) or filter `category` themselves, as `refreshInventory` does. |
+| Access | Every list query goes through an access filter; single items through `visibleEvaluation` / `visibleModel` (404) or `managedEvaluation` / `editableModel` (403). Admin-only endpoints use `requireAdmin`; the client's `admin: true` menu flag is cosmetic. |
+| Errors | Wrap async handlers in `ah()`; throw `httpError(status, 'english message')`. Server messages stay English. |
+| Texts | English source text as the key: `t('Evaluations')`, `t('{n} models', { n })`; module-level constants with `tk()`. Add the Japanese text in the right `i18n/ja/<area>.js`. Server findings via `msg()`. |
+| No horizontal scroll | `styles.css` forbids horizontal table scrolling. Hide less important columns with antd `responsive: ['lg']` etc.; page wide matrices with `useColumnPager(total, {reserve, colWidth})` + `<ColumnPager pager={pager} noun={…} />` (wrap the table in `<div ref={pager.ref}>` and slice `pager.start..pager.end`); cut long text with `className="clamp-2"`; let ids wrap (`overflowWrap: 'anywhere'`). |
+| Colours | Charts and heat cells use tokens from `theme.js` (`useThemeMode()`): series colours by entity in a fixed order, `seqCell` for magnitudes, `status.*` only for good / bad. No hex values in pages. |
+| Modals | Width `Math.min(<px>, window.innerWidth - 32)` so they fit on phones. |
+| Data loading | `useApi` for reads, `useAction` for writes with a message; live data via `useSocketEvent`, never polling. |
+| Tests | Pure logic in exported functions, tested in `server/test/core.test.js` without MongoDB, Python or the network (use local fake servers as the LLM test does). |
+
+---
+
+## 16. How-to recipes
+
+### Add a page and a menu item
+
+`client/src/pages/MyView.jsx`:
+
+```js
+import { Card } from 'antd';
+import { PageTitle, useApi } from '../components/common.jsx';
+import { useI18n } from '../i18n.jsx';
+
+export default function MyView() {
+  const { t } = useI18n();
+  const { data, loading } = useApi('/analysis/my-view', { suite: 'smoke' });
+  return (
+    <>
+      <PageTitle title={t('My view')} sub={t('What this page is for')} />
+      <Card size="small" loading={loading}>{data?.length ?? 0}</Card>
+    </>
+  );
+}
+```
+
+`client/src/App.jsx`:
+
+```js
+import MyView from './pages/MyView.jsx';
+// MENU, inside the Analyze group's children (add admin: true to hide it from non-admins):
+{ key: '/analysis/my-view', icon: <BarChartOutlined />, label: tk('My view') },
+// selectedKey(): add '/analysis/my-view' to the keys array so the menu item is highlighted
+// <Routes>:
+<Route path="/analysis/my-view" element={<MyView />} />
+```
+
+Then add `'My view'` to `i18n/ja/shell.js` (menu) and the page texts to `i18n/ja/analysis.js`, and run `npm run i18n:check` in `client/`.
+
+### Add an API route with access control
+
+`server/src/routes/analysis.js`:
+
+```js
+import { Evaluation } from '../models/index.js';
+import { evaluationFilter, managedEvaluation, visibleEvaluation } from '../services/access.js';
+import { requireAdmin } from '../services/auth.js';
+
+// a list: always combine the user's scope with your own conditions
+router.get('/my-view', ah(async (req, res) => {
+  if (!req.query.suite) throw httpError(400, 'suite is required');
+  const evs = await Evaluation.find({ $and: [evaluationFilter(req.user), { suiteName: req.query.suite, status: 'completed' }] },
+    { name: 1, modelName: 1, summary: 1 }).lean();
+  res.json(evs);
+}));
+// one item the user must be able to see (404 otherwise)
+router.get('/my-view/:id', ah(async (req, res) => res.json(await visibleEvaluation(req.params.id, req.user))));
+// a change: owner (or admin for public items), 403 otherwise
+router.post('/my-view/:id/flag', ah(async (req, res) => {
+  const ev = await managedEvaluation(req.params.id, req.user);
+  /* … */ await ev.save(); res.json(ev);
+}));
+// administrators only
+router.post('/my-view/rebuild', requireAdmin, ah(async (_req, res) => res.json({ ok: true })));
+```
+
+A new router file (`routes/myThing.js`, `export default router`) is mounted in `app.js` next to the others — after `app.use('/api', requireUser)` and before the `/api` 404 handler: `app.use('/api/my-thing', myThingRoutes);`. For models use `modelFilter` / `visibleModel` / `editableModel`. Add the endpoint to [REST API](#12-rest-api-and-socketio).
+
+### Add a Mongoose collection
+
+`server/src/models/Bookmark.js`:
+
+```js
+// Collection `bookmarks`: evaluations a user pinned.
+import mongoose, { Schema } from './_common.js';
+
+const bookmarkSchema = new Schema({
+  user: { type: Schema.Types.ObjectId, ref: 'User', required: true, index: true },
+  evaluation: { type: Schema.Types.ObjectId, ref: 'Evaluation', required: true },
+  note: { type: String, default: '' },
+}, { timestamps: true });
+bookmarkSchema.index({ user: 1, evaluation: 1 }, { unique: true });
+
+export const Bookmark = mongoose.model('Bookmark', bookmarkSchema);
+export default Bookmark;
+```
+
+`server/src/models/index.js`:
+
+```js
+export { Bookmark } from './Bookmark.js';
+```
+
+If documents point at evaluations, decide what happens on delete (the evaluation `DELETE` handler in `routes/evaluations.js` removes TaskResult / EntryResult / Sample) and whether reads must be visibility-filtered (as `GET /api/analysis/ai` does for Insights). Document the collection under [Data model](#10-data-model-mongodb).
+
+### Add a finding rule
+
+1. **Rule**: In `modelInsights()` or `benchmarkInsights()` (`services/progress.js`) push an object built with `msg()`: the English template is the key, values go into `vars`.
+2. **Japanese**: Add the template with the *same placeholders* to `JA` in `services/messages.js`.
+3. **Route**: Nothing to do if it is in `insights`: the progress routes already call `localizeMessages`. A new list needs `localizeMessages(list, requestLang(req))`.
+4. **Test**: Extend the progress-insights test with data that triggers it; the messages test fails on placeholder mismatches.
+
+`server/src/services/progress.js · modelInsights(), inside the if (n >= 2) block`:
+
+```js
+if ( last.nBenchmarks < first.nBenchmarks) {
+  out.push({ kind: 'shrinking', severity: 'info',
+    ...msg('The latest evaluation has {now} benchmarks, the first had {then}.', { now: last.nBenchmarks, then: first.nBenchmarks }) });
+}
+```
+
+`server/src/services/messages.js · JA`:
+
+```js
+'The latest evaluation has {now} benchmarks, the first had {then}.':
+  '最新の評価のベンチマークは {now} 個で、最初の評価は {then} 個でした。',
+```
+
+`server/test/core.test.js`:
+
+```js
+assert.ok(ins.some((i) => i.kind === 'shrinking'));
+```
+
+The browser only shows `severity` (icon) and `text`; keep `kind` stable — `progressOverview` derives states from kinds (`regressed`, `plateau`), and the AI report lists every finding.
+
+### Add a UI text or a translation
+
+1. **Write English**: In the component: `const { t } = useI18n();` then `t('Save checkpoint')`, with placeholders `t('{n} evaluations', { n })`. A link inside a sentence: `t('Imported evaluations appear under {page}.', { page: <Link to="/evaluations">{t('Evaluations')}</Link> })`. Outside components (constants): `tk('Save checkpoint')`, rendered with `t(value)`.
+2. **Find gaps**: `cd client; npm run i18n:check` lists the new key under its file.
+3. **Translate**: Add `'Save checkpoint': 'チェックポイントを保存',` to the area file: `shell.js` (shell, sign-in, shared components), `configure.js`, `evaluate.js`, `analysis.js` or `reference.js`. Keep every `{placeholder}`. If the key already exists in another area file, reuse the same translation (otherwise the checker reports a conflict).
+4. **Check**: `npm run i18n:check` must end with `0 missing, 0 placeholder mismatches, 0 conflicts`; `node scripts/i18n-check.mjs --unused` finds keys you removed from the code.
+
+### Add a language
+
+Example: Korean (`ko`).
+
+1. **Dictionaries**: Copy `client/src/i18n/ja/` to `i18n/ko/`, translate the values, and create `i18n/ko.js` like `ja.js`.
+2. **Register**: In `i18n.jsx`: `import ko from './i18n/ko.js'`, `import 'dayjs/locale/ko'`, `DICTS = { en: {}, ja, ko }`, `LANGUAGES.push({ value: 'ko', label: '한국어' })`; in `initialLang()` accept `'ko'` from storage and the browser; in the provider's effect set `dayjs.locale(lang)`.
+3. **antd**: In `App.jsx` import `koKR` from `antd/locale/ko_KR` and choose it in `ConfigProvider locale`.
+4. **Server**: In `services/messages.js` add a `KO` dictionary, `DICTS = { ja: JA, ko: KO }` and `'ko'` to `LANGS`. In `routes/analysis.js` `POST /ai` accepts only `['en', 'ja']`: add `'ko'`, and add `ko: 'Korean (한국어)'` to `LANG` in `services/aiAnalysis.js`.
+5. **Checker**: `scripts/i18n-check.mjs` reads `src/i18n/ja.js` and `src/i18n/ja/` only: parameterise the language (e.g. `--lang ko`) or copy it.
+6. **Test**: `dictionaryProblems()` already checks every dictionary in `DICTS`; run `npm test`.
+
+### Add a chart that follows the theme
+
+`a page component`:
+
+```js
+import { Chart } from '../components/common.jsx';
+import { categoryAxis, useThemeMode, valueAxis } from '../theme.js';
+
+const { tokens } = useThemeMode();               // light / dark tokens, re-renders on a theme switch
+const names = [...rows.map((r) => r.model)].sort(); // fixed order → stable colour per entity
+const option = {
+  grid: { left: 24, right: 24, top: 40, bottom: 44, containLabel: true },
+  tooltip: { trigger: 'axis' },
+  xAxis: categoryAxis(tokens, rows.map((r) => r.model)),
+  yAxis: valueAxis(tokens, { name: t('score'), scale: true }),
+  series: [{ type: 'bar', data: rows.map((r) => ({ value: r.score,
+    itemStyle: { color: tokens.series[names.indexOf(r.model) % tokens.series.length] } })) }],
+};
+return <Chart option={option} height={320} />;
+```
+
+`<Chart>` merges `baseOption(tokens)` (text colours, tooltip, legend); pass `legend: false` to hide the legend. Use `tokens.status.good` / `critical` only for better / worse and `tokens.muted` for “no signal”, `seqCell(tokens, 0..1, mode)` for heat cells, and the builders in `components/charts.js` for intervals.
+
+### Add an LLM provider
+
+1. **Config**: In `services/llm.js` add the name to the provider list in `cleanLlmConfig` (e.g. `['anthropic', 'openai', 'myapi']`) and any new field to `LLM_DEFAULTS` with validation.
+2. **Call**: Write `completeMyApi(cfg, system, prompt)` returning `{text, model, provider, usage, truncated}`; read the key only via `process.env[cfg.apiKeyEnv]`; throw `Object.assign(new Error('readable message'), { status: 502 })` on errors. Dispatch to it in `complete()`.
+3. **Ready**: Adjust `llmStatus().ready` if the provider needs a base URL or similar.
+4. **UI**: Add the option to the Provider `Select` in `LlmCard` (`pages/System.jsx`), show provider-specific fields like `effort` / `temperature`, translate the labels.
+5. **Test**: Extend the analysis-LLM test with a local fake server for the new endpoint.
+
+---
+
+## 16a. More extension points
+
+### Support a new model or suite key from evalkit
+
+1. Add the key to `MODEL_KEYS` (or the suite equivalent) in `services/evalkitSchema.js`, with its
+   validation in `validateModelConfig` / `validateSuite`.
+2. Add the form field in `client/src/pages/Models.jsx` (or `SuiteEditor.jsx`). The YAML preview
+   picks it up automatically.
+3. Add a unit test for the validation.
+
+### Add a new `main.py run` option
+
+1. Add the field to `client/src/pages/NewEvaluation.jsx` (stored in `options`).
+2. Map it to the CLI flag in `buildArgs()` in `services/runner.js`.
+3. Show it in the Configuration tab if it is useful to see later.
+
+### Add an analysis view
+
+1. Add a function to `services/analysis.js`. Reuse `stats.js` for intervals and tests.
+2. Expose it in `routes/analysis.js`.
+3. Create `client/src/pages/MyView.jsx`. Load data with `useApi` and draw with `<Chart>` and
+   `components/charts.js`.
+4. Register the route and menu item in `App.jsx`.
+
+### Add a new progress event
+
+1. If evalkit emits a new `EVALKIT_PROGRESS` event, handle it in `handleEvent()`
+   (`services/runner.js`).
+2. Extend `progress` in the `Evaluation` schema if new state must be stored.
+3. Show it in `pages/evaluation/ProgressTab.jsx`.
+4. Add a parser test with a real log line.
+
+### Add a dataset source
+
+`services/datasets.js` → `loadDatasets()` merges sources:
+
+* the catalog export replaces the catalog;
+* the other sources add or enrich entries.
+
+Add your loader there and normalise its entries with `normalizeDataset()`.
+
+---
+
+## 17. Pitfalls
+
+* **Never open `job.json` of a running evalkit job casually** (see section 8). That includes
+  editors and scripts.
+* **`python -u -B`:** `-u` keeps output unbuffered, which live progress depends on. `-B` stops
+  `__pycache__` from being written into eval_project.
+* **Running CLI jobs** in eval_project's `outputs/jobs` show up in Import jobs. Import them after
+  they finish.
+* **Long-running imports:** a large job (150k+ samples) takes tens of seconds to import. Imports
+  are queued per evaluation (`importChain`), so don't call `importTask` concurrently for the same
+  evaluation.
+* **Port 4000 in use:** another server (or the debugger) is running. Only one can listen.
+* **Chat endpoints** can't run LL/PPL tasks. evalkit rejects them, and the error appears as the
+  evaluation's error.
+* **The client bundle** is large because of antd and ECharts. That's expected for a local tool.
+  Code-split pages if it becomes a problem.
+* **Suite writes recompute the dataset inventory** through the middleware in `routes/suites.js`.
+  Writing suites directly in MongoDB bypasses it: restart the server or call
+  `POST /api/datasets/inventory/refresh`.
+* **Findings must be built with `msg()`**, otherwise they are never translated.
+* **Insights outlive their evaluations:** deleting an evaluation does not delete Insights based on it;
+  `GET /api/analysis/ai` then hides them.
+* **The LLM key is read per request** from `process.env`, but `.env` is loaded once at start:
+  restart the server after adding the key.
+
+
+---
+
+## Training report, Settings, paging, dossiers
+
+* **Training report** - `server/src/services/trainingReport.js` (`factualReport`, `buildTrainingReport`),
+  `POST/GET /api/analysis/training-report`, `client/src/components/TrainingReportPanel.jsx`. Measured part
+  always; LLM narrative when reachable; stored as `Insight {scope: 'training-report'}`.
+* **Analysis LLM defaults** - `services/llm.js`: vLLM (`openai` provider) at `ANALYSIS_LLM_URL`
+  (default `http://192.168.170.108:8000/v1`), model `ANALYSIS_LLM_MODEL` (default `Qwen/Qwen3-32B`),
+  `disableThinking`; `listServedModels` behind `GET /api/analysis/llm/models` (admin).
+* **Settings page** - `pages/Settings.jsx` (`/settings`), reuses `LlmCard` from `pages/System.jsx`.
+* **Screen-fitted paging** - `useFitPageSize` / `fitPagination` / `FitTable` in `components/common.jsx`.
+* **Dossiers and ranks** - `services/dossiers.js` reads `references/dossiers/`; model detail API adds
+  `rank`/`of` per score and `dossier`; `components/ModelDossier.jsx` renders it.
+
+---
+
+### On Ubuntu (Linux)
+
+Ubuntu 20.04 / 22.04 / 24.04 (x86_64), tested on 24.04.5 (WSL2): setup, data transfer from Windows,
+all server tests and the dashboard with the full database.
+
+```sh
+scripts/setup.sh      # once: portable Node 22 + MongoDB 8.0 (.tools/linux), npm install, UI build, .env
+scripts/start.sh      # MongoDB (background) + server -> http://localhost:4000
+scripts/dev.sh        # development: watch mode + Vite on :5173
+scripts/stop-mongo.sh # stop MongoDB cleanly
+```
+
+* Set `PYTHON` in `.env` to the interpreter of eval_project's environment (default `python3`) and
+  `EVAL_PROJECT` to eval_project's folder.
+* MongoDB 8.0 (4.4 does not run on current Ubuntu); data in `runtime/mongo/data-linux`, separate from
+  the Windows `runtime/mongo/data`. Alternative: `docker compose up -d mongo`.
+* Move data from Windows: `npm --prefix server run db:export -- ../runtime/db-export` on Windows, copy
+  the folder, `npm --prefix server run db:import -- ../runtime/db-export` on Ubuntu.
+* Cancel stops evalkit's whole process group (SIGTERM, SIGKILL after 10 s).
+* Do not `npm install` the client from both systems in one shared folder (platform-specific esbuild /
+  rollup); use `setup.sh --no-client` with an existing `client/dist`.
+
+---
+
+## Running with Docker
+
+`docker/Dockerfile` builds one image (Node 22 API + UI + docs **and** eval_project's Python 3.12
+environment, installed offline from its wheels); `docker-compose.yml` runs it with MongoDB 8.0 and an
+optional vLLM server (profile `gpu`). Tested on Docker Desktop 29.7: build, first start, smoke and code
+(HumanEval / MBPP execution) evaluations with the mock model, database import.
+
+```sh
+cp docker/compose.env.example .env.docker          # optional settings
+docker compose --env-file .env.docker up -d --build  # http://localhost:4000
+docker compose logs -f dashboard
+docker compose down                                # data kept
+VLLM_MODEL=Qwen/Qwen3-32B docker compose --profile gpu up -d   # optional vLLM (NVIDIA GPU)
+```
+
+| Mount (dashboard) | Host | Notes |
+|---|---|---|
+| `/workspace/eval_project` (ro) | `EVAL_PROJECT_DIR` (default `../eval_project`) | configs, tasks, data, code |
+| `/app/runtime` | volume `dashboard-runtime` | jobs, YAML, logs, catalog |
+| `/app/datasets` | `./datasets` | dataset JSON files |
+| `/app/references` (ro) | `./references` | published-score tables |
+| `/app/docs/papers` (ro) | `./docs/papers` | benchmark papers |
+
+### Building the Docker image
+
+Two build contexts: eval_dashboard (normal) and eval_project (named `evalproject`; only its
+requirements, offline wheels and Python sources are copied). Requirements: Docker Engine 24+ /
+Docker Desktop 4.30+, Compose v2.17+.
+
+```sh
+bash scripts/docker-images.sh pull            # optional: base images up front (--gpu adds vLLM)
+docker compose build --progress=plain         # ~5-10 min first time, ~2.4 GB; works offline
+docker build -f docker/Dockerfile --build-context evalproject=../eval_project --build-context npmcache=.tools/npm-cache -t eval-dashboard .   # without compose
+```
+
+| Stage | Base | Does |
+|---|---|---|
+| client | node:22-bookworm-slim | `npm ci` + Vite build of the UI |
+| server-deps | node:22-bookworm-slim | `npm ci --omit=dev` |
+| runtime | python:3.12-slim-bookworm | offline `pip install` of eval_project's base.txt from its wheels; editable lm_eval + evalkit; app files; user evd (uid 1000); health check |
+
+Build args: `HF_LOCAL` (1 = torch CPU from eval_project's wheels/torch), `NODE_IMAGE`, `PYTHON_IMAGE`.
+No internet needed: npm from `.tools/npm-cache`, Python from eval_project's wheels (tested with `--network=none`). Offline machines:
+`scripts/docker-images.sh save images.tar` here, `load images.tar` there, then `docker compose up -d`.
+
+### Moving an existing database into Docker
+
+```sh
+npm --prefix server run db:export -- ../runtime/db-export
+docker compose up -d && docker compose stop dashboard
+MSYS_NO_PATHCONV=1 docker compose run --rm --no-deps -v "$(pwd -W 2>/dev/null || pwd)/runtime:/import:ro" dashboard sh -c '
+  for d in outputs logs configs catalog; do [ -d /import/$d ] && cp -r /import/$d /app/runtime/; done
+  node server/scripts/db-transfer.mjs import /import/db-export --drop \
+    --map D:/cosmos/eval_dashboard=/app --map D:/cosmos/eval_project=/workspace/eval_project'
+docker compose up -d dashboard
+```
+
+`--map old=new` rewrites stored file paths (job folders, logs, YAML) during the import.
+If Docker Desktop stops answering after a big build or import: `docker desktop restart`, then `docker compose up -d`.
+
+MongoDB data: `./runtime/mongo/docker-data`. Model servers: remote vLLM URLs work as is; a server on the
+Docker host is `http://host.docker.internal:8000/v1`; the bundled one is `http://vllm:8000/v1`.
+Move data in: `db:export` on the old installation, `docker compose cp` the folder into the dashboard
+container, `docker compose exec dashboard node server/scripts/db-transfer.mjs import /app/runtime/import --drop`.
+Variables: `EVAL_PROJECT_DIR`, `DASHBOARD_PORT`, `MONGO_HOST_PORT`, `MAX_CONCURRENT_RUNS`,
+`ANALYSIS_LLM_URL`, `ANALYSIS_LLM_MODEL`, `VLLM_API_KEY`, `ANTHROPIC_API_KEY`, `HF_LOCAL` (1 = torch
+for the in-process hf backend), `VLLM_*`, `HF_TOKEN`.
+
+---
+
+## Working offline
+
+Everything is inside eval_dashboard + eval_project; tested with the network removed (2026-12-01).
+Check a machine with `node scripts/offline-check.mjs` (`--docker` for images).
+
+| Kit item | Where |
+|---|---|
+| Node / MongoDB (Windows) | `.tools/node`, `.tools/mongodb` |
+| Node 22.23.5 + MongoDB 8.0.17 (Ubuntu 20.04/22.04/24.04), pip wheel | `.tools/dist/` (used by `scripts/setup.sh`) |
+| npm cache, all platforms (316 packages) | `.tools/npm-cache/` (`npm ci --offline --cache ...`; Docker build) |
+| lecture tools | `.tools/lecture-node`, `.tools/pylib`, `docs/lecture/build/vendor/` |
+| Python wheels, datasets, tokenizers | eval_project `wheels/`, `data/` |
+| Docker images | `eval-dashboard:latest`, `mongo:8.0`, `node:22-bookworm-slim`, `python:3.12-slim-bookworm` (`scripts/docker-images.sh save/load`) |
+
+Tested offline: npm ci + client build (Windows); Ubuntu `setup.sh`, 14/14 tests, server, Python venv
+from wheels, smoke 3/3 and code 4/4 evaluations (`unshare -rn`); `docker build --network=none`.
+Needs the network: GPQA data (gated, not in eval_project), the Anthropic provider, reference
+imports / refreshes, paper downloads, new packages. The analysis LLM needs the vLLM server on the LAN.
+
+---
+
+## Backup and restore
+
+Database (all collections, Extended JSON) + optionally the runtime files evaluations point to
+(`runtime/outputs`, `logs`, `configs`, `catalog`). Works with MongoDB 4.4 and 8.0; no mongodump needed.
+
+```sh
+npm --prefix server run db:backup -- --files               # -> runtime/backups/eval_dashboard-<db>-<date>-<time>/
+npm --prefix server run db:backup -- --label before-upgrade --keep 14
+npm --prefix server run db:backup -- --uri mongodb://127.0.0.1:27018/eval_dashboard --label docker
+npm --prefix server run db:backups                         # list
+node server/scripts/backup.mjs verify runtime/backups/<folder>
+# restore: stop the dashboard server first; a -pre-restore safety backup is taken automatically
+npm --prefix server run db:restore -- ../runtime/backups/<folder> --files --yes [--map old=new] [--uri ...]
+```
+
+Each backup has `backup.json` (counts, sha256 of every file); it is verified after writing and before
+restoring. Docker alternative (database only, compact):
+`docker compose exec mongo mongodump --db eval_dashboard --archive=/data/db/evd-backup.archive.gz --gzip`,
+restore with `mongorestore --drop --archive=... --gzip`. Schedule with Windows `schtasks` or Linux cron
+(see the HTML guide). Copy backups to another disk; they contain accounts and all results.
+
+---
+
+## Launch checklist (new or moved computer)
+
+1. `node scripts/offline-check.mjs --docker` - must end with "offline ready".
+2. `npm --prefix server test` (14 tests), `npm --prefix client run i18n:check`; rebuild the UI if
+   `client/src` has files newer than `client/dist/index.html`.
+3. `curl localhost:4000/api/health` (Docker: 4001). A server started before an update runs old code
+   (new pages show the app instead of the document) - restart it / rebuild the image.
+4. End-to-end on a test copy: `npm --prefix server run db:copy-test`; start a second server with
+   `PORT=4100 MONGO_URI=mongodb://127.0.0.1:27017/eval_dashboard_uitest node src/index.js` (in `server/`);
+   `npm --prefix server run e2e` (mock model, smoke + code) - expect "ok" twice. Then stop it, drop the
+   test database, delete the two job folders and logs it lists. `e2e-check.mjs` refuses port 4000.
+5. Backups: `npm --prefix server run db:backups`, `backup.mjs verify <folder>`; fresh backup if needed.
+6. Docker: rebuild after changes (`docker compose --env-file .env.docker build dashboard`, `up -d`);
+   if `docker ps` hangs: `docker desktop restart`.
+7. External: the analysis LLM and model servers must answer `curl <base url>/models`.
+
+After a reboot - Windows: `scripts\start-mongo.ps1`, then `npm --prefix server start` (nothing
+starts by itself); Ubuntu: `scripts/start.sh`; Docker: start Docker Desktop (containers restart).
+
+Recorded check 2026-12-01 (DESKTOP-M9GKBB0): offline check OK; 14/14 tests; server 4000 restarted
+(was running old code); end-to-end smoke 3 entries + code 4 entries; database 1 account, 18 own
+evaluations, 151,448 samples, 45 published sources; fresh verified backup `...-20261201-164037-ready`;
+Docker image rebuilt offline, healthy. Open: analysis LLM 192.168.170.108:8000 unreachable; C: ~4 GB free.

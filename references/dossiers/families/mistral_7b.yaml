@@ -1,0 +1,89 @@
+# Family dossier: Mistral 7B. Curated from fetched sources; every quote verified by scripts/reference-sources/dossiers.py check.
+family: Mistral 7B
+organization: Mistral AI
+release_date:
+  value: '2023-09-27'
+  source: https://mistral.ai/news/announcing-mistral-7b
+  quote: "September 27, 2023"
+license:
+  value: Apache 2.0
+  source: https://mistral.ai/news/announcing-mistral-7b
+  quote: "We're releasing Mistral 7B under the Apache 2.0 license, it can be used without restrictions."
+paper:
+  title: Mistral 7B
+  url: https://arxiv.org/abs/2310.06825
+models: [Mistral-7B, Mistral-7B-v0.1, Mistral-7B-v0.2, Mistral-7B-v0.3, Mistral-7B-Instruct-v0.1, Mistral-7B-Instruct-v0.2, Mistral-7B-Instruct-v0.3]
+architecture:
+  summary: >-
+    Decoder-only transformer derived from the Llama design with grouped-query attention (32 query heads, 8 KV heads,
+    head_dim 128), 32 layers, model dim 4096, FFN hidden dim 14336 and a 32000-token byte-fallback BPE vocabulary.
+    v0.1 uses sliding-window attention with a 4096-token window (rolling-buffer KV cache) and an 8192-token context;
+    v0.2 drops sliding-window attention, raises RoPE theta to 1e6 and the context to 32k; v0.3 extends the vocabulary to 32768.
+  facts:
+  - fact: Uses grouped-query attention (GQA) and sliding-window attention (SWA).
+    source: https://arxiv.org/html/2310.06825
+    quote: "Mistral 7B leverages grouped-query attention (GQA) [1], and sliding window attention (SWA) [6, 3]."
+  - fact: 'Table 1 hyperparameters: dim 4096, 32 layers, head_dim 128, hidden_dim 14336, 32 heads, 8 KV heads, window 4096, context 8192, vocab 32000.'
+    source: https://arxiv.org/html/2310.06825
+    quote: "dim 4096 n_layers 32 head_dim 128 hidden_dim 14336 n_heads 32 n_kv_heads 8 window_size 4096 context_len 8192 vocab_size 32000"
+  - fact: With W=4096 the theoretical attention span at the last layer is about 131K tokens.
+    source: https://arxiv.org/html/2310.06825
+    quote: "we have a theoretical attention span of approximately 131K tokens."
+  - fact: Rolling buffer KV cache of fixed size W; reduces cache memory 8x at 32k tokens.
+    source: https://arxiv.org/html/2310.06825
+    quote: "On a sequence length of 32k tokens, this reduces the cache memory usage by 8x, without impacting the model quality."
+  - fact: Total size 7.3B parameters.
+    source: https://mistral.ai/news/announcing-mistral-7b
+    quote: "Mistral 7B is a 7.3B parameter model that:"
+  - fact: Tokenizer is a byte-fallback BPE tokenizer.
+    source: https://huggingface.co/mistralai/Mistral-7B-v0.1/raw/main/README.md
+    quote: "Byte-fallback BPE tokenizer"
+  - fact: 'v0.2: 32k context window (vs 8k in v0.1).'
+    source: https://huggingface.co/mistralai/Mistral-7B-Instruct-v0.2/raw/main/README.md
+    quote: "32k context window (vs 8k context in v0.1)"
+  - fact: 'v0.2: RoPE theta 1e6.'
+    source: https://huggingface.co/mistralai/Mistral-7B-Instruct-v0.2/raw/main/README.md
+    quote: "Rope-theta = 1e6"
+  - fact: 'v0.2: no sliding-window attention.'
+    source: https://huggingface.co/mistralai/Mistral-7B-Instruct-v0.2/raw/main/README.md
+    quote: "No Sliding-Window Attention"
+  - fact: 'v0.3 is v0.2 with the vocabulary extended to 32768.'
+    source: https://huggingface.co/mistralai/Mistral-7B-v0.3/raw/main/README.md
+    quote: "Extended vocabulary to 32768"
+training:
+  pretraining:
+    tokens: not stated
+    data: not stated
+  post_training:
+    sft: Mistral 7B - Instruct fine-tuned on publicly available instruction datasets from the Hugging Face hub; no RL stage is described.
+    facts:
+    - fact: The instruct model was fine-tuned on public instruction datasets from Hugging Face.
+      source: https://arxiv.org/html/2310.06825
+      quote: "we fine-tuned it on instruction datasets publicly available on the Hugging Face repository."
+    - fact: No proprietary data or training tricks were used for the instruct model.
+      source: https://arxiv.org/html/2310.06825
+      quote: "No proprietary data or training tricks were utilized"
+evaluation_notes:
+  summary: >-
+    All models (incl. Llama baselines) re-evaluated with Mistral's own pipeline: commonsense reasoning 0-shot, world knowledge
+    5-shot, reading comprehension 0-shot, GSM8K 8-shot maj@8, MATH 4-shot maj@4, HumanEval 0-shot, MBPP 3-shot (hand-verified subset),
+    MMLU 5-shot, BBH 3-shot, AGIEval 3-5-shot (English MC only); TriviaQA without Wikipedia contexts.
+  facts:
+  - fact: Baselines were re-run with Mistral's own evaluation pipeline.
+    source: https://arxiv.org/html/2310.06825
+    quote: "We compare Mistral 7B to Llama, and re-run all benchmarks with our own evaluation pipeline for fair comparison."
+  - fact: GSM8K 8-shot maj@8 and MATH 4-shot maj@4.
+    source: https://arxiv.org/html/2310.06825
+    quote: "Math: GSM8K [10] (8-shot) with maj@8 and MATH [13] (4-shot) with maj@4"
+  - fact: Aggregated benchmarks settings.
+    source: https://arxiv.org/html/2310.06825
+    quote: "Popular aggregated results: MMLU [12] (5-shot), BBH [23] (3-shot), and AGI Eval [29] (3-5-shot, English multiple-choice questions only)"
+  - fact: MBPP uses the hand-verified subset; TriviaQA without Wikipedia contexts.
+    source: https://arxiv.org/html/2310.06825
+    quote: "1) on MBPP, we use the hand-verified subset 2) on TriviaQA, we do not provide Wikipedia contexts."
+sources:
+- https://arxiv.org/html/2310.06825
+- https://mistral.ai/news/announcing-mistral-7b
+- https://huggingface.co/mistralai/Mistral-7B-v0.1/raw/main/README.md
+- https://huggingface.co/mistralai/Mistral-7B-Instruct-v0.2/raw/main/README.md
+- https://huggingface.co/mistralai/Mistral-7B-v0.3/raw/main/README.md

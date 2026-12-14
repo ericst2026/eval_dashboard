@@ -1,0 +1,35 @@
+{
+  "name": "eval_dashboard-server",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "src/index.js",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "start": "node src/index.js",
+    "warmup": "node src/warmup.js",
+    "references": "node scripts/import-references.mjs project cards v2 v1",
+    "dev": "node --watch-path=src src/index.js",
+    "debug": "node --inspect --watch-path=src src/index.js",
+    "test": "node --test test/core.test.js",
+    "db:export": "node scripts/db-transfer.mjs export",
+    "db:import": "node scripts/db-transfer.mjs import",
+    "db:backup": "node scripts/backup.mjs create",
+    "db:backups": "node scripts/backup.mjs list",
+    "db:restore": "node scripts/backup.mjs restore",
+    "refs:import": "node scripts/import-references.mjs",
+    "db:copy-test": "node scripts/copy-test-db.mjs",
+    "e2e": "node scripts/e2e-check.mjs"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.14.0",
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.5",
+    "express": "^4.21.2",
+    "js-yaml": "^4.1.0",
+    "mongoose": "^8.9.5",
+    "socket.io": "^4.8.1"
+  }
+}

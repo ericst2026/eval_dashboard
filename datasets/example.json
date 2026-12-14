@@ -1,0 +1,7 @@
+{
+  "datasets": [
+    { "name": "gsm8k", "description": "Grade-school math word problems (1,319 test questions)" },
+    { "name": "mmlu", "description": "57-subject multiple choice; headline acc over all subjects" },
+    { "name": "ifeval", "description": "Verifiable instruction following (prompt-level strict accuracy)" }
+  ]
+}

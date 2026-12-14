@@ -1,0 +1,115 @@
+# Family dossier: Gemma 4. Curated from fetched sources; every quote verified by scripts/reference-sources/dossiers.py check.
+family: Gemma 4
+organization: Google DeepMind
+release_date:
+  value: 2026-04-02
+  source: https://blog.google/innovation-and-ai/technology/developers-tools/gemma-4/
+  quote: "Apr 02, 2026"
+license:
+  value: Apache 2.0
+  source: https://blog.google/innovation-and-ai/technology/developers-tools/gemma-4/
+  quote: "That's why Gemma 4 is released under a commercially permissive Apache 2.0 license."
+paper:
+  title: Gemma 4 Technical Report
+  url: https://arxiv.org/abs/2607.02770
+models: [gemma-4-E2B-it, gemma-4-E4B-it, gemma-4-12B-it, gemma-4-26B-A4B-it, gemma-4-31B-it]
+architecture:
+  summary: >-
+    Natively multimodal family with dense models (E2B, E4B, 12B "Unified", 31B) and one MoE (26B total / 3.8B active,
+    128 experts with 8 active plus 1 shared). Hybrid attention interleaves local sliding-window and global layers
+    (5:1, 4:1 for E2B; final layer global); global layers use p-RoPE (p=0.25) and reuse keys as values (except E2B/E4B);
+    RoPE base 1M global / 10k local. Pre- and post-norm RMSNorm plus QK-norm. 262k SentencePiece vocabulary (Gemini).
+    Context 128K (small) / 256K (medium). E-models use Per-Layer Embeddings; the 12B is encoder-free. Configurable
+    thinking mode.
+  facts:
+    - fact: Dense sizes and the MoE variant.
+      source: https://arxiv.org/html/2607.02770
+      quote: "The model suite includes both dense architectures (2.3B, 4.5B, 12B, and 31B parameters) and a Mixture-of-Experts (Jacobs et al., 1991, MoE) variant with 3.8B activated and 26B total parameters."
+    - fact: Local:global ratio 4:1 for E2B and 5:1 for the rest.
+      source: https://arxiv.org/html/2607.02770
+      quote: "Our local to global attention ratio patterns follow Gemma Team (2025a), that is, 4-to-1 local attention blocks for E2B and 5-to-1 for the rest."
+    - fact: Final layer is always global.
+      source: https://ai.google.dev/gemma/docs/core/model_card_4
+      quote: "The models employ a hybrid attention mechanism that interleaves local sliding window attention with full global attention, ensuring the final layer is always global."
+    - fact: Keys reused as values in global layers (except E2B, E4B).
+      source: https://arxiv.org/html/2607.02770
+      quote: "We improve memory efficiency by re-using keys as values in the global attention layers (except in E2B and E4B)"
+    - fact: p-RoPE with p=0.25 on global layers.
+      source: https://arxiv.org/html/2607.02770
+      quote: "We encode position with p -RoPE with p=0.25 on global attention layers and with RoPE on local attention layers, effectively reducing the global KV cache by 37.5%."
+    - fact: RoPE frequencies 1M (global) and 10k (local).
+      source: https://arxiv.org/html/2607.02770
+      quote: "The RoPE frequencies are set to 1M and 10k on global and local attention layers, respectively."
+    - fact: Pre-norm and post-norm RMSNorm and QK-norm.
+      source: https://arxiv.org/html/2607.02770
+      quote: "Our models have pre-norm and post-norm with RMSNorm (Zhang and Sennrich, 2019), and QKNorm (Henry et al., 2020)."
+    - fact: Gemini SentencePiece tokenizer, 262k vocabulary.
+      source: https://arxiv.org/html/2607.02770
+      quote: "We use the same tokenizer as Gemini Team (2025) that is, a SentencePiece tokenizer (Kudo and Richardson, 2018) with split digits, preserved whitespace, and byte-level encodings."
+    - fact: 128K context for small models, 256K for medium.
+      source: https://ai.google.dev/gemma/docs/core/model_card_4
+      quote: "The small models feature a 128K context window, while the medium models support 256K."
+    - fact: MoE uses 8 active of 128 experts plus 1 shared.
+      source: https://ai.google.dev/gemma/docs/core/model_card_4
+      quote: "8 active / 128 total and 1 shared"
+    - fact: Per-Layer Embeddings in E2B/E4B.
+      source: https://ai.google.dev/gemma/docs/core/model_card_4
+      quote: "Rather than adding more layers or parameters to the model, PLE gives each decoder layer its own small embedding for every token."
+    - fact: 12B is encoder-free (raw patches and audio projected by linear layers).
+      source: https://ai.google.dev/gemma/docs/core/model_card_4
+      quote: "Gemma 4 12B eliminates these encoders entirely, projecting raw image patches and audio waveforms directly into the LLM's embedding space through lightweight linear layers."
+    - fact: Thinking mode producing reasoning traces.
+      source: https://arxiv.org/html/2607.02770
+      quote: "Furthermore, we integrate a thinking mode, enabling Gemma models to generate reasoning traces prior to responding."
+    - fact: MTP drafter head for speculative decoding.
+      source: https://arxiv.org/html/2607.02770
+      quote: "The MTP head generates future tokens sequentially using a separate embedder and a 4-layer Transformer block that cross-attends to the KVs of the main model (Figure 1), thus eliminating the need for MTP prefill and supporting any draft length."
+training:
+  pretraining:
+    data: web documents, code, images, audio (E2B, E4B, 12B); data cutoff January 2025
+    stages: similar to Gemma 3 pre-training; vision encoder weights frozen during pre-training
+    facts:
+      - fact: Follows Gemma 3 pre-training.
+        source: https://arxiv.org/html/2607.02770
+        quote: "We follow a similar pre-training as Gemma 3."
+      - fact: Data domains and cutoff.
+        source: https://arxiv.org/html/2607.02770
+        quote: "Our pre-training dataset is a large-scale, diverse collection of data from a wide range of domains and modalities, including web documents, code, images, and audio (for E2B, E4B and 12B), with a cutoff date of January 2025."
+  post_training:
+    sft: post-training approach similar to Gemma 3, data filtered for personal information, unsafe outputs and duplicates
+    rl: not detailed beyond "similar to Gemma 3"; adds a thinking mode
+    facts:
+      - fact: Post-training similar to Gemma 3, adding a thinking mode.
+        source: https://arxiv.org/html/2607.02770
+        quote: "Pre-trained models are turned into instruction-tuned models with a similar post-training approach as in Gemma 3."
+      - fact: Thinking mode is the main difference.
+        source: https://arxiv.org/html/2607.02770
+        quote: "A significant difference is the addition of a thinking mode, where the model can output a reasoning trace before answering."
+      - fact: Thinking triggered by the <|think|> token in the system prompt.
+        source: https://ai.google.dev/gemma/docs/core/model_card_4
+        quote: "Thinking is enabled by including the <|think|> token at the start of the system prompt."
+  compute:
+    summary: TPUv4 and TPUv6e.
+    facts:
+      - fact: TPU generations.
+        source: https://arxiv.org/html/2607.02770
+        quote: "We train our models with TPUv4 and TPUv6e as outlined in Table 2."
+datasets:
+  - name: Gemma 4 pre-training mix
+    description: web documents (140+ languages), code, mathematics, images
+    source: https://ai.google.dev/gemma/docs/core/model_card_4
+    quote: "The training dataset includes content in over 140 languages."
+evaluation_notes:
+  summary: Results in the report are in thinking mode unless stated; model-card results are for instruction-tuned models.
+  facts:
+    - fact: Thinking mode by default in report tables.
+      source: https://arxiv.org/html/2607.02770
+      quote: "All models are in thinking mode unless explicitly stated."
+    - fact: Model card evaluation results are for IT models.
+      source: https://ai.google.dev/gemma/docs/core/model_card_4
+      quote: "Evaluation results marked in the table are for instruction-tuned models."
+sources:
+  - https://arxiv.org/abs/2607.02770
+  - https://arxiv.org/html/2607.02770
+  - https://ai.google.dev/gemma/docs/core/model_card_4
+  - https://blog.google/innovation-and-ai/technology/developers-tools/gemma-4/

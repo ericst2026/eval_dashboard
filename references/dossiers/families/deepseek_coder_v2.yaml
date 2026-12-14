@@ -1,0 +1,57 @@
+# Family dossier: DeepSeek-Coder-V2. Curated from fetched sources; every quote verified by scripts/reference-sources/dossiers.py check.
+family: DeepSeek-Coder-V2
+organization: DeepSeek-AI
+release_date:
+  value: "2024-06-14 (DeepSeek-Coder-V2-0614 on the deepseek-coder API); paper submitted 2024-06-17"
+  source: https://api-docs.deepseek.com/updates
+  quote: "Date: 2024-06-14 deepseek-coder The deepseek-coder model has been upgraded to DeepSeek-Coder-V2-0614"
+  other:
+  - {fact: Paper submitted 2024-06-17, source: https://arxiv.org/abs/2406.11931, quote: "[Submitted on 17 Jun 2024]"}
+license:
+  value: "Code: MIT; weights: DeepSeek Model License (permits commercial use)"
+  source: https://arxiv.org/html/2406.11931
+  quote: "DeepSeek-Coder-V2 models are released publicly under a permissive license, allowing for both research and unrestricted commercial use."
+paper: {title: "DeepSeek-Coder-V2: Breaking the Barrier of Closed-Source Models in Code Intelligence", url: "https://arxiv.org/abs/2406.11931"}
+models: [DeepSeek-Coder-V2-Base, DeepSeek-Coder-V2-Instruct, DeepSeek-Coder-V2-Lite-Base, DeepSeek-Coder-V2-Lite-Instruct]
+architecture:
+  summary: >-
+    DeepSeekMoE models built on DeepSeek-V2: 236B total / 21B active (Coder-V2) and 16B / 2.4B active (Coder-V2-Lite),
+    continued from an intermediate DeepSeek-V2 checkpoint. Context extended from 16K to 128K with YaRN (same
+    hyper-parameters as DeepSeek-V2); 338 programming languages. The 16B model is also trained with FIM (PSM mode).
+  facts:
+  - {fact: 16B and 236B MoE with 2.4B / 21B active, source: https://arxiv.org/html/2406.11931, quote: "We introduce DeepSeek-Coder-V2 with 16B and 236B parameters based on the DeepSeekMoE framework, which has activation parameters of only 2.4B and 21B, efficiently supporting diverse computational and application needs."}
+  - {fact: Continued from an intermediate DeepSeek-V2 checkpoint, source: https://arxiv.org/html/2406.11931, quote: "Specifically, DeepSeek-Coder-V2 is further pre-trained from an intermediate checkpoint of DeepSeek-V2 with additional 6 trillion tokens."}
+  - {fact: 86 -> 338 languages, 16K -> 128K context, source: https://arxiv.org/html/2406.11931, quote: "Additionally, DeepSeek-Coder-V2 expands its support for programming languages from 86 to 338, while extending the context length from 16K to 128K."}
+  - {fact: YaRN to 128K, source: https://arxiv.org/html/2406.11931, quote: "Following DeepSeek-V2, we extend the context length of DeepSeek-Coder-V2 to 128K using Yarn (Peng et al., 2023)."}
+  - {fact: YaRN hyper-parameters as DeepSeek-V2, source: https://arxiv.org/html/2406.11931, quote: "The hyper-parameters of YARN are the same as DeepSeek-V2: the scale s to 40, \\alpha to 1, \\beta to 32."}
+  - {fact: FIM (PSM) for the 16B model, source: https://arxiv.org/html/2406.11931, quote: "We adopt the FIM training approach for the development of DeepSeek-Coder-v2-16B, leveraging the PSM (Prefix, Suffix, Middle) mode."}
+training:
+  pretraining:
+    tokens: "+6T (10.2T total including 4.2T from the DeepSeek-V2 dataset)"
+    data: "60% source code, 10% math, 30% natural language; 1,170B code-related tokens from GitHub and CommonCrawl; 221B math tokens; GitHub repos created before Nov 2023."
+    facts:
+    - {fact: 10.2T total tokens, source: https://arxiv.org/html/2406.11931, quote: "In total, DeepSeek-Coder-V2 has been exposed to 10.2T training tokens, where 4.2 trillion tokens originate from the DeepSeek V2 dataset, while the remaining 6 trillion tokens come from the DeepSeek-Coder-V2 dataset."}
+    - {fact: Data mix, source: https://arxiv.org/html/2406.11931, quote: "In the pre-training phase, the dataset of DeepSeek-Coder-V2 is created with a composition of 60% source code, 10% math corpus, and 30% natural language corpus."}
+    - {fact: 1,170B code tokens, source: https://arxiv.org/html/2406.11931, quote: "The source code consists of 1,170B code-related tokens sourced from GitHub and CommonCrawl, using the same pipeline as DeepSeekMath (Shao et al., 2024)."}
+    - {fact: 821B code in 338 languages + 185B code-related text, source: https://arxiv.org/html/2406.11931, quote: "By applying these filtering rules and near-deduplication, we obtain 821B code encompassing 338 programming languages and 185B code-related text, such as markdown and issues."}
+    - {fact: GitHub cutoff Nov 2023, source: https://arxiv.org/html/2406.11931, quote: "We collect public repositories created before November 2023 on GitHub."}
+  post_training:
+    sft: "Instruction set of 300M tokens: 20k code + 30k math instructions from DeepSeek-Coder / DeepSeek-Math plus DeepSeek-V2 general instructions."
+    rl: GRPO with a reward model trained on compiler / test-case preference data.
+    facts:
+    - {fact: 20k code + 30k math instructions, source: https://arxiv.org/html/2406.11931, quote: "We first collect 20k code-related instruction data and 30k math related data from DeepSeek-Coder and DeepSeek-Math."}
+    - {fact: 300M-token instruction set, source: https://arxiv.org/html/2406.11931, quote: "Finally, we use a instruction dataset of 300M tokens."}
+    - {fact: GRPO, source: https://arxiv.org/html/2406.11931, quote: "Then, in the reinforcement learning phase, we employ Group Relative Policy Optimization (GRPO) algorithm to align its behavior with human preferences."}
+    - {fact: Compiler feedback / test cases for preference data, source: https://arxiv.org/html/2406.11931, quote: "Preference data is collected in the coding domain using compiler feedback and test cases, and a reward model is developed to guide the training of the policy model."}
+datasets:
+- {name: DeepSeek-Coder-V2 math corpus, description: "221B math tokens from CommonCrawl (about 2x the DeepSeekMath corpus)", source: https://arxiv.org/html/2406.11931, quote: "For the math corpus, we collect 221B math-related tokens sourced from CommonCrawl using the same pipeline, which approximately doubles the size of the 120B DeepSeekMath corpus (Shao et al., 2024)"}
+evaluation_notes:
+  summary: Greedy decoding for code benchmarks with baselines re-run in identical scripts/environments; math results with greedy decoding and no tools or voting.
+  facts:
+  - {fact: Greedy decoding, re-run baselines, source: https://arxiv.org/html/2406.11931, quote: "For both benchmarks, we employed a greedy search strategy and recreated the baseline results using identical scripts and environments to ensure a fair comparison."}
+  - {fact: Math with greedy decoding, no tools/voting, source: https://arxiv.org/html/2406.11931, quote: "The results, presented in Table 9, were obtained using greedy decoding without the aid of tools or voting techniques, unless otherwise specified."}
+sources:
+- https://arxiv.org/abs/2406.11931
+- https://arxiv.org/html/2406.11931
+- https://huggingface.co/deepseek-ai/DeepSeek-Coder-V2-Instruct/raw/main/README.md
+- https://api-docs.deepseek.com/updates

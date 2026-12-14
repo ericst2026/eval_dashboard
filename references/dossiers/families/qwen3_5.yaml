@@ -1,0 +1,89 @@
+# Family dossier: Qwen3.5. Curated from fetched sources; every quote verified by scripts/reference-sources/dossiers.py check.
+family: Qwen3.5
+organization: Alibaba Cloud (Qwen team)
+release_date:
+  value: 2026-02-27 (creation date of the Qwen/Qwen3.5-9B repository on Hugging Face; the qwen.ai blog is client-rendered and could not be fetched)
+  source: https://huggingface.co/api/models/Qwen/Qwen3.5-9B
+  quote: '"createdAt":"2026-02-27T12:58:26.000Z"'
+license:
+  value: apache-2.0
+  source: https://huggingface.co/Qwen/Qwen3.5-9B/raw/main/README.md
+  quote: "license: apache-2.0"
+models: [Qwen3.5-4B, Qwen3.5-9B]
+architecture:
+  summary: >-
+    Small Qwen3.5 models (4B, 9B) are vision-language causal LMs (with vision encoder) using a hybrid layout: 32 layers
+    arranged as 8 x (3 x (Gated DeltaNet -> FFN) -> 1 x (Gated Attention -> FFN)), i.e. three linear-attention (Gated
+    DeltaNet) layers per full gated-attention layer. Gated attention uses 16 Q / 4 KV heads (head dim 256, rotary dim 64);
+    padded vocabulary 248,320; trained with multi-step MTP. Native context 262,144, extensible to 1,010,000 tokens (YaRN
+    rope scaling in the card's instructions). The family highlights mention sparse MoE, but the 4B/9B cards list a dense FFN.
+    No technical report was found; facts come from the Hugging Face model cards.
+  facts:
+  - fact: Causal LM with vision encoder.
+    source: https://huggingface.co/Qwen/Qwen3.5-9B/raw/main/README.md
+    quote: "Type: Causal Language Model with Vision Encoder"
+  - fact: Early-fusion multimodal training.
+    source: https://huggingface.co/Qwen/Qwen3.5-9B/raw/main/README.md
+    quote: "Unified Vision-Language Foundation: Early fusion training on multimodal tokens achieves cross-generational parity with Qwen3 and outperforms Qwen3-VL models across reasoning, coding, agents, and visual understanding benchmarks."
+  - fact: Hybrid architecture - Gated Delta Networks with sparse MoE (family-level claim).
+    source: https://huggingface.co/Qwen/Qwen3.5-9B/raw/main/README.md
+    quote: "Efficient Hybrid Architecture: Gated Delta Networks combined with sparse Mixture-of-Experts deliver high-throughput inference with minimal latency and cost overhead."
+  - fact: Layer layout - 3 Gated DeltaNet layers per Gated Attention layer, 32 layers.
+    source: https://huggingface.co/Qwen/Qwen3.5-9B/raw/main/README.md
+    quote: "Hidden Layout: 8 × (3 × (Gated DeltaNet → FFN) → 1 × (Gated Attention → FFN))"
+  - fact: 9B - hidden dimension 4096.
+    source: https://huggingface.co/Qwen/Qwen3.5-9B/raw/main/README.md
+    quote: "Hidden Dimension: 4096"
+  - fact: 9B - FFN intermediate dimension 12288.
+    source: https://huggingface.co/Qwen/Qwen3.5-9B/raw/main/README.md
+    quote: "Intermediate Dimension: 12288"
+  - fact: 4B - hidden dimension 2560.
+    source: https://huggingface.co/Qwen/Qwen3.5-4B/raw/main/README.md
+    quote: "Hidden Dimension: 2560"
+  - fact: 4B - FFN intermediate dimension 9216.
+    source: https://huggingface.co/Qwen/Qwen3.5-4B/raw/main/README.md
+    quote: "Intermediate Dimension: 9216"
+  - fact: Gated DeltaNet heads - 32 for V, 16 for QK.
+    source: https://huggingface.co/Qwen/Qwen3.5-9B/raw/main/README.md
+    quote: "Number of Linear Attention Heads: 32 for V and 16 for QK"
+  - fact: Gated attention - 16 Q heads, 4 KV heads.
+    source: https://huggingface.co/Qwen/Qwen3.5-9B/raw/main/README.md
+    quote: "Number of Attention Heads: 16 for Q and 4 for KV"
+  - fact: Rotary embedding dimension 64.
+    source: https://huggingface.co/Qwen/Qwen3.5-9B/raw/main/README.md
+    quote: "Rotary Position Embedding Dimension: 64"
+  - fact: Padded token embedding / vocabulary 248,320.
+    source: https://huggingface.co/Qwen/Qwen3.5-9B/raw/main/README.md
+    quote: "Token Embedding: 248320 (Padded)"
+  - fact: Multi-token prediction.
+    source: https://huggingface.co/Qwen/Qwen3.5-9B/raw/main/README.md
+    quote: "MTP: trained with multi-steps"
+  - fact: Context 262,144 native, up to 1,010,000.
+    source: https://huggingface.co/Qwen/Qwen3.5-9B/raw/main/README.md
+    quote: "Context Length: 262,144 natively and extensible up to 1,010,000 tokens."
+  - fact: 201 languages and dialects.
+    source: https://huggingface.co/Qwen/Qwen3.5-9B/raw/main/README.md
+    quote: "Global Linguistic Coverage: Expanded support to 201 languages and dialects, enabling inclusive, worldwide deployment with nuanced cultural and regional understanding."
+  - fact: Thinking mode by default.
+    source: https://huggingface.co/Qwen/Qwen3.5-9B/raw/main/README.md
+    quote: "Qwen3.5 models operate in thinking mode by default, generating thinking content signified by"
+training:
+  post_training:
+    rl: RL scaled across "million-agent environments" (card highlight; no recipe published)
+    facts:
+    - fact: Large-scale RL across agent environments.
+      source: https://huggingface.co/Qwen/Qwen3.5-9B/raw/main/README.md
+      quote: "Scalable RL Generalization: Reinforcement learning scaled across million-agent environments with progressively complex task distributions for robust real-world adaptability."
+evaluation_notes:
+  summary: Card recommends temperature 1.0 / top-p 0.95 / top-k 20 / presence penalty 1.5 for general thinking mode, 0.6 / 0.95 / 20 for precise coding, and 0.7 / 0.8 / 20 / presence 1.5 for non-thinking mode; output length 32,768 for most queries.
+  facts:
+  - fact: Non-thinking (instruct) sampling.
+    source: https://huggingface.co/Qwen/Qwen3.5-9B/raw/main/README.md
+    quote: "Instruct (or non-thinking) mode for general tasks: temperature=0.7, top_p=0.8, top_k=20, min_p=0.0, presence_penalty=1.5, repetition_penalty=1.0"
+  - fact: Output length.
+    source: https://huggingface.co/Qwen/Qwen3.5-9B/raw/main/README.md
+    quote: "We recommend using an output length of 32,768 tokens for most queries."
+sources:
+- https://huggingface.co/Qwen/Qwen3.5-9B/raw/main/README.md
+- https://huggingface.co/Qwen/Qwen3.5-4B/raw/main/README.md
+- https://huggingface.co/api/models/Qwen/Qwen3.5-9B

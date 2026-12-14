@@ -1,0 +1,119 @@
+# Family dossier: Llama 4. Curated from fetched sources; every quote verified by scripts/reference-sources/dossiers.py check.
+# No technical report was published; sources are the Meta launch blog and the official model card.
+family: Llama 4
+organization: Meta
+release_date:
+  value: 2025-04-05
+  source: https://raw.githubusercontent.com/meta-llama/llama-models/main/models/llama4/MODEL_CARD.md
+  quote: "Model Release Date: April 5, 2025"
+license:
+  value: Llama 4 Community License Agreement
+  source: https://raw.githubusercontent.com/meta-llama/llama-models/main/models/llama4/MODEL_CARD.md
+  quote: "A custom commercial license, the Llama 4 Community License Agreement, is available at"
+models: [Llama-4-Scout-17B-16E, Llama-4-Scout-17B-16E-Instruct, Llama-4-Maverick-17B-128E, Llama-4-Maverick-17B-128E-Instruct]
+architecture:
+  summary: >-
+    Natively multimodal (early fusion) mixture-of-experts models. Scout: 17B active / 109B total, 16 experts, 10M
+    context. Maverick: 17B active / 400B total, 128 routed experts plus a shared expert, alternating dense and MoE
+    layers, 1M context. iRoPE: interleaved attention layers without positional embeddings (RoPE in most layers) plus
+    inference-time attention temperature scaling for length generalization. Both distilled from the unreleased
+    Llama 4 Behemoth (288B active, 16 experts).
+  facts:
+    - fact: Auto-regressive MoE with early fusion
+      source: https://raw.githubusercontent.com/meta-llama/llama-models/main/models/llama4/MODEL_CARD.md
+      quote: "The Llama 4 models are auto-regressive language models that use a mixture-of-experts (MoE) architecture and incorporate early fusion for native multimodality."
+    - fact: First Llama models to use MoE
+      source: https://ai.meta.com/blog/llama-4-multimodal-intelligence/
+      quote: "Our new Llama 4 models are our first models that use a mixture of experts (MoE) architecture."
+    - fact: Scout size
+      source: https://ai.meta.com/blog/llama-4-multimodal-intelligence/
+      quote: "Our smaller model, Llama 4 Scout, is a general purpose model with 17 billion active parameters, 16 experts, and 109 billion total parameters that delivers state-of-the-art performance for its class."
+    - fact: Maverick size
+      source: https://ai.meta.com/blog/llama-4-multimodal-intelligence/
+      quote: "As a general purpose LLM, Llama 4 Maverick contains 17 billion active parameters, 128 experts, and 400 billion total parameters"
+    - fact: Alternating dense and MoE layers
+      source: https://ai.meta.com/blog/llama-4-multimodal-intelligence/
+      quote: "We use alternating dense and mixture-of-experts (MoE) layers for inference efficiency."
+    - fact: 128 routed experts plus a shared expert (Maverick)
+      source: https://ai.meta.com/blog/llama-4-multimodal-intelligence/
+      quote: "MoE layers use 128 routed experts and a shared expert."
+    - fact: Early fusion of text and vision tokens
+      source: https://ai.meta.com/blog/llama-4-multimodal-intelligence/
+      quote: "Llama 4 models are designed with native multimodality, incorporating early fusion to seamlessly integrate text and vision tokens into a unified model backbone."
+    - fact: Interleaved attention layers without positional embeddings
+      source: https://ai.meta.com/blog/llama-4-multimodal-intelligence/
+      quote: "A key innovation in the Llama 4 architecture is the use of interleaved attention layers without positional embeddings."
+    - fact: iRoPE naming; RoPE in most layers
+      source: https://ai.meta.com/blog/llama-4-multimodal-intelligence/
+      quote: "We call this the iRoPE architecture, where “i” stands for “interleaved” attention layers, highlighting the long-term goal of supporting “infinite” context length, and “RoPE” refers to the rotary position embeddings employed in most layers."
+    - fact: Inference-time attention temperature scaling
+      source: https://ai.meta.com/blog/llama-4-multimodal-intelligence/
+      quote: "Additionally, we employ inference time temperature scaling of attention to enhance length generalization."
+    - fact: Scout context 10M tokens
+      source: https://ai.meta.com/blog/llama-4-multimodal-intelligence/
+      quote: "Llama 4 Scout dramatically increases the supported context length from 128K in Llama 3 to an industry leading 10 million tokens."
+    - fact: Scout pre- and post-trained at 256K context
+      source: https://ai.meta.com/blog/llama-4-multimodal-intelligence/
+      quote: "Llama 4 Scout is both pre-trained and post-trained with a 256K context length, which empowers the base model with advanced length generalization capability."
+    - fact: Supported languages (12)
+      source: https://raw.githubusercontent.com/meta-llama/llama-models/main/models/llama4/MODEL_CARD.md
+      quote: "Supported languages: Arabic, English, French, German, Hindi, Indonesian, Italian, Portuguese, Spanish, Tagalog, Thai, and Vietnamese."
+training:
+  pretraining:
+    tokens: Scout ~40T, Maverick ~22T (overall mixture >30T tokens per the blog)
+    data: multimodal; publicly available, licensed, and Meta products/services data (public Instagram/Facebook posts, Meta AI interactions); 200 languages; cutoff August 2024
+    facts:
+      - fact: Data mixture over 30T tokens incl. text, image, video
+        source: https://ai.meta.com/blog/llama-4-multimodal-intelligence/
+        quote: "The overall data mixture for training consisted of more than 30 trillion tokens, which is more than double the Llama 3 pre-training mixture and includes diverse text, image, and video datasets."
+      - fact: Per-model token counts and data sources
+        source: https://raw.githubusercontent.com/meta-llama/llama-models/main/models/llama4/MODEL_CARD.md
+        quote: "40 trillion tokens and Llama 4 Maverick was pretrained on"
+      - fact: Includes Meta product data
+        source: https://raw.githubusercontent.com/meta-llama/llama-models/main/models/llama4/MODEL_CARD.md
+        quote: "This includes publicly shared posts from Instagram and Facebook and people’s interactions with Meta AI."
+      - fact: Data cutoff August 2024
+        source: https://raw.githubusercontent.com/meta-llama/llama-models/main/models/llama4/MODEL_CARD.md
+        quote: "The pretraining data has a cutoff of August 2024"
+      - fact: 200 languages, 10x more multilingual tokens than Llama 3
+        source: https://ai.meta.com/blog/llama-4-multimodal-intelligence/
+        quote: "Llama 4 enables open source fine-tuning efforts by pre-training on 200 languages, including over 100 with over 1 billion tokens each, and overall 10x more multilingual tokens than Llama 3."
+      - fact: MetaP hyper-parameter setting technique
+        source: https://ai.meta.com/blog/llama-4-multimodal-intelligence/
+        quote: "We developed a new training technique which we refer to as MetaP that allows us to reliably set critical model hyper-parameters such as per-layer learning rates and initialization scales."
+      - fact: Distillation from Llama 4 Behemoth
+        source: https://ai.meta.com/blog/llama-4-multimodal-intelligence/
+        quote: "These models are our best yet thanks to distillation from Llama 4 Behemoth, a 288 billion active parameter model with 16 experts that is our most powerful yet and among the world’s smartest LLMs."
+  post_training:
+    sft: lightweight SFT on a harder subset (>50% of easy data removed using Llama models as judge)
+    rl: online RL (continuous, medium-to-hard prompts) then lightweight DPO
+    facts:
+      - fact: Pipeline lightweight SFT > online RL > lightweight DPO
+        source: https://ai.meta.com/blog/llama-4-multimodal-intelligence/
+        quote: "With Llama 4, we revamped our post-training pipeline by adopting a different approach: lightweight supervised fine-tuning (SFT) > online reinforcement learning (RL) > lightweight direct preference optimization (DPO)."
+      - fact: Easy data removed before SFT
+        source: https://ai.meta.com/blog/llama-4-multimodal-intelligence/
+        quote: "To address this, we removed more than 50% of our data tagged as easy by using Llama models as a judge and did lightweight SFT on the remaining harder set."
+      - fact: Continuous online RL with medium-to-hard prompts
+        source: https://ai.meta.com/blog/llama-4-multimodal-intelligence/
+        quote: "Furthermore, we implemented a continuous online RL strategy, where we alternated between training the model and then using it to continually filter and retain only medium-to-hard difficulty prompts."
+  compute:
+    summary: FP8 training (Behemoth at 390 TFLOPs/GPU on 32K GPUs); 7.38M H100-80GB GPU hours pre-training for Scout+Maverick; 1,999 t CO2eq location-based
+    facts:
+      - fact: FP8 precision, 390 TFLOPs/GPU on 32K GPUs (Behemoth)
+        source: https://ai.meta.com/blog/llama-4-multimodal-intelligence/
+        quote: "while pre-training our Llama 4 Behemoth model using FP8 and 32K GPUs, we achieved 390 TFLOPs/GPU."
+      - fact: 7.38M GPU hours
+        source: https://raw.githubusercontent.com/meta-llama/llama-models/main/models/llama4/MODEL_CARD.md
+        quote: "Model pre-training utilized a cumulative of 7.38M GPU hours of computation on H100-80GB (TDP of 700W) type hardware"
+      - fact: Emissions
+        source: https://raw.githubusercontent.com/meta-llama/llama-models/main/models/llama4/MODEL_CARD.md
+        quote: "Estimated total location-based greenhouse gas emissions were 1,999 tons CO2eq for training."
+datasets:
+  - name: Llama 4 pretraining mixture
+    description: multimodal text/image/video data, publicly available + licensed + Meta products and services
+    source: https://raw.githubusercontent.com/meta-llama/llama-models/main/models/llama4/MODEL_CARD.md
+    quote: "A mix of publicly available, licensed data and information from Meta’s products and services."
+sources:
+  - https://ai.meta.com/blog/llama-4-multimodal-intelligence/
+  - https://raw.githubusercontent.com/meta-llama/llama-models/main/models/llama4/MODEL_CARD.md

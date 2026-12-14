@@ -1,0 +1,138 @@
+[
+  {
+    "n": 1,
+    "part": "Introduction",
+    "title": "eval_project and eval_dashboard",
+    "minutes": 0.75,
+    "notes": "Welcome, everyone. This session is a practical introduction to our two evaluation projects: eval_project — the Python toolkit we call evalkit — and eval_dashboard, the web application built on top of it.\n\nWe have about thirty minutes, in three parts. First, what the two projects are and how they fit together. Second, the main part: how to use the dashboard, from registering a model to comparing your results with published models. Third, for the developers and the people who will operate the system: the architecture, how to extend it, and how to run it on Windows, Ubuntu, Docker or a machine without internet.\n\nYou don't need to remember every detail. Everything I show is in the documentation, and I will point to it at the end.",
+    "transition": "Let me start with what you should be able to do after these thirty minutes."
+  },
+  {
+    "n": 2,
+    "part": "Introduction",
+    "title": "After this session you can…",
+    "minutes": 1,
+    "notes": "Here is the goal of the session, in four concrete abilities.\n\nOne: run an evaluation end to end — pick a model and a test suite, start it, and follow it live.\n\nTwo: read the result correctly — the scores with their confidence intervals, the individual samples when a number looks strange — and compare it: against our other models and checkpoints, and against the scores that model vendors publish.\n\nThree — this is mostly for developers — extend the system: add a model, a benchmark task, a test suite or a table of published scores.\n\nFour — for whoever runs the system — operate it: start it on Windows, Ubuntu or Docker, move it to an offline machine, and back up and restore the data.\n\nThe first two are for everyone; three and four are for the people who maintain it. Users can relax a little during part three.",
+    "transition": "Before the dashboard, let's see how the two projects divide the work."
+  },
+  {
+    "n": 3,
+    "part": "Part 1",
+    "title": "evalkit measures; the dashboard runs, stores and explains",
+    "minutes": 1.75,
+    "notes": "This slide is the most important picture of the session.\n\nOn the right is eval_project, which we usually call evalkit. It is a Python toolkit around a pinned, vendored copy of lm-evaluation-harness — the standard open-source harness. evalkit adds what we need on top: model profiles, test suites, offline datasets, our own tasks, code execution in a sandbox, and reports. You can use it entirely from the command line. Its result is a job folder under outputs/jobs with all scores and every sample.\n\nOn the left is eval_dashboard: a web application with a MongoDB database. It does not compute any scores itself. When you start an evaluation, the dashboard writes the configuration, starts evalkit as a separate Python process, follows its progress live, and when the job finishes it imports the results into the database. Everything after that — comparisons, leaderboards, checkpoint tracking, published reference scores — happens in the dashboard.\n\nTwo rules follow from this split. First, a number in the dashboard is always an evalkit number; if you want to know how a metric is computed, the answer is in eval_project. Second, the dashboard treats eval_project as read-only: it reads its configs, tasks and data but writes its own outputs elsewhere, so both can be updated independently.\n\nAt the bottom: the model itself is never inside either project. It runs on a model server — vLLM in production, or a built-in mock server for testing — and evalkit talks to it over the OpenAI-compatible HTTP API.",
+    "transition": "Let's open eval_project and see what is inside."
+  },
+  {
+    "n": 4,
+    "part": "Part 1",
+    "title": "Inside eval_project",
+    "minutes": 1.75,
+    "notes": "Here is eval_project as a map. Developers will spend time in these folders; users should at least know they exist.\n\nconfigs/models holds one YAML file per model profile: which server, which served model name, which endpoint, whether to apply the chat template. configs/suites holds the test suites — twenty-six of them, from smoke, a one-minute plumbing test, up to all, and suites that reproduce the Qwen technical reports.\n\ntasks holds our own task definitions, on top of the hundreds of tasks lm-eval already ships. data is what makes everything work offline: converted datasets, Hugging Face snapshots, raw files, and the tokenizers. wheels has every Python package for Windows and Linux, so the environment installs without internet. And lm-evaluation-harness is the vendored harness itself — pinned at 0.4.13 with only two marked edits.\n\nOn the right, the command line. run starts or resumes a job; jobs lists them; report builds Markdown and HTML reports; check-data audits the local datasets against the tasks; mock-server starts the fake vLLM server used for tests. The command at the bottom is the one the dashboard runs for you — so anything the dashboard does, you can reproduce from a terminal.",
+    "transition": "Four concepts appear everywhere in both projects — let me define them once."
+  },
+  {
+    "n": 5,
+    "part": "Part 1",
+    "title": "Four concepts: model × suite → job → results",
+    "minutes": 1.5,
+    "notes": "Four words you'll hear all the time.\n\nA model profile describes how to reach a model, not the weights: the server URL, the served model name, whether to use the completions or the chat endpoint, the chat template and the tokenizer. Log-likelihood tasks — multiple choice, perplexity — need the completions endpoint with log-probabilities; chat endpoints can only do generation tasks.\n\nA task, or dataset, is one benchmark: its data, the prompt format and the metric. Every task has a request type: LL for log-likelihood, GEN for generation, PPL for perplexity, and EXEC for code that is executed and tested.\n\nA test suite is a named list of tasks with their settings — number of few-shot examples, a limit for quick runs.\n\nAnd an evaluation — evalkit calls it a job — is one model run on one suite. It produces a score per task with a 95 % confidence interval, and every individual sample, so you can always look at the actual questions and answers.\n\nKeep this picture in mind; the dashboard menu follows exactly this order.",
+    "transition": "Now let's open the dashboard."
+  },
+  {
+    "n": 6,
+    "part": "Part 2",
+    "title": "The dashboard at a glance",
+    "minutes": 1.5,
+    "notes": "This is the overview page — what you see after signing in. The menu on the left follows the workflow we just described, in four groups.\n\nConfigure: Models, Datasets and Test suites. Evaluate: New evaluation, the list of Evaluations, and — for administrators — Import jobs, which brings in jobs that were run with evalkit from the command line. Analyze: Leaderboard, Compare, Model progress for training checkpoints, Benchmark view and Trends. And Reference: the published scores of other models.\n\nThe overview itself shows what is running and queued, the latest evaluations, and the counts — here 13 models, 81 datasets in use, and about nine hundred task results.\n\nA few things about accounts. The first account created becomes the administrator. Every model and evaluation is either private or public: private ones are visible only to you and the administrators. And the interface is available in English and Japanese — the switch is at the top.",
+    "transition": "Step one of the workflow: register a model."
+  },
+  {
+    "n": 7,
+    "part": "Part 2",
+    "title": "Step 1 — Register a model",
+    "minutes": 1.5,
+    "notes": "Models page. There are two ways to get a model in.\n\nSync from project reads every profile in eval_project's configs/models folder — that is how the thirteen standard profiles arrive. Or New model, which creates a profile in the dashboard only.\n\nThe important fields: the backend — vllm for a real server; one or more base URLs, one per replica, and requests are spread across them; the served model name exactly as vLLM reports it; and the endpoint. Remember the rule: completions supports every task type, chat supports only generation. For an instruct model, switch on the chat template. The tokenizer is taken from eval_project's data/tokenizers by the served name, so it works offline.\n\nThen press Check. It calls the server, shows whether it is reachable and which models it serves — this catches the most common mistakes, a wrong URL or a wrong served name, before you waste an evaluation on it.\n\nFor quick tests there is the mock model — a fake server that answers instantly. Use it to test a new suite before using GPU time.",
+    "transition": "Step two: what to evaluate it on — datasets and suites."
+  },
+  {
+    "n": 8,
+    "part": "Part 2",
+    "title": "Step 2 — Datasets and test suites",
+    "minutes": 1.5,
+    "notes": "Datasets. The dashboard builds a catalog of every task evalkit can run — about 1,400 candidates — and verifies each one offline: does the data load, how many documents are there. The status column tells you the result: runnable, partial when some subtasks are missing, or unavailable. 81 are currently in use by suites.\n\nYou can add your own data with Load JSON: a small JSON file with questions and answers becomes a task. The format is in the user guide.\n\nTest suites are named lists of tasks. In the suite editor you pick datasets and set the number of few-shot examples and an optional limit per task. Suites that come from eval_project can be adjusted too — the change lives in the dashboard, the file in eval_project is never touched, and Restore brings back the file's settings. Your own suites live only in the dashboard.\n\nPractical advice: if a suite contains a dataset that is unavailable — for example GPQA, which is not in our offline data — the run still works; that task is just reported as unavailable. Check the status column before you plan a comparison around a specific benchmark.",
+    "transition": "Step three: start the evaluation."
+  },
+  {
+    "n": 9,
+    "part": "Part 2",
+    "title": "Step 3 — Run an evaluation",
+    "minutes": 2,
+    "notes": "New evaluation. Pick a model and a test suite, give the run a name. Two fields matter for training work: checkpoint or training stage, and training step. Fill them in for every checkpoint you evaluate — Model progress uses them to draw the training curve.\n\nDocuments lets you run on a subset: a number like 200, or a fraction like 0.1 of every task. Use it for a fast first look, but remember that a small sample has a wide confidence interval. Advanced holds the sampling seed, the bootstrap iterations for confidence intervals, and notes.\n\nThen Create and start. Behind the scenes the dashboard writes the YAML files, starts evalkit as a separate Python process, and streams its progress over a websocket — you see each task start and finish, with the log, live. Runs are queued: by default one runs at a time and the others wait as Pending. You can cancel a run; a cancelled or failed run can be resumed.\n\nWhen the job finishes, its results are imported into the database automatically, and the evaluation becomes Completed. The diagram on the bottom shows the whole path in one line.",
+    "transition": "The run is done — how do we read the result?"
+  },
+  {
+    "n": 10,
+    "part": "Part 2",
+    "title": "Step 4 — Read the results",
+    "minutes": 2,
+    "notes": "This is the Results tab of a completed evaluation: Qwen3-4B base on the Qwen3 base-report suite.\n\nEach benchmark gets one headline score, the metric it uses, and — important — a 95 % confidence interval, shown as the error bar in the chart and the plus-minus column in the table. The interval depends on the number of documents: a few hundred documents give an interval of several points. Two scores whose intervals overlap heavily are not reliably different.\n\nThe other tabs: Samples shows every single question with the prompt, the model's output, the extracted answer and the score — this is where you go when a number looks wrong. Breakdown shows the subtasks, for example the 57 subjects of MMLU. Performance shows speed and token counts. Log and Configuration show exactly what was run.\n\nAnd one feature that matters for fair comparisons: if a benchmark result is wrong — for example the answer extraction failed for this model — you can select it and remove it from the evaluation. It is excluded from every comparison and leaderboard, and you can restore it later. Nothing is deleted.",
+    "transition": "One evaluation is rarely the question — usually we compare."
+  },
+  {
+    "n": 11,
+    "part": "Part 2",
+    "title": "Step 5 — Compare models and track checkpoints",
+    "minutes": 2,
+    "notes": "Three analysis pages answer three different questions.\n\nLeaderboard — which model is best on this suite? Rows are benchmarks, columns are models, the latest completed run of each model, with mean and rank at the top and the chart next to it.\n\nCompare — is model B really better than model A? Pick two or more evaluations; the first is the baseline. Where both runs scored the same documents, the dashboard uses a paired test — exact McNemar — which is much more sensitive than comparing two averages, and it marks each difference as significant or not. This is the page for \"did my change help\".\n\nModel progress — how is training going? It shows every benchmark over the checkpoints of one model, in training order, using the checkpoint and step you entered. It flags significant regressions automatically, and it can draft a written training report with a language model — the one configured under Settings, our vLLM server.\n\nBenchmark view and Trends complete the set: one benchmark across all models, and scores over time with regression alerts.",
+    "transition": "Our own models are half the picture. How do we compare with published models?"
+  },
+  {
+    "n": 12,
+    "part": "Part 2",
+    "title": "Step 6 — Compare with published models",
+    "minutes": 2,
+    "notes": "The Reference section answers: where does our model stand against what others publish?\n\nThe dashboard holds published scores from 33 tables — model cards and technical reports of Qwen, Llama, Gemma, DeepSeek, Mistral, Phi and others — plus the Open LLM Leaderboard and the EvalPlus code leaderboard. Together about seven hundred models. Each published benchmark is mapped to our own benchmark entries, so they can be lined up.\n\nCompare with mine: choose one of your evaluations. For every benchmark in it, you see your score and your rank among all published models that report that benchmark, and an overall average rank that only counts models covering at least half of your benchmarks. Reference models has a page per model with its dossier — organisation, release date, architecture, training data — and similar models.\n\nOne caution, and please take it seriously: published numbers come from different settings — different few-shot counts, prompts, chain-of-thought, sometimes tools. The page shows the setting and warns when a field is small, but treat the rank as an indication, not a proof. For a decision, run the competitor yourself under identical settings.",
+    "transition": "That completes the user part. Now, for developers: how is it built?"
+  },
+  {
+    "n": 13,
+    "part": "Part 3",
+    "title": "Architecture",
+    "minutes": 2,
+    "notes": "The architecture in one picture.\n\nThe browser runs a React 18 application with the Ant Design components and ECharts for charts, in English or Japanese. It talks to the server over a REST API and over Socket.IO for live progress.\n\nThe server is Node 22 with Express. Routes are thin; the logic is in services: the runner starts and queues evalkit processes; the importer reads finished job folders; progress interprets evalkit's progress events; references handles the published scores; llm talks to the analysis model. Data is stored in MongoDB through Mongoose — evaluations, task results, entry results, samples, models, suites, users.\n\nFor anything that needs Python, the server starts small bridge scripts in server/python: run_evalkit for runs, verify_datasets and export_catalog for the dataset catalog, inspect_dataset for one task. They import evalkit, which calls lm-eval, which calls the model server.\n\nRuntime files — job folders, logs, generated YAML, the catalog — live in the dashboard's runtime folder, never in eval_project. Two design rules worth knowing: every Python process runs with Hugging Face in offline mode, and the dashboard never reads a running job's files, because Windows can catch them half-written.",
+    "transition": "Where do you make a change when you want to add something?"
+  },
+  {
+    "n": 14,
+    "part": "Part 3",
+    "title": "Extending: where each change goes",
+    "minutes": 2,
+    "notes": "This table is the most practical slide for developers: for the common changes, where to make them.\n\nA new model: a YAML file in eval_project's configs/models — then Sync from project — or the New model form in the dashboard.\n\nA new benchmark task: that belongs in eval_project, not the dashboard. Add the task YAML under tasks, put the data under data so it works offline, and check it with python main.py check-data. Then in the dashboard press Verify on the Datasets page and the task appears in the catalog.\n\nA new suite: the Test suites page, or a YAML in configs/suites if it should be shared through eval_project.\n\nNew published scores: a YAML table in eval_dashboard's references folder, with a mapping from each published benchmark name to our entries. The developer guide documents the mapping rules.\n\nA new UI text: wrap it in the t function, add the Japanese translation in the dictionary, and run npm run i18n:check — it fails if a key is untranslated.\n\nAnd server features: a route plus a service, with a test in server/test — the suite runs with node --test.",
+    "transition": "And the daily development loop?"
+  },
+  {
+    "n": 15,
+    "part": "Part 3",
+    "title": "Development workflow",
+    "minutes": 1.5,
+    "notes": "The development loop.\n\nThe repository has five main folders: client for the React app, server for the API with its Python bridges and scripts, docs for the documentation site, references for the published score tables, and scripts for setup and maintenance.\n\nOn Windows, setup.ps1 installs portable Node and MongoDB into .tools once; dev.ps1 starts MongoDB, the API on port 4000 and the Vite dev server on 5173 with hot reload. On Ubuntu the same scripts exist with .sh.\n\nBefore you hand in a change: npm test runs the server tests — fourteen today — and npm run i18n:check the translations. If you changed the documentation, rebuild the search index.\n\nAnd one rule that has saved us more than once: never test against the real database. Copy it into a test database and start a second server on another port with that database. The developer guide shows how.",
+    "transition": "Finally: running the system, wherever it has to run."
+  },
+  {
+    "n": 16,
+    "part": "Part 3",
+    "title": "Running it anywhere — and keeping the data safe",
+    "minutes": 2,
+    "notes": "The system runs in four ways, all documented and tested.\n\nWindows is how we develop: portable Node and MongoDB 4.4 inside the project folder, nothing installed system-wide.\n\nUbuntu: setup.sh installs Node and MongoDB 8 locally, also inside the folder. Tested on Ubuntu 24.04.\n\nDocker: one command, docker compose up -d, starts MongoDB and the dashboard — the image contains eval_project's Python environment too, so evaluations run inside the container. An optional profile adds a vLLM server for machines with an NVIDIA GPU.\n\nOffline: everything needed is inside the two project folders — tools, an npm package cache, Python wheels, datasets, the Docker images. We tested every path with the network physically removed. On a new machine, run offline-check; it lists anything missing.\n\nAnd backups: one command creates a verified backup of the database and the job folders; restore takes a safety backup first. Please take a backup before upgrades or large clean-ups, and copy backups to another disk.",
+    "transition": "Let me finish with what to do next."
+  },
+  {
+    "n": 17,
+    "part": "Wrap-up",
+    "title": "Try it yourself — and where to find help",
+    "minutes": 1.5,
+    "notes": "To make this stick, three exercises, each a few minutes.\n\nFirst, run the smoke suite on the mock model. It takes about a minute and touches every request type — if it works, your setup works.\n\nSecond, evaluate a real model on a small suite with a limit — for example the code suite with 0.1 of each task — and open the Samples tab to read a few actual answers.\n\nThird, take that evaluation to Compare with mine and see where it ranks — and look at the settings column before you believe the rank.\n\nFor help: the documentation site is served by the dashboard itself under /docs, with a user guide and a developer guide, and a search box. There is also the longer lecture on evaluation methods and metrics, the benchmark papers, and eval_project's own documentation in its doc folder.\n\nThat's it — thank you. Questions?",
+    "transition": ""
+  }
+]

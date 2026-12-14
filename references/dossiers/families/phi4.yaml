@@ -1,0 +1,119 @@
+# Family dossier: Phi-4. Curated from fetched sources; every quote verified by scripts/reference-sources/dossiers.py check.
+# Covers phi-4 (14B, arXiv 2412.08905) and Phi-4-mini (3.8B, arXiv 2503.01743).
+family: Phi-4
+organization: Microsoft Research
+release_date:
+  value: 2024-12-12
+  source: https://huggingface.co/microsoft/phi-4/raw/main/README.md
+  quote: "December 12, 2024"
+license:
+  value: MIT
+  source: https://huggingface.co/microsoft/phi-4/raw/main/README.md
+  quote: "license: mit"
+paper:
+  title: Phi-4 Technical Report
+  url: https://arxiv.org/abs/2412.08905
+models: [phi-4, Phi-4-mini-instruct]
+architecture:
+  summary: >-
+    phi-4: 14B dense decoder-only Transformer closely following phi-3-medium, but with the tiktoken tokenizer (padded
+    vocab 100,352) and full attention over 4K (instead of a 2K sliding window); context extended to 16K in midtraining
+    with RoPE base 250K. Phi-4-mini (3.8B): 32 layers, hidden 3072, tied embeddings, GQA, o200k_base tiktoken
+    tokenizer with 200,064 vocabulary.
+  facts:
+    - fact: 14B decoder-only, default context 4096.
+      source: https://arxiv.org/html/2412.08905
+      quote: "The phi-4 model is based on a decoder-only transformer architecture [30] with 14 B parameters and a default context length of 4096 ."
+    - fact: Extended to 16K during midtraining.
+      source: https://arxiv.org/html/2412.08905
+      quote: "This is later extended to a 16K context length during midtraining."
+    - fact: Follows phi-3-medium but with tiktoken (100,352 padded vocab) and full attention.
+      source: https://arxiv.org/html/2412.08905
+      quote: "The architecture closely follows phi-3-medium, except that we now use the tiktoken tokenizer (for better multilingual support) with a padded vocabulary size of 100,352 (including unused tokens)"
+    - fact: RoPE base raised to 250K for longer context.
+      source: https://arxiv.org/html/2412.08905
+      quote: "To accommodate longer context, we increase the base frequency of rope position encoding to 250 K following [3]."
+    - fact: Phi-4-mini adds 200K vocabulary and GQA vs. Phi-3.5-mini.
+      source: https://arxiv.org/html/2503.01743
+      quote: "Compared to its predecessor, Phi-3.5-Mini, Phi-4-Mini features an expanded vocabulary size of 200K tokens to better support multilingual applications, as well as group query attention for more efficient long-sequence generation."
+    - fact: Phi-4-mini 32 layers, 3072 hidden, tied embeddings.
+      source: https://arxiv.org/html/2503.01743
+      quote: "Phi-4-Mini consist of 32 Transformer layers with hidden state size of 3,072 and tied input / output embedding"
+    - fact: Phi-4-mini tokenizer vocabulary 200,064.
+      source: https://arxiv.org/html/2503.01743
+      quote: "with a vocabulary size of 200,064 intended to support multilingual and multimodal input and output more efficiently."
+training:
+  pretraining:
+    tokens: phi-4 ~10T tokens (card 9.8T); Phi-4-mini 5T tokens (card)
+    data: synthetic data is the bulk (50 dataset types, ~400B unweighted synthetic tokens), plus filtered web, licensed books, code; seeds from organic data
+    stages: phase 1 mostly filtered web; phase 2 primarily synthetic; midtraining 4K -> 16K
+    facts:
+      - fact: Pretrained for ~10T tokens.
+        source: https://arxiv.org/html/2412.08905
+        quote: "The model was pretrained for approximately 10 T tokens using linear warm-up and decay schedules with peak learning rate of 0.0003 , constant weight decay of 0.1 , and global batch size of 5760 ."
+      - fact: Synthetic data constitutes the bulk of training data.
+        source: https://arxiv.org/html/2412.08905
+        quote: "Synthetic data constitutes the bulk of the training data for phi-4 and is generated using a diverse array of techniques, including multi-agent prompting, self-revision workflows, and instruction reversal."
+      - fact: 50 synthetic dataset types, ~400B unweighted tokens.
+        source: https://arxiv.org/html/2412.08905
+        quote: "accumulating to a total of about 400B unweighted tokens."
+      - fact: Phase 1 mostly filtered web.
+        source: https://arxiv.org/html/2412.08905
+        quote: "Most of the training tokens were used in phase 1 of the training, which consisted largely of filtered web data."
+      - fact: Phase 2 primarily synthetic.
+        source: https://arxiv.org/html/2412.08905
+        quote: "Phase 2 was trained with a data mixture consisting primarily of synthetic tokens and a much smaller allocation for ultra-filtered and reasoning-heavy web data."
+      - fact: Midtraining extends context 4k to 16k.
+        source: https://arxiv.org/html/2412.08905
+        quote: "Pretraining is followed by a shorter midtraining stage to increase the original context length of 4 k to 16 k."
+      - fact: Improved decontamination.
+        source: https://arxiv.org/html/2412.08905
+        quote: "We improved the data decontamination process for phi-4 compared to previous Phi models to ensure no unfair influence on evaluation results."
+      - fact: Phi-4-mini training data 5T tokens.
+        source: https://huggingface.co/microsoft/Phi-4-mini-instruct/raw/main/README.md
+        quote: "Training data: 5T tokens"
+  post_training:
+    sft: curated prompts, multiple responses, best chosen by LLM-based evaluation
+    rl: DPO in two rounds - pivotal token search (PTS) pairs, then judge-guided DPO
+    facts:
+      - fact: New SFT datasets and DPO pairs from pivotal token search.
+        source: https://arxiv.org/html/2412.08905
+        quote: "We further advance the post-training recipe in phi-4 by creating new refined versions of SFT datasets, as well as by developing a new technique to create DPO pairs, based on pivotal token search."
+      - fact: SFT response selection by LLM-based evaluation.
+        source: https://arxiv.org/html/2412.08905
+        quote: "Using carefully curated user prompts taken from a mixture of publicly available datasets and synthetically generated data, we generate multiple model responses and select the best using an LLM-based evaluation process."
+      - fact: DPO pairs from rejection sampling and LLM evaluation.
+        source: https://arxiv.org/html/2412.08905
+        quote: "We generate DPO pairs based on rejection sampling and LLM evaluation, a part of which is based on our approach to creating pivotal token-based pairs, explained in Section 4.3 below."
+  compute:
+    summary: phi-4 1920 H100-80G for 21 days (Oct-Nov 2024); Phi-4-mini 512 A100-80G for 21 days.
+    facts:
+      - fact: phi-4 GPUs.
+        source: https://huggingface.co/microsoft/phi-4/raw/main/README.md
+        quote: "1920 H100-80G"
+      - fact: phi-4 training time.
+        source: https://huggingface.co/microsoft/phi-4/raw/main/README.md
+        quote: "21 days"
+      - fact: Phi-4-mini GPUs.
+        source: https://huggingface.co/microsoft/Phi-4-mini-instruct/raw/main/README.md
+        quote: "GPUs: 512 A100-80G"
+datasets:
+  - name: Targeted acquisitions (arXiv, PubMed Central, GitHub, licensed books)
+    description: reasoning-dense document repositories used in pre-training
+    source: https://arxiv.org/html/2412.08905
+    quote: "We included major repositories of reasoning-dense documents that are publicly permissible for use (e.g., arXiv, PubMed Central, GitHub) or explicitly licensed (e.g., licensed books)"
+evaluation_notes:
+  summary: >-
+    Main benchmarks run with OpenAI simple-evals (temperature 0.5); AMC-10/12 November 2024 used as a contamination-free test.
+  facts:
+    - fact: simple-evals framework with temperature 0.5.
+      source: https://arxiv.org/html/2412.08905
+      quote: "The first set of benchmarks uses OpenAI’s simple-evals framework [24], specifying the prompts/extraction/temperature=0.5."
+    - fact: AMC November 2024 tests after data collection.
+      source: https://arxiv.org/html/2412.08905
+      quote: "We tested our model on the November 2024 AMC-10 and AMC-12 math competitions [6], which occurred after all our training data was collected"
+sources:
+  - https://arxiv.org/html/2412.08905
+  - https://arxiv.org/html/2503.01743
+  - https://huggingface.co/microsoft/phi-4/raw/main/README.md
+  - https://huggingface.co/microsoft/Phi-4-mini-instruct/raw/main/README.md

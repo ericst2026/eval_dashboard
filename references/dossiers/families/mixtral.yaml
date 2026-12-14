@@ -1,0 +1,82 @@
+# Family dossier: Mixtral. Curated from fetched sources; every quote verified by scripts/reference-sources/dossiers.py check.
+family: Mixtral
+organization: Mistral AI
+release_date:
+  value: '2023-12-11 (8x7B); 2024-04-17 (8x22B)'
+  source: https://mistral.ai/news/mixtral-of-experts
+  quote: "December 11, 2023"
+license:
+  value: Apache 2.0
+  source: https://arxiv.org/html/2401.04088
+  quote: "Both the base and instruct models are released under the Apache 2.0 license."
+paper:
+  title: Mixtral of Experts
+  url: https://arxiv.org/abs/2401.04088
+models: [Mixtral-8x7B-v0.1, Mixtral-8x7B-Instruct-v0.1, Mixtral-8x22B-v0.1, Mixtral-8x22B-Instruct-v0.1]
+architecture:
+  summary: >-
+    Sparse mixture-of-experts decoder: the Mistral 7B architecture with each feed-forward block replaced by 8 SwiGLU experts,
+    of which a softmax-over-top-2 router selects 2 per token per layer. Mixtral 8x7B: 32 layers, dim 4096, 32 heads / 8 KV heads (GQA),
+    32000 vocab, dense 32k context; 47B total / 13B active parameters. Mixtral 8x22B: 141B total / 39B active, 64K context.
+  facts:
+  - fact: Same architecture as Mistral 7B except each layer has 8 feed-forward blocks (experts).
+    source: https://arxiv.org/html/2401.04088
+    quote: "Mixtral has the same architecture as Mistral 7B, with the difference that each layer is composed of 8 feedforward blocks (i.e. experts)."
+  - fact: A router selects two experts per token at each layer.
+    source: https://arxiv.org/html/2401.04088
+    quote: "For every token, at each layer, a router network selects two experts to process the current state and combine their outputs."
+  - fact: 47B total parameters, 13B active.
+    source: https://arxiv.org/html/2401.04088
+    quote: "As a result, each token has access to 47B parameters, but only uses 13B active parameters during inference."
+  - fact: Exact blog figures are 46.7B total / 12.9B per token.
+    source: https://mistral.ai/news/mixtral-of-experts
+    quote: "Concretely, Mixtral has 46.7B total parameters but only uses 12.9B parameters per token."
+  - fact: 'Table 1: dim 4096, 32 layers, head_dim 128, hidden_dim 14336, 32 heads, 8 KV heads, context 32768, vocab 32000, 8 experts, top-2.'
+    source: https://arxiv.org/html/2401.04088
+    quote: "dim 4096 n_layers 32 head_dim 128 hidden_dim 14336 n_heads 32 n_kv_heads 8 context_len 32768 vocab_size 32000 num_experts 8 top_k_experts 2"
+  - fact: Fully dense 32k context (no sliding window, unlike Mistral 7B v0.1).
+    source: https://arxiv.org/html/2401.04088
+    quote: "Mixtral supports a fully dense context length of 32k tokens"
+  - fact: Experts are SwiGLU blocks with K=2.
+    source: https://arxiv.org/html/2401.04088
+    quote: "For Mixtral we use the same SwiGLU architecture as the expert function E_{i}(x) and set K=2 ."
+  - fact: Gating is a softmax over the top-K logits of a linear layer.
+    source: https://arxiv.org/html/2401.04088
+    quote: "a simple and performant one is implemented by taking the softmax over the Top-K logits of a linear layer"
+  - fact: Mixtral 8x22B uses 39B active of 141B parameters.
+    source: https://mistral.ai/news/mixtral-8x22b
+    quote: "It is a sparse Mixture-of-Experts (SMoE) model that uses only 39B active parameters out of 141B, offering unparalleled cost efficiency for its size."
+  - fact: Mixtral 8x22B has a 64K context window.
+    source: https://mistral.ai/news/mixtral-8x22b
+    quote: "Its 64K tokens context window allows precise information recall from large documents"
+training:
+  pretraining:
+    tokens: not stated
+    data: Multilingual data from the open Web; experts and routers trained simultaneously; 32k context.
+    facts:
+    - fact: Pretrained with multilingual data at 32k context.
+      source: https://arxiv.org/html/2401.04088
+      quote: "Mixtral is pretrained with multilingual data using a context size of 32k tokens."
+    - fact: Pretraining data comes from the open Web; experts and routers trained jointly.
+      source: https://mistral.ai/news/mixtral-of-experts
+      quote: "Mixtral is pre-trained on data extracted from the open Web – we train experts and routers simultaneously."
+  post_training:
+    sft: Supervised fine-tuning
+    rl: Direct Preference Optimization (DPO)
+    facts:
+    - fact: Mixtral 8x7B Instruct was trained with SFT and DPO.
+      source: https://arxiv.org/html/2401.04088
+      quote: "a chat model fine-tuned to follow instructions using supervised fine-tuning and Direct Preference Optimization [25]."
+evaluation_notes:
+  summary: Same protocol as Mistral 7B; all baselines re-run with Mistral's own pipeline (GSM8K 8-shot maj@8, MATH 4-shot maj@4, MMLU 5-shot, BBH 3-shot, ...).
+  facts:
+  - fact: Baselines re-run with Mistral's own pipeline.
+    source: https://arxiv.org/html/2401.04088
+    quote: "We compare Mixtral to Llama, and re-run all benchmarks with our own evaluation pipeline for fair comparison."
+  - fact: Math settings.
+    source: https://arxiv.org/html/2401.04088
+    quote: "Math: GSM8K [9] (8-shot) with maj@8 and MATH [17] (4-shot) with maj@4"
+sources:
+- https://arxiv.org/html/2401.04088
+- https://mistral.ai/news/mixtral-of-experts
+- https://mistral.ai/news/mixtral-8x22b

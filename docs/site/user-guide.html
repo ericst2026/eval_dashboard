@@ -1,0 +1,1513 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>User guide · eval_dashboard</title>
+<meta name="description" content="How to use eval_dashboard: models, datasets, test suites, running and following evaluations, checkpoints, reading results, model progress, benchmark view, AI analysis and the Japanese UI.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%231668dc'/%3E%3Cpath d='M7 17V12M12 17V7M17 17v-7' stroke='white' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E">
+<script>try{var t=localStorage.getItem('docs-theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<header class="site-header">
+  <button class="icon-btn menu-btn" id="menu-btn" type="button" aria-label="Open the section menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+  <a class="brand" href="index.html"><svg viewBox="0 0 24 24" fill="none"><rect width="24" height="24" rx="6" fill="currentColor"/><path d="M7 17V12M12 17V7M17 17v-7" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/></svg>eval_dashboard <small>docs</small></a>
+  <nav class="top-nav" aria-label="Main">
+    <a href="index.html">Home</a>
+    <a href="user-guide.html" aria-current="page">User guide</a>
+    <a href="developer-guide.html">Developer guide</a>
+    <a href="../papers/index.html">Benchmark papers</a>
+    <a href="../lecture/technical-notes.html">Lecture notes</a>
+    <a href="../lecture/lecture-script.html">Lecture script</a>
+  </nav>
+  <div class="header-spacer"></div>
+  <div class="search" role="search">
+    <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+    <input id="search" type="search" placeholder="Search the docs" autocomplete="off" aria-label="Search the docs"><kbd>/</kbd>
+    <div id="search-results" class="search-results"></div>
+  </div>
+  <button class="icon-btn" id="theme-btn" type="button" aria-label="Change theme"></button>
+</header>
+
+<div class="layout">
+<nav class="sidebar" aria-label="User guide sections">
+  <div class="group"><div class="group-title">Getting started</div>
+    <a href="#start">Starting the dashboard</a>
+    <a href="#start-docker" class="sub">With Docker</a>
+    <a href="#start-backup" class="sub">Backing up your data</a>
+    <a href="#start-reboot" class="sub">After a reboot, and is everything ready?</a>
+    <a href="#start-ubuntu" class="sub">On Ubuntu (Linux)</a>
+    <a href="#interface">The interface</a>
+    <a href="#table-paging" class="sub">Tables and paging</a>
+    <a href="#language" class="sub">Language (English / 日本語)</a>
+    <a href="#concepts">Concepts</a>
+    <a href="#statuses">Evaluation status</a>
+    <a href="#first-run">First evaluation in 5 minutes</a>
+    <a href="#accounts">Accounts and sharing</a>
+    <a href="#visibility" class="sub">Public and private models</a>
+    <a href="#permissions" class="sub">Who may change what</a>
+  </div>
+  <div class="group"><div class="group-title">Configure</div>
+    <a href="#models">Models</a>
+    <a href="#model-fields" class="sub">Model fields</a>
+    <a href="#datasets">Datasets</a>
+    <a href="#dataset-inventory" class="sub">In use and candidates</a>
+    <a href="#dataset-json" class="sub">Loading your own datasets</a>
+    <a href="#dataset-new-task" class="sub">Adding a task to eval_project</a>
+    <a href="#suites">Test suites</a>
+  </div>
+  <div class="group"><div class="group-title">Evaluate</div>
+    <a href="#new-evaluation">Creating an evaluation</a>
+    <a href="#checkpoints" class="sub">Checkpoints / training stages</a>
+    <a href="#on-start">What happens on Start</a>
+    <a href="#evaluations-list">The Evaluations list</a>
+    <a href="#live">Following a run live</a>
+    <a href="#import">Importing CLI jobs</a>
+  </div>
+  <div class="group"><div class="group-title">Results of one evaluation</div>
+    <a href="#results">Results</a>
+    <a href="#results-remove" class="sub">Removing wrong results</a>
+    <a href="#samples">Samples</a>
+    <a href="#breakdown">Breakdown</a>
+    <a href="#performance">Performance</a>
+    <a href="#log-config">Log and Configuration</a>
+  </div>
+  <div class="group"><div class="group-title">Analysis</div>
+    <a href="#leaderboard">Leaderboard</a>
+    <a href="#leaderboard-read" class="sub">Reading the leaderboard</a>
+    <a href="#leaderboard-fair" class="sub">Comparing fairly</a>
+    <a href="#compare">Compare</a>
+    <a href="#compare-read" class="sub">Reading the comparison</a>
+    <a href="#compare-tests" class="sub">How "better" is decided</a>
+    <a href="#model-progress">Model progress</a>
+    <a href="#progress-findings" class="sub">Findings</a>
+    <a href="#benchmark-view">Benchmark view</a>
+    <a href="#training-overview">Training overview</a>
+    <a href="#checkpoint-alerts">Checkpoint alerts</a>
+    <a href="#ai-analysis">AI analysis</a>
+    <a href="#training-report" class="sub">Training report</a>
+    <a href="#history">Trends &amp; regressions</a>
+    <a href="#stats-primer">Reading the statistics</a>
+  </div>
+  <div class="group"><div class="group-title">Reference section</div>
+    <a href="#reference">Overview</a>
+    <a href="#ref-models">Reference models</a>
+    <a href="#ref-model-overview" class="sub">Model overview and rankings</a>
+    <a href="#ref-scores">Published scores</a>
+    <a href="#ref-compare">Compare with mine</a>
+    <a href="#ref-compare-sessions" class="sub">Your benchmarks and the average</a>
+    <a href="#ref-compare-match" class="sub">How your score is matched</a>
+    <a href="#ref-compare-faq" class="sub">Compare with mine: questions</a>
+    <a href="#ref-sources">Sources</a>
+    <a href="#ref-data" class="sub">What published data is included</a>
+    <a href="#ref-frontier-2026" class="sub">The 2026 frontier models</a>
+    <a href="#ref-add-tables" class="sub">Adding new published tables</a>
+  </div>
+  <div class="group"><div class="group-title">Help &amp; admin</div>
+    <a href="#system">System page</a>
+    <a href="#llm-setup" class="sub">Setting up the analysis LLM</a>
+    <a href="#recipes">Recipes</a>
+    <a href="#recipe-training" class="sub">Track a model through training</a>
+    <a href="#troubleshooting">Troubleshooting</a>
+    <a href="#faq">FAQ</a>
+  </div>
+</nav>
+
+<main class="content">
+<div class="inner">
+  <div class="eyebrow">User guide</div>
+  <h1>Using eval_dashboard</h1>
+  <p class="lead">Manage model profiles and test suites, start evaluations and follow them live, and analyse the results:
+    scores, individual answers, comparisons between models, a model's progress across training checkpoints, trends over time
+    and an optional AI-written progress review. The interface is available in English and Japanese.</p>
+  <div class="callout note">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 8h.01M11 12h1v5h1"/></svg>
+    <div><p>Everything here can also be done with <code>python main.py …</code> in eval_project. The dashboard adds the web interface,
+      a database of every result and the analysis pages. For installation and internals, see the <a href="developer-guide.html">Developer guide</a>.</p></div>
+  </div>
+
+  <!-- ============================================================ -->
+  <h2 id="start">Starting the dashboard</h2>
+  <p>From the <code>eval_dashboard</code> folder in PowerShell:</p>
+  <pre><code class="lang-ps">.\scripts\dev.ps1</code></pre>
+  <p>This opens three windows: MongoDB, the server and the UI dev server. Then open the application in the browser:</p>
+  <div class="table-wrap"><table>
+    <tr><th>Address</th><th>What it is</th></tr>
+    <tr><td><a href="http://localhost:5173">http://localhost:5173</a></td><td>The development UI (reloads when the UI code changes).</td></tr>
+    <tr><td><a href="http://localhost:4000">http://localhost:4000</a></td><td>The built UI served by the server itself. Same application.</td></tr>
+    <tr><td><a href="http://localhost:4000/docs/">http://localhost:4000/docs/</a></td><td>This documentation.</td></tr>
+  </table></div>
+  <div class="callout tip">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/></svg>
+    <div><p>Closing the windows stops the dashboard. Evaluations that were running are noticed at the next start: finished ones are
+      marked Completed, the others Error with a hint to <a href="#evaluations-list">Resume</a>.</p></div>
+  </div>
+
+  <h3 id="start-docker">With Docker</h3>
+  <p>With Docker installed and eval_project next to eval_dashboard, one command builds and starts everything (MongoDB, the dashboard, and the Python
+    environment that runs the evaluations):</p>
+  <pre><code class="lang-sh">cd eval_dashboard
+docker compose up -d --build        # then open http://localhost:4000
+docker compose down                 # stop (data is kept)</code></pre>
+  <p>Settings such as ports, the eval_project location and the analysis LLM go into <code>.env.docker</code> (template: <code>docker/compose.env.example</code>).
+    The <a href="developer-guide.html#docker">developer guide</a> has the full Docker guide: services and mounts, model servers (including an optional vLLM
+    container), moving data in, backups and troubleshooting.</p>
+
+  <h3 id="start-ubuntu">On Ubuntu (Linux)</h3>
+  <p>The dashboard runs on Ubuntu 20.04, 22.04 and 24.04 (x86_64). The project folder layout is the same; only the start scripts differ:</p>
+  <div class="table-wrap"><table>
+    <tr><th>Windows</th><th>Ubuntu</th><th>What it does</th></tr>
+    <tr><td><code>scripts\setup.ps1</code></td><td><code>scripts/setup.sh</code></td><td>one-time: portable Node 22 + MongoDB, npm packages, UI build, <code>.env</code></td></tr>
+    <tr><td><code>scripts\dev.ps1</code></td><td><code>scripts/dev.sh</code></td><td>MongoDB + API server (watch) + UI dev server (5173)</td></tr>
+    <tr><td>—</td><td><code>scripts/start.sh</code></td><td>MongoDB + API server serving the built UI and docs (4000)</td></tr>
+    <tr><td><code>scripts\start-mongo.ps1</code></td><td><code>scripts/start-mongo.sh</code> / <code>stop-mongo.sh</code></td><td>MongoDB only</td></tr>
+  </table></div>
+  <pre><code class="lang-sh">cd eval_dashboard
+scripts/setup.sh          # once
+scripts/start.sh          # then open http://localhost:4000</code></pre>
+  <p>Make sure <code>.env</code> points to eval_project and to the Python that has evalkit's requirements
+    (<code>EVAL_PROJECT=/path/to/eval_project</code>, <code>PYTHON=/path/to/venv/bin/python</code>); the System page shows whether both are found.
+    The <a href="developer-guide.html#setup-ubuntu">developer guide</a> has the details (MongoDB version, moving data from Windows, running as a service).</p>
+
+  <!-- ============================================================ -->
+  <h3 id="start-backup">Backing up your data</h3>
+  <p>All evaluations, results and accounts are in the database. Take a backup before upgrades or large clean-ups:</p>
+  <pre><code class="lang-sh">npm --prefix server run db:backup -- --files      # database + job folders and logs, into runtime/backups/
+npm --prefix server run db:backups                # list
+npm --prefix server run db:restore -- ../runtime/backups/&lt;folder&gt; --files --yes   # with the server stopped</code></pre>
+  <p>Docker, schedules, moving to another machine: <a href="developer-guide.html#backup">developer guide → Backup and restore</a>.</p>
+
+  <h3 id="start-reboot">After a reboot, and is everything ready?</h3>
+  <p>Nothing starts by itself on Windows: run <code>scripts\start-mongo.ps1</code> and then <code>npm --prefix server start</code> (or <code>scripts\dev.ps1</code>).
+    With Docker, starting Docker Desktop is enough. Check <a href="http://localhost:4000/api/health">/api/health</a>: it must show
+    <code>{"ok":true,"mongo":true}</code>.</p>
+  <p>After moving to another computer or updating the software, follow the
+    <a href="developer-guide.html#launch-check">launch checklist</a> in the developer guide: offline self-check, tests, a test evaluation on a copy of the
+    database, backup, Docker and the model servers. If a new page shows the dashboard instead of a document, the server is still running the old version —
+    restart it.</p>
+
+  <h2 id="interface">The interface</h2>
+  <figure class="shot"><img src="assets/img/overview.png" alt="Overview page" loading="lazy">
+    <figcaption>The Overview page: counters (models, datasets in use, dataset candidates, suites, results, samples), running and queued evaluations,
+      recent evaluations, evaluations per day and a compact <a href="#training-overview">Training overview</a>.</figcaption></figure>
+  <div class="split">
+    <div>
+      <h4>Side menu</h4>
+      <dl class="kv">
+        <dt>Overview</dt><dd>Start page with counters, recent activity and the training overview of the first 8 models.</dd>
+        <dt>Configure</dt><dd>Models, Datasets, Test suites.</dd>
+        <dt>Evaluate</dt><dd>New evaluation, Evaluations, Import jobs (Import jobs only for administrators).</dd>
+        <dt>Analyze</dt><dd>Leaderboard, Compare, Model progress, Benchmark view, Trends &amp; regressions (your own evaluations).</dd>
+        <dt>Reference</dt><dd>Reference models, Published scores, Compare with mine, Sources (other models' published scores).</dd>
+        <dt>System</dt><dd>Setup check, runtime folder and (administrators) the analysis LLM.</dd>
+      </dl>
+    </div>
+    <div>
+      <h4>Top bar</h4>
+      <dl class="kv">
+        <dt><span class="tag">running</span></dt><dd>Number of evaluations in progress. Click to list them.</dd>
+        <dt><span class="tag green"><span class="dot"></span>live</span></dt><dd>The live connection is up. <span class="tag red"><span class="dot"></span>offline</span> means pages still load but stop updating until it reconnects.</dd>
+        <dt>Globe</dt><dd>Language menu: English or 日本語. See <a href="#language">Language</a>.</dd>
+        <dt>Bulb</dt><dd>Switches between light and dark theme.</dd>
+        <dt>Your name</dt><dd>Change password, Sign out.</dd>
+      </dl>
+    </div>
+  </div>
+
+  <h3 id="language">Language (English / 日本語)</h3>
+  <div class="split">
+    <div>
+      <p>The whole interface is available in <b>English</b> and <b>Japanese</b>. Switch with the <b>globe</b> menu in the top bar, or with the
+        <i>English / 日本語</i> switch on the sign-in page.</p>
+      <ul>
+        <li>The choice is stored <b>per browser</b> (not per account). Without a stored choice, the browser's language decides: a Japanese browser starts in Japanese, every other in English.</li>
+        <li>Menus, forms, tables, date formats and Ant Design's built-in texts (date pickers, pagination, empty states) follow the language.</li>
+        <li>The automatic <a href="#progress-findings">findings</a> on Model progress and Benchmark view are translated by the server; pages reload their data when you switch.</li>
+        <li><a href="#ai-analysis">AI analyses</a> are written in the language selected when you press <b>Analyze with AI</b>.</li>
+      </ul>
+      <div class="callout note"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 8h.01M11 12h1v5h1"/></svg>
+        <div><p>Some texts always stay in English: error messages from the server, names (models, suites, benchmarks, evaluations), the run log, and the
+          factual <b>Report</b> the AI receives. A text that has no translation yet is shown in English.</p></div></div>
+    </div>
+    <figure class="shot"><img src="assets/img/japanese-ui.png" alt="The dashboard in Japanese" loading="lazy"><figcaption>The interface in Japanese (globe menu in the top bar).</figcaption></figure>
+  </div>
+
+  <!-- ============================================================ -->
+  <h3 id="table-paging">Tables and paging</h3>
+  <p>Long tables (Evaluations, Import jobs, Datasets, Models, Test suites, Reference models, rankings, task lists …) are paged, and the page size
+    is chosen from your screen: the dashboard measures the rows and the space below the table and shows as many rows as fit without scrolling the page.
+    It adapts when you resize the window. The size changer under the table (e.g. <i>9 / page</i>) switches to a fixed size of your choice.</p>
+
+  <h2 id="accounts">Accounts and sharing</h2>
+  <div class="split">
+    <div>
+      <p>The dashboard needs an account. On the sign-in page use <b>Create account</b>: a username (3-32 lowercase letters, digits,
+        <code>_ . -</code>), an optional display name and a password of at least 8 characters.</p>
+      <div class="callout warn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3 2 20h20L12 3z"/><path d="M12 10v4M12 17h.01"/></svg>
+        <div><div class="title">The first account is the administrator</div>
+          <p>It also takes over everything created before accounts existed. Create yours first.</p></div></div>
+      <p>Your name in the top-right corner opens <b>Change password</b> and <b>Sign out</b>. An administrator has a gold
+        <span class="tag orange">admin</span> tag.</p>
+    </div>
+    <figure class="shot"><img src="assets/img/signin.png" alt="Sign-in page" loading="lazy"><figcaption>Sign in, or create an account.</figcaption></figure>
+  </div>
+  <h3 id="visibility">Public and private models</h3>
+  <div class="table-wrap"><table>
+    <tr><th></th><th>Who can evaluate the model</th><th>Who sees its evaluations and results</th></tr>
+    <tr><td><span class="tag">public</span> (default)</td><td>every user</td><td>every user</td></tr>
+    <tr><td><span class="tag purple">private</span></td><td>only its owner</td><td>only its owner</td></tr>
+  </table></div>
+  <p>Choose it in the model drawer under <b>Who can use this model</b>. Changing it later also changes the visibility of the model's
+    existing evaluations. A private model and its results are invisible to everyone else <i>everywhere</i>: lists, detail pages, samples,
+    logs, exports, leaderboard, comparisons, trends and live updates.</p>
+  <figure class="shot"><img src="assets/img/models-access.png" alt="Models page with the Access column" loading="lazy">
+    <figcaption>The Access column: visibility and owner (<i>shared</i> = profile imported from eval_project). Another user's model shows only Duplicate.</figcaption></figure>
+  <div class="callout note"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 8h.01M11 12h1v5h1"/></svg>
+    <div><p>Profiles imported from eval_project are <b>shared</b>: always public and editable only by the administrator. Use <b>Duplicate</b>
+      to make your own copy, which can be private.</p></div></div>
+  <h3 id="permissions">Who may change what</h3>
+  <div class="table-wrap"><table>
+    <tr><th>Action</th><th>Owner</th><th>Other users</th><th>Administrator</th></tr>
+    <tr><td>Edit / delete a model</td><td>yes</td><td>no (duplicate instead)</td><td>shared project profiles</td></tr>
+    <tr><td>Start, stop, resume, rename, delete an evaluation</td><td>yes</td><td>no; <b>Run again</b> on a public one makes their own copy</td><td>public evaluations</td></tr>
+    <tr><td>Edit a suite</td><td>yes</td><td>no</td><td>all suites</td></tr>
+    <tr><td>Set an evaluation's checkpoint label / step</td><td>yes</td><td>no</td><td>public evaluations</td></tr>
+    <tr><td>Add a candidate dataset to the datasets in use</td><td>–</td><td>yes (every user)</td><td>yes</td></tr>
+    <tr><td>Remove a hand-added dataset from the datasets in use</td><td>–</td><td>no</td><td>yes</td></tr>
+    <tr><td>Run <b>Analyze with AI</b>, read stored analyses</td><td>–</td><td>yes, on evaluations they can see</td><td>yes</td></tr>
+    <tr><td>Datasets sync / verify / upload, Import jobs, runtime warmup, analysis LLM settings</td><td>–</td><td>no</td><td>yes</td></tr>
+  </table></div>
+  <figure class="shot"><img src="assets/img/evaluations-access.png" alt="Evaluations list with owners" loading="lazy">
+    <figcaption>The Evaluations list shows the owner and visibility; private rows have a purple edge. <b>Mine</b> filters to your own.</figcaption></figure>
+
+  <!-- ============================================================ -->
+  <h2 id="concepts">Concepts</h2>
+  <div class="grid c2">
+    <div class="card"><h4>Model profile</h4><p>How to reach a model: a vLLM server URL or a local Hugging Face folder, plus generation settings. One profile = one <code>configs/models/*.yaml</code> file in evalkit's format.</p></div>
+    <div class="card"><h4>Dataset</h4><p>A benchmark eval_project can run from local data: an lm-eval <b>task</b>, <b>group</b> or <b>tag</b>, or an evalkit <b>evaluation</b> such as <code>mt_bench</code>. A group like <code>mmlu</code> contains many <b>leaf tasks</b> (subtasks).</p></div>
+    <div class="card"><h4>Test suite</h4><p>A named list of datasets with settings: few-shot count, document limit, generation settings. One suite = one <code>configs/suites/*.yaml</code> file.</p></div>
+    <div class="card"><h4>Evaluation</h4><p>One run of one model profile on one suite. Internally an <b>evalkit job</b>, with a job folder that holds every output.</p></div>
+    <div class="card"><h4>Checkpoint</h4><p>Optional label and step on an evaluation: which training stage of the model it measured. Model progress orders evaluations by it. See <a href="#checkpoints">Checkpoints</a>.</p></div>
+    <div class="card"><h4>Benchmark</h4><p>On the analysis pages: one <b>entry</b> of a suite (e.g. <code>mmlu</code>) with its headline score, combining its leaf tasks.</p></div>
+  </div>
+  <h3 id="request-types">Request types</h3>
+  <p>How a dataset queries the model. Shown as coloured tags throughout the dashboard.</p>
+  <div class="table-wrap"><table>
+    <tr><th>Type</th><th>Meaning</th><th>Typical datasets</th></tr>
+    <tr><td><span class="tag blue">LL</span></td><td>Log-likelihood of each answer option; the most likely option is the answer.</td><td>Multiple choice: MMLU, ARC, HellaSwag</td></tr>
+    <tr><td><span class="tag purple">GEN</span></td><td>Free generation; the answer is extracted from the output.</td><td>GSM8K, IFEval, MATH</td></tr>
+    <tr><td><span class="tag">PPL</span></td><td>Perplexity of a text.</td><td>WikiText, language modelling</td></tr>
+    <tr><td><span class="tag orange">EXEC</span></td><td>Generated code that is executed against tests.</td><td>HumanEval, MBPP</td></tr>
+  </table></div>
+  <div class="callout warn">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3 2 20h20L12 3z"/><path d="M12 10v4M12 17h.01"/></svg>
+    <div><p>A model profile with the <b>chat</b> endpoint supports only GEN. Suites with LL or PPL datasets need a <b>completions</b> profile.</p></div>
+  </div>
+  <h3 id="headline">Headline score</h3>
+  <p>The main number of a benchmark. evalkit picks the metric (for example <code>acc_norm</code> or <code>exact_match</code>) and,
+    for a group, combines the subtasks weighted by their number of documents. Every score comes with a 95% interval; see
+    <a href="#stats-primer">Reading the statistics</a>.</p>
+
+  <!-- ============================================================ -->
+  <h2 id="statuses">Evaluation status</h2>
+  <div class="diagram" role="img" aria-label="Status flow: Pending to In progress on Start (or Queued when no slot is free); In progress to Completed or Error; Error back to In progress with Resume; Run again creates a new Pending evaluation.">
+    <svg viewBox="0 0 1000 270">
+      <defs>
+        <marker id="s1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="d-head" d="M0 0L10 5L0 10z"/></marker>
+        <marker id="s1a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="d-head acc" d="M0 0L10 5L0 10z"/></marker>
+        <marker id="s1b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="d-head bad" d="M0 0L10 5L0 10z"/></marker>
+      </defs>
+      <circle cx="22" cy="105" r="8" fill="var(--text-3)"/>
+      <path class="d-line" d="M30 105H78" marker-end="url(#s1)"/><text class="d-l" x="54" y="96" text-anchor="middle">create</text>
+
+      <rect class="d-box" x="80" y="75" width="160" height="60" rx="10"/>
+      <text class="d-t" x="160" y="102" text-anchor="middle">Pending</text><text class="d-s" x="160" y="121" text-anchor="middle">created, not started</text>
+
+      <rect class="d-box" x="80" y="190" width="160" height="56" rx="10" stroke-dasharray="5 4"/>
+      <text class="d-t" x="160" y="214" text-anchor="middle">Queued</text><text class="d-s" x="160" y="232" text-anchor="middle">shown as Pending</text>
+      <path class="d-line" d="M130 135V188" marker-end="url(#s1)"/><text class="d-l" x="124" y="166" text-anchor="end">Start, no slot</text>
+      <path class="d-line" d="M190 188V137" marker-end="url(#s1)"/><text class="d-l" x="196" y="166">Unqueue</text>
+
+      <rect class="d-box acc" x="360" y="75" width="190" height="60" rx="10"/>
+      <text class="d-t" x="455" y="102" text-anchor="middle">In progress</text><text class="d-s" x="455" y="121" text-anchor="middle">main.py is running</text>
+      <path class="d-line acc" d="M240 105H358" marker-end="url(#s1a)"/><text class="d-l" x="299" y="96" text-anchor="middle">Start</text>
+      <path class="d-line acc" d="M240 218H300V125H358" marker-end="url(#s1a)"/><text class="d-l" x="306" y="200">slot frees</text>
+
+      <rect class="d-box good" x="660" y="20" width="170" height="58" rx="10"/>
+      <text class="d-t" x="745" y="46" text-anchor="middle">Completed</text><text class="d-s" x="745" y="64" text-anchor="middle">every dataset has results</text>
+      <rect class="d-box bad" x="660" y="140" width="170" height="58" rx="10"/>
+      <text class="d-t" x="745" y="166" text-anchor="middle">Error</text><text class="d-s" x="745" y="184" text-anchor="middle">finished results are kept</text>
+      <path class="d-line" d="M550 95L658 52" marker-end="url(#s1)"/><text class="d-l" x="600" y="62" text-anchor="middle">job finished</text>
+      <path class="d-line bad" d="M550 118L658 165" marker-end="url(#s1b)"/><text class="d-l" x="606" y="160" text-anchor="end">failure · Stop</text>
+      <path class="d-line acc dash" d="M745 198V250H455V137" marker-end="url(#s1a)"/><text class="d-l" x="600" y="244" text-anchor="middle">Resume (same evalkit job)</text>
+
+      <rect class="d-box plain" x="870" y="80" width="120" height="58" rx="10" stroke-dasharray="5 4"/>
+      <text class="d-t" x="930" y="104" text-anchor="middle">New</text><text class="d-s" x="930" y="122" text-anchor="middle">evaluation</text>
+      <path class="d-line dash" d="M830 52H900V78" marker-end="url(#s1)"/>
+      <path class="d-line dash" d="M830 168H900V140" marker-end="url(#s1)"/>
+      <text class="d-l" x="935" y="160">Run again</text>
+    </svg>
+  </div>
+  <div class="table-wrap"><table>
+    <tr><th>Status</th><th>Meaning</th></tr>
+    <tr><td><span class="tag">Pending</span></td><td>Created but not started. A <b>queued</b> evaluation is also Pending: Start was pressed while the maximum number of parallel runs (default 1) was busy; it starts on its own when a slot frees.</td></tr>
+    <tr><td><span class="tag blue">In progress</span></td><td><code>main.py</code> is running.</td></tr>
+    <tr><td><span class="tag green">Completed</span></td><td>The job finished; every dataset has results.</td></tr>
+    <tr><td><span class="tag red">Error</span></td><td>The run failed, was stopped by you, or the server stopped during the run. The message on the evaluation page says which. Results finished before the error are kept.</td></tr>
+  </table></div>
+
+  <!-- ============================================================ -->
+  <h2 id="first-run">A first evaluation in five minutes</h2>
+  <p>This uses evalkit's built-in <b>mock</b> model, so no GPU and no model server is needed.</p>
+  <ol class="steps">
+    <li><strong>Open New evaluation</strong>Side menu → Evaluate → <b>New evaluation</b>.</li>
+    <li><strong>Pick model and suite</strong><b>Model:</b> <code>mock</code>. <b>Test suite:</b> <code>smoke</code>.</li>
+    <li><strong>Make it small</strong>Under <b>Documents</b>, switch from <i>full</i> to <i>partial</i> and enter <code>3</code>: each dataset uses only 3 documents.</li>
+    <li><strong>Start the mock server</strong>Open <b>Advanced</b> and enable <b>Start the mock vLLM server for this run</b>.</li>
+    <li><strong>Create &amp; start</strong>The evaluation page opens on the <b>Progress</b> tab and updates live. When it says Completed, open <b>Results</b>.</li>
+  </ol>
+
+  <!-- ============================================================ -->
+  <h2 id="models">Models</h2>
+  <p><b>Menu: Configure → Models.</b> Every model profile with its backend, endpoint, served model name and server URLs.</p>
+  <figure class="shot"><img src="assets/img/models.png" alt="Models page" loading="lazy"><figcaption>The Models page.</figcaption></figure>
+  <p>The <b>source</b> column says where a profile comes from:</p>
+  <ul>
+    <li><span class="tag">project</span> imported from <code>eval_project/configs/models/*.yaml</code>; marked <span class="tag orange">modified</span> once you change it in the dashboard.</li>
+    <li><span class="tag blue">dashboard</span> created in the dashboard.</li>
+  </ul>
+  <div class="table-wrap"><table>
+    <tr><th>Action</th><th>What it does</th></tr>
+    <tr><td>New model / Edit</td><td>Opens the form in a side drawer. The right side shows the YAML that will be generated, updated as you type. Settings are checked against evalkit's rules before saving.</td></tr>
+    <tr><td>Duplicate</td><td>Copies a profile to make a variant, e.g. another temperature.</td></tr>
+    <tr><td>Restore project file</td><td>For a modified project profile: discard the dashboard changes, back to the file's settings.</td></tr>
+    <tr><td>Check</td><td>Calls each server (<code>GET /v1/models</code>) and reports whether it answers and which model it serves. Use it before a long run.</td></tr>
+    <tr><td>Sync from project</td><td>Re-reads <code>configs/models/*.yaml</code>. New files are added; profiles you modified are kept.</td></tr>
+    <tr><td>Delete</td><td>Removes the profile. Evaluations keep their own snapshot of the settings they used.</td></tr>
+  </table></div>
+  <div class="callout tip">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/></svg>
+    <div><p>Editing a profile never changes eval_project's files. The YAML a run uses is generated inside eval_dashboard; see <a href="#on-start">What happens on Start</a>.</p></div>
+  </div>
+
+  <h3 id="model-fields">Model fields</h3>
+  <div class="tabs">
+    <div class="tab-list"><button type="button">Connection</button><button type="button">Generation</button><button type="button">Chat &amp; thinking</button><button type="button">hf backend</button></div>
+    <div class="tab-panel"><div class="table-wrap"><table>
+      <tr><th>Field</th><th>Notes</th></tr>
+      <tr><td>Backend</td><td><code>vllm</code>: an OpenAI-compatible server (the usual choice). <code>hf</code>: load the model in-process with Hugging Face. <code>dummy</code>: tests.</td></tr>
+      <tr><td>Endpoint</td><td><code>completions</code>: every request type (LL, PPL, GEN, EXEC). <code>chat</code>: generation only.</td></tr>
+      <tr><td>Base URLs</td><td>One per server replica, ending in <code>/v1</code>, e.g. <code>http://10.0.0.5:8000/v1</code>. Requests are spread over replicas.</td></tr>
+      <tr><td>Served model name</td><td>The id the server reports at <code>GET /v1/models</code>.</td></tr>
+      <tr><td>Tokenizer</td><td>A local folder or a name found in eval_project's <code>data/tokenizers/</code>. Empty = looked up from the served model name.</td></tr>
+      <tr><td>Concurrent requests / replica</td><td>Parallel requests per server. Lower it if the server is overloaded.</td></tr>
+      <tr><td>Timeout (s), Max retries</td><td>Per request.</td></tr>
+      <tr><td>API key env var</td><td>The <i>name</i> of an environment variable holding the key. The key itself is never stored.</td></tr>
+    </table></div></div>
+    <div class="tab-panel" hidden><div class="table-wrap"><table>
+      <tr><th>Field</th><th>Notes</th></tr>
+      <tr><td>Context window (max_length)</td><td>Prompt + output token limit.</td></tr>
+      <tr><td>max_gen_toks</td><td>Maximum generated tokens.</td></tr>
+      <tr><td>gen_kwargs</td><td>Overrides the datasets' own generation settings, e.g. <code>{"temperature": 0}</code>.</td></tr>
+      <tr><td>task_gen_kwargs</td><td>The same, for datasets matching a name pattern: <code>{"gsm8k*": {"max_gen_toks": 1024}}</code>.</td></tr>
+    </table></div></div>
+    <div class="tab-panel" hidden><div class="table-wrap"><table>
+      <tr><th>Field</th><th>Notes</th></tr>
+      <tr><td>Apply chat template</td><td>Format prompts as chat messages with the tokenizer's template.</td></tr>
+      <tr><td>System instruction</td><td>A system message added to every prompt.</td></tr>
+      <tr><td>chat_template_args</td><td>Extra arguments for the chat template.</td></tr>
+      <tr><td>Thinking mode</td><td>For reasoning models; needs the chat template.</td></tr>
+      <tr><td>Think end token</td><td>e.g. <code>&lt;/think&gt;</code>. Only the output after it is scored.</td></tr>
+      <tr><td>Extra JSON for chat requests</td><td>Added to the body of every chat request.</td></tr>
+    </table></div></div>
+    <div class="tab-panel" hidden><div class="table-wrap"><table>
+      <tr><th>Field</th><th>Notes</th></tr>
+      <tr><td>Model path</td><td>Model folder (<code>config.json</code> + <code>*.safetensors</code>) or one <code>.safetensors</code> file. <code>${DATA_DIR}</code> and <code>${PROJECT_ROOT}</code> work.</td></tr>
+      <tr><td>Device, dtype, Batch size</td><td>Where and how the model is loaded; batch size <code>1</code> or <code>auto</code>.</td></tr>
+    </table></div></div>
+  </div>
+
+  <!-- ============================================================ -->
+  <h2 id="datasets">Datasets</h2>
+  <p><b>Menu: Configure → Datasets.</b> The datasets your team works with — those your test suites use, plus any you added by hand — and, one
+    click away, every other dataset eval_project can <i>really</i> run here (the <b>candidates</b>): about 1,260 leaf tasks plus their groups and tags in total.
+    See <a href="#dataset-inventory">In use and candidates</a>.</p>
+  <div class="callout tip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 12l2 2 4-4"/><circle cx="12" cy="12" r="9"/></svg>
+    <div><div class="title">Verified, not guessed</div>
+      <p>eval_project knows about 13,000 lm-eval tasks, but most have no local data. Every task with local files is <b>built offline</b>, the way a run
+        builds it: data loaded, documents counted, prompts and metrics set up. Only tasks that build are listed as runnable. Groups and tags show how
+        many of their subtasks run and why the others do not (not downloaded, a Python package missing, needs the internet…). The page says when this
+        was last verified; an administrator can press <b>Verify all</b> (about 5 minutes) after adding data to eval_project.</p></div></div>
+  <figure class="shot"><img src="assets/img/datasets.png" alt="Datasets page" loading="lazy"><figcaption>The dataset catalog with filters.</figcaption></figure>
+  <p>Each row shows the <b>kind</b> (task, group, tag, evaluation), the <b>status</b>, request types, number of documents and subtasks,
+    source dataset, licence and which suites use it.</p>
+  <div class="pill-row"><span class="tag green">runnable</span> every leaf task builds <span class="tag orange">partial</span> some leaf tasks cannot run (hover for why) <span class="tag red">unavailable</span> none can run here</div>
+  <p><b>Filters:</b> In use / Candidates, search, kind, status, family, request type, used by suite. By default only <i>top-level</i> entries are listed
+    (groups and stand-alone tasks), not every subtask of e.g. MMLU.</p>
+  <div class="table-wrap"><table>
+    <tr><th>Action</th><th>Who</th><th>What it does</th></tr>
+    <tr><td>Add datasets</td><td>everyone</td><td>Opens the candidate picker; see <a href="#dataset-inventory">below</a>.</td></tr>
+    <tr><td>Inspect</td><td>everyone</td><td>Builds the dataset in eval_project (a few seconds) and shows its exact leaf tasks, request types, document counts, metrics and an example document.</td></tr>
+    <tr><td>Sync from project</td><td>admin</td><td>Re-exports the catalog from eval_project (about 30 s). Do this after adding data or tasks there.</td></tr>
+    <tr><td>Verify all</td><td>admin</td><td>Builds every leaf task offline (about 5 minutes) to find out which really run, then re-exports.</td></tr>
+    <tr><td>Load JSON</td><td>admin</td><td>Loads a dataset JSON file (your own entries or extra details), saves it in <code>eval_dashboard/datasets/</code> and lists its datasets under In use. See <a href="#dataset-json">Loading your own datasets</a>.</td></tr>
+  </table></div>
+
+  <h3 id="dataset-inventory">In use and candidates</h3>
+  <figure class="shot"><img src="assets/img/datasets-inventory.png" alt="Datasets page with the In use / Candidates switch and the Add datasets dialog" loading="lazy">
+    <figcaption>The switch <b>In use (n)</b> / <b>Candidates (n)</b>, the <b>Used by</b> column and the <b>Add datasets</b> dialog.</figcaption></figure>
+  <p>The catalog is split in two, and <b>your test suites decide</b> which dataset is where:</p>
+  <div class="grid c2">
+    <div class="card"><h4>In use</h4><p>Every dataset at least one of your test suites contains, plus datasets someone added by hand. The <b>Used by</b> column lists
+      the suites (first two, then <i>+n</i>); a dataset added by hand and used by no suite shows a blue <span class="tag blue">added</span> tag.
+      This is the default view of the page.</p></div>
+    <div class="card"><h4>Candidates</h4><p>Everything else eval_project can run here. Shown when you switch to <b>Candidates</b>, each row with an
+      <b>Add</b> button, and in the <b>Add datasets</b> dialog.</p></div>
+  </div>
+  <ul>
+    <li><b>Adding a dataset to a suite</b> (in the suite editor, which searches the whole catalog) makes it <i>in use</i> automatically, as soon as the suite is saved.</li>
+    <li><b>Removing it from every suite</b> returns it to the candidates — unless it had been added by hand, in which case it stays in use.</li>
+    <li><b>Add datasets</b> (everyone): search the runnable (runnable or partial) top-level candidates, tick several and press <b>Add n</b>. They are marked <i>added</i>.</li>
+    <li><b>Remove</b> (administrators): the minus-circle button next to an <span class="tag blue">added</span> tag sends a hand-added dataset back to the
+      candidates. A dataset that a suite still uses stays in use.</li>
+  </ul>
+  <p>The Overview page counts <b>Datasets in use</b> and <b>Dataset candidates</b> (candidates that are not unavailable).</p>
+
+  <h3 id="dataset-json">Loading your own datasets (Load JSON)</h3>
+  <p>A dataset JSON file adds entries to the dashboard's dataset catalog, or adds details (a description, a size, a licence) to entries that are
+    already there. Administrators load one with <b>Load JSON</b> on the Datasets page; you can also drop the file into
+    <code>eval_dashboard/datasets/</code>. Either way it is loaded again at every server start.</p>
+  <div class="callout warn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3 2 20h20L12 3z"/><path d="M12 10v4M12 17h.01"/></svg>
+    <div><div class="title">The JSON describes a dataset, it does not create one</div>
+      <p>An evaluation runs the dataset through eval_project (lm-evaluation-harness). So the <code>name</code> must be a task, group or tag that
+        eval_project already has, i.e. a task YAML in eval_project with its data available. For a brand-new dataset, <a href="#dataset-new-task">add the task to eval_project</a>
+        first; then load the JSON (or press <b>Sync from project</b>) so the dashboard lists it. Names eval_project does not know are kept but marked
+        <span class="tag">not verified</span>, and a suite that uses them fails when evalkit checks it.</p></div></div>
+
+  <h4>Sample file</h4>
+  <p>Download: <a href="assets/examples/datasets-sample.json" download>datasets-sample.json</a>. The first two entries enrich datasets the catalog
+    already has (only the description changes); the third adds a new entry with every common field:</p>
+  <div class="code"><div class="label">datasets-sample.json</div><pre><code class="lang-json">{
+  "datasets": [
+    {
+      "name": "gsm8k",
+      "description": "Grade-school math word problems; our standard maths check (8-shot)"
+    },
+    {
+      "name": "arc_challenge",
+      "description": "Hard science multiple choice (ARC-Challenge)"
+    },
+    {
+      "name": "my_support_qa",
+      "kind": "task",
+      "description": "Internal customer-support QA set (500 questions, exact match)",
+      "request_types": [
+        "GEN"
+      ],
+      "n_docs": 500,
+      "dataset_path": "my-org/support-qa",
+      "dataset_name": "v2",
+      "license": "internal",
+      "family": "tasks/my_org",
+      "default_num_fewshot": 0,
+      "top_level": true
+    }
+  ]
+}</code></pre></div>
+  <p>A plain array works too, and a bare string is a name: <code>["gsm8k", {"name": "arc_challenge", "description": "…"}]</code>.</p>
+
+  <h4>Fields</h4>
+  <div class="table-wrap"><table>
+    <tr><th>Field</th><th>Meaning</th></tr>
+    <tr><td><code>name</code> <i>(required)</i></td><td>Task, group or tag name exactly as eval_project / lm-eval knows it (also what suites list), or an evalkit evaluation such as <code>mt_bench</code>.</td></tr>
+    <tr><td><code>description</code></td><td>Text shown under the name in the Datasets list and in the pickers.</td></tr>
+    <tr><td><code>kind</code></td><td><code>task</code>, <code>group</code>, <code>tag</code> or <code>evaluation</code> (default <code>task</code>).</td></tr>
+    <tr><td><code>request_types</code></td><td>Any of <code>LL</code> (log-likelihood / multiple choice), <code>GEN</code> (generation), <code>PPL</code> (perplexity), <code>EXEC</code> (code execution).</td></tr>
+    <tr><td><code>n_docs</code></td><td>Number of documents (questions).</td></tr>
+    <tr><td><code>n_subtasks</code>, <code>subtasks</code></td><td>For a group or tag: how many leaf tasks, and their names.</td></tr>
+    <tr><td><code>dataset_path</code>, <code>dataset_name</code></td><td>Source dataset, e.g. a Hugging Face repository and its configuration.</td></tr>
+    <tr><td><code>license</code>, <code>revision</code>, <code>family</code></td><td>Provenance; <code>family</code> groups related datasets in the filter.</td></tr>
+    <tr><td><code>default_num_fewshot</code></td><td>Few-shot count the task uses by default.</td></tr>
+    <tr><td><code>top_level</code></td><td><code>true</code> (default) lists it with "benchmarks only"; <code>false</code> for a subtask that should only appear with subtasks shown.</td></tr>
+    <tr><td><code>tags</code>, <code>needs_judge</code></td><td>Display hints; <code>needs_judge: true</code> marks datasets that need an LLM judge.</td></tr>
+    <tr><td><code>status</code></td><td><code>ok</code>, <code>partial</code> or <code>unavailable</code>. Normally leave it out: the catalog export sets it after building the task offline. Without it a new name shows <span class="tag">not verified</span>.</td></tr>
+  </table></div>
+  <p>camelCase spellings (<code>requestTypes</code>, <code>nDocs</code>, <code>datasetPath</code>, …) are accepted too. Unknown fields are ignored.</p>
+
+  <h4>What happens when you load it</h4>
+  <ol class="steps">
+    <li><b>Checked.</b> The file must be <code>{"datasets": [...]}</code> or an array, every entry needs a <code>name</code>, and <code>kind</code> /
+      <code>status</code> must be one of the allowed values. Otherwise nothing is loaded and the message says what is wrong.</li>
+    <li><b>Merged into the catalog.</b> A name that exists gets the fields you gave (others are kept); a new name is created.</li>
+    <li><b>Saved.</b> The file is stored as <code>eval_dashboard/datasets/&lt;file name&gt;.json</code> (a file with the same name is replaced), so it
+      is applied again at every start. Delete the file there to stop applying it.</li>
+    <li><b>Listed under In use.</b> Every dataset in the file is added to <a href="#dataset-inventory">In use</a> (marked <span class="tag blue">added</span>),
+      and the page switches to that view. The message tells you how many entries are not known to eval_project.</li>
+  </ol>
+  <div class="callout tip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 12l2 2 4-4"/><circle cx="12" cy="12" r="9"/></svg>
+    <div><div class="title">Next step: put it in a suite</div>
+      <p>Open <a href="#suites">Test suites</a>, add the dataset to a suite (the editor searches the whole catalog), and start an evaluation with that
+        suite. Catalog re-exports (<b>Sync from project</b>) refresh <code>status</code>, document counts and other fields eval_project knows; your
+        JSON values for fields the export does not set, such as a description of a new name, remain.</p></div></div>
+
+  <h3 id="dataset-new-task">Adding a new task to eval_project</h3>
+  <p>Evaluations run through eval_project (lm-evaluation-harness), so a dataset the dashboard does not offer yet is added <b>in eval_project</b>
+    first, then picked up by the dashboard. eval_project's own guide for this is
+    <code>eval_project/doc/development/extending/benchmarks.html</code>; its working example is the task <code>evalkit_example_arith</code>.</p>
+
+  <h4 id="new-task-a">Case A: lm-eval already has the task, only the data is missing</h4>
+  <ol class="steps">
+    <li>Download the dataset repository into <code>eval_project/data/hf/&lt;org&gt;/&lt;repo&gt;/</code>, including every split the task uses
+      (few-shot examples often come from train / validation / dev), e.g. with
+      <code>huggingface_hub.snapshot_download(..., repo_type="dataset", local_dir=...)</code>.</li>
+    <li>In eval_project run <code>python main.py check-data --load</code>: the task should now be <code>ok</code>. If a split or configuration
+      is not found, add the repository to <code>SPLIT_RENAMES</code> or <code>OVERRIDES</code> in <code>src/evalkit/offline.py</code>.</li>
+    <li>Run <code>python main.py dev registry</code> to record the dataset's version and licence.</li>
+    <li>Check the task's Python code for run-time downloads (URLs, <code>requests</code>, <code>nltk.download</code>): runs are offline.</li>
+  </ol>
+
+  <h4 id="new-task-b">Case B: your own benchmark</h4>
+  <p>Three pieces, all inside eval_project:</p>
+  <p><b>1. Data</b>: one file per split in <code>data/custom/&lt;name&gt;/</code> (jsonl, parquet or csv), e.g. <code>test.jsonl</code> and
+    optionally <code>train.jsonl</code> for few-shot examples:</p>
+  <div class="code"><div class="label">eval_project/data/custom/my_support_qa/test.jsonl</div><pre><code class="lang-json">{"question": "What is 25 + 50?", "choices": ["76", "74", "75", "65"], "label": 2, "difficulty": "no_carry"}</code></pre></div>
+  <p><b>2. A registry entry</b> in <code>configs/datasets.yaml</code>. Its name is what the task refers to:</p>
+  <div class="code"><div class="label">eval_project/configs/datasets.yaml</div><pre><code class="lang-yaml">  my_support_qa:
+    source: manual
+    path: data/custom/my_support_qa
+    format: [jsonl]
+    revision: "1.0"
+    license: internal</code></pre></div>
+  <p><b>3. A task YAML</b> in <code>tasks/&lt;folder&gt;/</code>. Everything under <code>tasks/</code> is loaded automatically:</p>
+  <div class="code"><div class="label">eval_project/tasks/my_org/my_support_qa.yaml</div><pre><code class="lang-yaml">task: my_support_qa
+dataset_path: my_support_qa        # the registry name above
+training_split: train              # few-shot examples (optional)
+test_split: test
+output_type: multiple_choice       # or generate_until / loglikelihood_rolling
+doc_to_text: "Question: {{question}}\nAnswer:"
+doc_to_choice: "{{choices}}"
+doc_to_target: label               # option index (multiple choice) or answer text (generation)
+metric_list:
+  - {metric: acc, aggregation: mean, higher_is_better: true}
+metadata: {version: 1.0}</code></pre></div>
+  <div class="table-wrap"><table>
+    <tr><th>Task YAML field</th><th>Meaning</th></tr>
+    <tr><td><code>output_type</code></td><td><code>multiple_choice</code> (LL), <code>generate_until</code> (GEN), <code>loglikelihood_rolling</code> (PPL)</td></tr>
+    <tr><td><code>doc_to_text</code></td><td>Jinja template of the prompt</td></tr>
+    <tr><td><code>doc_to_choice</code></td><td>list of options (multiple choice)</td></tr>
+    <tr><td><code>doc_to_target</code></td><td>gold answer: option index (multiple choice) or text (generation)</td></tr>
+    <tr><td><code>generation_kwargs</code></td><td>for generation, e.g. <code>{until: ["\n\n"], max_gen_toks: 256}</code></td></tr>
+    <tr><td><code>filter_list</code></td><td>answer extraction for generation, e.g. a regex (see lm-eval's <code>gsm8k.yaml</code>)</td></tr>
+    <tr><td><code>num_fewshot</code></td><td>default few-shot count</td></tr>
+    <tr><td><code>include</code></td><td>reuse a template YAML (see <code>tasks/mmlu_redux/</code>)</td></tr>
+  </table></div>
+  <ul>
+    <li>To change a built-in lm-eval task, copy its YAML into <code>tasks/</code> under a new name (e.g. <code>evalkit_…</code>) instead of
+      editing the vendored copy, so lm-eval upgrades stay easy. lm-eval's full reference is
+      <code>eval_project/lm-evaluation-harness/docs/task_guide.md</code>.</li>
+    <li>Short fields in your data (like <code>difficulty</code>) are stored with every sample, so the evaluation's
+      <a href="#breakdown">Breakdown</a> tab splits accuracy by them automatically.</li>
+  </ul>
+
+  <h4 id="new-task-dashboard">Then, in the dashboard</h4>
+  <ol class="steps">
+    <li><b>Verify all</b> on the Datasets page (administrators, about 5 minutes). Once datasets have been verified, a task that is not in the
+      verification counts as <span class="tag red">unavailable</span> and is not offered; <b>Sync from project</b> alone only re-exports the list.
+      You can check one task first with <b>Inspect</b> in its row.</li>
+    <li>Add the task to a <a href="#suites">test suite</a> (the suite editor searches the whole catalog). It then appears under
+      <a href="#dataset-inventory">In use</a>.</li>
+    <li>Optionally load a <a href="#dataset-json">dataset JSON</a> to give it a description.</li>
+    <li><a href="#new-evaluation">Start an evaluation</a> with that suite.</li>
+  </ol>
+  <div class="callout note"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 8h.01M11 12h1v5h1"/></svg>
+    <div><div class="title">The dashboard never writes into eval_project</div>
+      <p>These files are edited in eval_project by hand (or with its tools); the dashboard only reads eval_project and runs <code>main.py</code>.</p></div></div>
+
+  <!-- ============================================================ -->
+  <h2 id="suites">Test suites</h2>
+  <p><b>Menu: Configure → Test suites.</b> A suite is the list of datasets an evaluation runs. Suites from <code>eval_project/configs/suites/</code>
+    are imported automatically (<span class="tag">project</span>); editing marks them <span class="tag orange">modified</span>, and <b>Restore</b> brings back the file's settings.</p>
+  <figure class="shot"><img src="assets/img/suites.png" alt="Test suites page" loading="lazy"><figcaption>All suites with their datasets.</figcaption></figure>
+  <h3 id="suite-editor">Building or editing a suite</h3>
+  <figure class="shot"><img src="assets/img/suite-editor.png" alt="Suite editor" loading="lazy"><figcaption>The suite editor: entries on the left, size and generated YAML on the right.</figcaption></figure>
+  <ol class="steps">
+    <li><strong>Name, description, priority</strong>Lower priority = listed first.</li>
+    <li><strong>Defaults</strong><b>Default few-shot</b> (empty = each dataset's own) and <b>Default limit</b>: documents per leaf task, a count (<code>60</code>) or a fraction (<code>0.1</code> = 10%). Empty = all.</li>
+    <li><strong>Add datasets</strong>Search the catalog (<code>mmlu</code>, <code>gsm8k</code>, <code>ifeval</code>…) and add entries.</li>
+    <li><strong>Per-entry overrides</strong>Few-shot, limit and gen_kwargs for each entry.</li>
+    <li><strong>Exclude leaf tasks</strong>Name patterns to skip, e.g. <code>*gpqa*</code> for data that is not local.</li>
+    <li><strong>Save or Evaluate</strong><b>Save</b> stores the suite; <b>Evaluate</b> opens New evaluation with it selected.</li>
+  </ol>
+
+  <!-- ============================================================ -->
+  <h2 id="new-evaluation">Creating an evaluation</h2>
+  <p><b>Menu: Evaluate → New evaluation.</b></p>
+  <figure class="shot"><img src="assets/img/new-evaluation.png" alt="New evaluation form" loading="lazy"><figcaption>The New evaluation form. Advanced options are folded away.</figcaption></figure>
+  <div class="table-wrap"><table>
+    <tr><th>Field</th><th>Notes</th></tr>
+    <tr><td>Model, Test suite</td><td>Required. A summary of the suite (datasets, documents, request types) appears next to the form.</td></tr>
+    <tr><td>Name</td><td>Defaults to <i>model · suite</i>.</td></tr>
+    <tr><td>Checkpoint / training stage</td><td>Optional label of the training stage this run measures, e.g. <code>sft-v2</code>, <code>step-12000</code>, <code>epoch 3</code> (max. 80 characters). See <a href="#checkpoints">Checkpoints</a>.</td></tr>
+    <tr><td>Training step</td><td>Optional number (step, tokens seen…). Orders the runs on <a href="#model-progress">Model progress</a> and can be its x-axis.</td></tr>
+    <tr><td>Documents</td><td><b>full</b>: every document. <b>partial</b>: at most N (or a fraction) per leaf task, the <b>first N</b> or <b>seeded random</b>. Use partial for quick checks.</td></tr>
+    <tr><td>Only these entries</td><td>Run only some entries of the suite (<code>--tasks</code>). Empty = whole suite.</td></tr>
+    <tr><td>Exclude</td><td>Name patterns to skip (<code>--exclude</code>), e.g. <code>*gpqa*</code>.</td></tr>
+    <tr><td>Judge model</td><td>A vLLM model profile that grades answers for datasets that need a judge (e.g. MT-Bench).</td></tr>
+    <tr><td>RULER lengths</td><td>Context lengths for RULER long-context tasks, e.g. <code>4096, 8192</code>; capped at the model's max_length.</td></tr>
+    <tr><td>Sampling seed</td><td>Use another value for each repeat of a sampling (temperature &gt; 0) configuration.</td></tr>
+    <tr><td>Bootstrap iterations</td><td>For error bars of non-mean metrics; 0 = skip.</td></tr>
+    <tr><td>Start the mock vLLM server</td><td>Starts evalkit's mock server for this run. Testing only.</td></tr>
+    <tr><td>Notes</td><td>Free text, shown on the evaluation page.</td></tr>
+  </table></div>
+  <p><b>Create (pending)</b> saves without starting. <b>Create &amp; start</b> saves and starts.</p>
+
+  <h3 id="checkpoints">Checkpoints / training stages</h3>
+  <p>When you evaluate a model while it is being trained, tell the dashboard which <b>checkpoint</b> each evaluation measured. An evaluation's checkpoint has two
+    optional parts:</p>
+  <dl class="kv">
+    <dt>Label</dt><dd>Free text shown everywhere instead of the evaluation name, e.g. <code>step 20k</code> or <code>SFT epoch 2</code>.</dd>
+    <dt>Step</dt><dd>A number. When <b>every</b> evaluation of a model has a step, Model progress orders them by step and offers <b>training step</b> as x-axis;
+      otherwise evaluations are ordered by date. Without a label, the step is shown as <code>step 12000</code>.</dd>
+  </dl>
+  <p>Where to set or change it:</p>
+  <ul>
+    <li><b>New evaluation</b>: the fields <i>Checkpoint / training stage</i> and <i>Training step</i>.</li>
+    <li><b>Evaluation page</b>: the purple checkpoint tag next to the title (or <i>set checkpoint</i>) opens a small editor. Only people who may manage the evaluation can edit it; others see the tag only.</li>
+    <li><b>Model progress → Checkpoints</b>: edit the labels and steps of all evaluations of the model in one table.</li>
+  </ul>
+  <p>The <b>Evaluations</b> list shows the checkpoint as a <span class="tag purple">purple tag</span> after the evaluation name.</p>
+
+  <!-- ============================================================ -->
+  <h2 id="on-start">What happens on Start</h2>
+  <div class="diagram" role="img" aria-label="Start: check for a free slot, prepare the model and suite YAML (reuse an identical file or write a new one), run main.py, parse progress, import each finished dataset, then mark Completed or Error.">
+    <svg viewBox="0 0 1000 230">
+      <defs><marker id="o1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="d-head" d="M0 0L10 5L0 10z"/></marker></defs>
+      <rect class="d-box acc" x="10" y="60" width="140" height="64" rx="10"/><text class="d-t" x="80" y="88" text-anchor="middle">Start</text><text class="d-s" x="80" y="107" text-anchor="middle">free slot? else queue</text>
+      <rect class="d-box" x="190" y="20" width="200" height="144" rx="10"/><text class="d-t" x="290" y="46" text-anchor="middle">Model + suite YAML</text>
+      <rect class="d-box good" x="205" y="60" width="170" height="44" rx="8"/><text class="d-s" x="290" y="78" text-anchor="middle">identical file exists?</text><text class="d-t" x="290" y="96" text-anchor="middle" style="font-size:12.5px">reuse it, write nothing</text>
+      <rect class="d-box plain" x="205" y="112" width="170" height="44" rx="8"/><text class="d-s" x="290" y="130" text-anchor="middle">otherwise write</text><text class="d-m" x="290" y="147" text-anchor="middle">runtime/configs/…</text>
+      <rect class="d-box pur" x="430" y="60" width="150" height="64" rx="10"/><text class="d-t" x="505" y="88" text-anchor="middle">Run main.py</text><text class="d-s" x="505" y="107" text-anchor="middle">in eval_project</text>
+      <rect class="d-box warn" x="620" y="60" width="160" height="64" rx="10"/><text class="d-t" x="700" y="88" text-anchor="middle">Live progress</text><text class="d-s" x="700" y="107" text-anchor="middle">parsed from its log</text>
+      <rect class="d-box good" x="820" y="60" width="170" height="64" rx="10"/><text class="d-t" x="905" y="88" text-anchor="middle">Import results</text><text class="d-s" x="905" y="107" text-anchor="middle">after each dataset</text>
+      <path class="d-line" d="M150 92H188" marker-end="url(#o1)"/><path class="d-line" d="M390 92H428" marker-end="url(#o1)"/>
+      <path class="d-line" d="M580 92H618" marker-end="url(#o1)"/><path class="d-line" d="M780 92H818" marker-end="url(#o1)"/>
+      <path class="d-line dash" d="M905 124V200H505V126" marker-end="url(#o1)"/><text class="d-l" x="705" y="194" text-anchor="middle">until the job ends → Completed or Error</text>
+    </svg>
+  </div>
+  <ol class="steps">
+    <li><strong>YAML files</strong>The model profile and the suite are written as YAML in evalkit's format. If an identical file already exists (eval_project's own file, or one generated before), it is reused and nothing is written. The <b>Log</b> tab says which: <i>generated</i> or <i>identical file exists</i>.</li>
+    <li><strong>main.py</strong>The dashboard runs <code>main.py run --model &lt;yaml&gt; --suite &lt;yaml&gt; …</code> with your options. The exact command is in the <b>Configuration</b> tab.</li>
+    <li><strong>Outputs</strong>evalkit's job folder goes to <code>eval_dashboard/runtime/outputs/jobs/&lt;job_id&gt;/</code>. eval_project's own <code>outputs/</code> is not touched unless your administrator configured it.</li>
+  </ol>
+
+  <!-- ============================================================ -->
+  <h2 id="evaluations-list">The Evaluations list</h2>
+  <p><b>Menu: Evaluate → Evaluations.</b> Every evaluation with status, progress (datasets finished / total), model, suite, duration and scores.
+    Filter by status, model, suite or name. The list updates live. A <span class="tag purple">purple tag</span> after the name is the evaluation's
+    <a href="#checkpoints">checkpoint</a>.</p>
+  <figure class="shot"><img src="assets/img/evaluations.png" alt="Evaluations list" loading="lazy"><figcaption>The Evaluations list.</figcaption></figure>
+  <div class="table-wrap"><table>
+    <tr><th>Action</th><th class="nowrap">Available when</th><th>What it does</th></tr>
+    <tr><td>Start</td><td>Pending</td><td>Starts it, or queues it if the maximum number of runs is reached.</td></tr>
+    <tr><td>Stop</td><td>In progress</td><td>Stops <code>main.py</code> and everything it started. Becomes Error, "cancelled by the user". Finished datasets keep their results.</td></tr>
+    <tr><td>Unqueue</td><td>Queued</td><td>Takes it out of the queue; it stays Pending.</td></tr>
+    <tr><td>Resume</td><td>Error</td><td>Continues the same evalkit job: finished datasets are skipped and cached model answers reused, so only what is missing is computed.</td></tr>
+    <tr><td>Run again</td><td>Completed, Error</td><td>A new evaluation with the same model, suite and options.</td></tr>
+    <tr><td>Delete</td><td>not running</td><td>Removes the evaluation and its stored results from the dashboard.</td></tr>
+  </table></div>
+
+  <!-- ============================================================ -->
+  <h2 id="live">Following a run live</h2>
+  <p>Open an evaluation and stay on the <b>Progress</b> tab. While <code>main.py</code> runs, it updates by itself:</p>
+  <figure class="shot"><img src="assets/img/eval-progress.png" alt="Progress tab" loading="lazy"><figcaption>The Progress tab: overall progress, the current dataset and the per-dataset table.</figcaption></figure>
+  <div class="grid c2">
+    <div class="card"><h4>Overall progress</h4><p>Datasets finished out of the total, with a progress bar.</p></div>
+    <div class="card"><h4>Now evaluating</h4><p>The dataset being processed and the request progress inside it, e.g. "Running generate_until requests 120/400".</p></div>
+    <div class="card"><h4>Finished · Failed · Remaining</h4><p>Counts, plus a rough time estimate from the documents done so far.</p></div>
+    <div class="card"><h4>Datasets table</h4><p>Each dataset's status, start and end time. Filter: all / running / done / failed / remaining.</p></div>
+  </div>
+  <div class="pill-row">
+    <span class="tag">pending</span><span class="tag blue">running</span><span class="tag green">done</span>
+    <span class="tag orange">awaiting sandbox</span><span class="tag red">failed</span>
+    <span class="muted small">· "awaiting sandbox": code datasets waiting for their code to be executed</span>
+  </div>
+  <p>The <b>Log</b> tab shows eval_project's output as it is written. Results of each dataset appear in <b>Results</b> as soon as that dataset finishes.</p>
+
+  <!-- ============================================================ -->
+  <h2 id="import">Importing CLI jobs</h2>
+  <p><b>Menu: Evaluate → Import jobs.</b> Jobs run with <code>python main.py run …</code> are not in the dashboard automatically. This page lists the job folders
+    in eval_project's <code>outputs/jobs</code>, with their status and whether they were already imported.</p>
+  <figure class="shot"><img src="assets/img/import-jobs.png" alt="Import jobs page" loading="lazy"><figcaption>Select jobs and click Import.</figcaption></figure>
+  <p>Imported jobs become evaluations (marked <span class="tag">imported from eval_project</span>) with all results and samples, and work with every analysis page.</p>
+  <div class="callout warn">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3 2 20h20L12 3z"/><path d="M12 10v4M12 17h.01"/></svg>
+    <div><div class="title">Import finished jobs if you can</div>
+      <p>On Windows, evalkit can crash if another program reads its <code>job.json</code> at the exact moment evalkit rewrites it. Importing a running job reads that file once.
+        An imported running job is not updated afterwards unless you switch <b>follow</b> on in its page; follow reads <code>job.json</code> every 20 s, only once the file has been quiet for a few seconds.</p></div>
+  </div>
+
+  <!-- ============================================================ -->
+  <h2 id="results">Results</h2>
+  <p>The evaluation page header shows model, suite, dates and mean score, with buttons for <b>vs published</b>, <b>Compare…</b>, re-import (sync icon) and delete.
+    The pencil next to the name renames the evaluation; the purple tag shows (and lets you set) its <a href="#checkpoints">checkpoint</a>.</p>
+  <figure class="shot"><img src="assets/img/eval-results.png" alt="Results tab" loading="lazy"><figcaption>Results: headline score per benchmark with 95% interval.</figcaption></figure>
+  <ul>
+    <li><b>Chart or table</b> of the headline score per benchmark with its 95% interval. Benchmarks still running are marked; their numbers change until every subtask is finished.</li>
+    <li><b>Expand a benchmark</b> for every metric and every subtask (e.g. the 57 MMLU subjects).</li>
+    <li><b>CSV / JSON</b> export of all results.</li>
+  </ul>
+
+  <h3 id="results-remove">Removing wrong results</h3>
+  <p>When some benchmarks of an evaluation have results you know are wrong (for example 0 % because the answer extraction broke, or a task that ran
+    with a wrong setting), remove them so they do not distort any comparison. Owners and administrators can do this once the evaluation has finished.</p>
+  <ol class="steps">
+    <li><strong>Select</strong>Tick the benchmarks in the Results table (or use the red bin icon at the end of a row).</li>
+    <li><strong>Remove</strong>Press <b>Remove results of n selected</b>, optionally give a reason, and confirm.</li>
+  </ol>
+  <ul>
+    <li>Their scores, subtasks and samples are deleted from the dashboard. They no longer count in the <a href="#leaderboard">Leaderboard</a>,
+      <a href="#compare">Compare</a>, <a href="#model-progress">Model progress</a>, the evaluation's mean score and <a href="#ref-compare">Compare with mine</a>.</li>
+    <li>A yellow box under the table lists the removed benchmarks with reason, who and when. <b>Restore</b> reads them again from the evalkit job folder.</li>
+    <li>The job folder is never changed, and re-importing (the sync icon) skips removed benchmarks, so they stay out until you restore them.</li>
+    <li>Other evaluations are not affected: if the same benchmark is wrong in another run, remove it there too.</li>
+  </ul>
+  <div class="callout note"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 8h.01M11 12h1v5h1"/></svg>
+    <div><p>To fix the cause rather than hide the result, check the benchmark's <a href="#samples">Samples</a> (extracted answers) and the model's
+      generation settings, then <b>Run again</b>.</p></div></div>
+
+  <h2 id="samples">Samples</h2>
+  <figure class="shot"><img src="assets/img/eval-samples.png" alt="Samples tab" loading="lazy"><figcaption>Every scored document of a dataset.</figcaption></figure>
+  <p>Prompt, expected answer, the model's output, the extracted answer and the score per metric for every document.</p>
+  <ul>
+    <li>Filter by <b>outcome</b>: <span class="tag green">correct</span> <span class="tag red">wrong</span> <span class="tag orange">partial credit</span> <span class="tag">not scored</span></li>
+    <li>Search the prompt, answer and output; filter by a <b>category field</b> and value (e.g. the MMLU-Pro category).</li>
+    <li><b>Full record</b> opens the complete line from evalkit's <code>samples.jsonl</code>, including text the database shortens.</li>
+  </ul>
+  <div class="callout tip">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/></svg>
+    <div><p>This is where you find <i>why</i> a model loses points: the answer was right but not extracted, the output was cut off, or the format was wrong.</p></div>
+  </div>
+
+  <h2 id="breakdown">Breakdown</h2>
+  <figure class="shot"><img src="assets/img/eval-breakdown.png" alt="Breakdown tab" loading="lazy"><figcaption>Score per category with Wilson 95% intervals.</figcaption></figure>
+  <ul>
+    <li><b>Score per category</b> of a field the dataset provides (subject, difficulty, answer letter…), with intervals.</li>
+    <li><b>Distribution by outcome:</b> prompt tokens, output tokens and latency of right vs wrong answers. Long wrong answers often point to runaway reasoning. Token counts need a local tokenizer.</li>
+  </ul>
+
+  <h2 id="performance">Performance</h2>
+  <figure class="shot"><img src="assets/img/eval-performance.png" alt="Performance tab" loading="lazy"><figcaption>Time, throughput, tokens and errors per dataset.</figcaption></figure>
+  <p>Wall time per dataset, documents per minute, generated tokens, latency p50 / p95, <b>request errors</b> and <b>unfinished thinking</b>
+    (outputs cut off before the think end token).</p>
+
+  <h2 id="log-config">Log and Configuration</h2>
+  <div class="grid c2">
+    <figure class="shot"><img src="assets/img/eval-log.png" alt="Log tab" loading="lazy"><figcaption>Log: the run's full output, live while it runs, with a line filter.</figcaption></figure>
+    <figure class="shot"><img src="assets/img/eval-config.png" alt="Configuration tab" loading="lazy"><figcaption>Configuration: everything needed to reproduce the run.</figcaption></figure>
+  </div>
+  <p><b>Configuration</b> holds the model profile and suite used (a snapshot taken when the run started), the generated YAML files, the exact command,
+    the options, the evalkit job id and folder, the exit code and the number of attempts (Resume adds one).</p>
+
+  <!-- ============================================================ -->
+  <h2 id="leaderboard">Leaderboard</h2>
+  <p><b>Menu: Analyze → Leaderboard.</b> A ranking table of <b>your</b> models against each other: which model is best right now, and on which
+    benchmarks. It answers "who wins where"; for one model's change across training checkpoints use <a href="#model-progress">Model progress</a>,
+    and for published models (Qwen, Llama, …) use <a href="#ref-compare">Reference → Compare with mine</a>.</p>
+  <figure class="shot"><img src="assets/img/leaderboard.png" alt="Leaderboard" loading="lazy"><figcaption>Shading runs light → dark from the column's lowest to highest score; the best cell is bold.</figcaption></figure>
+
+  <h3 id="leaderboard-read">Reading the table</h3>
+  <p>The table is <b>vertical</b>: one <b>row per benchmark</b>, one <b>column per model</b>, like every results table in the dashboard.</p>
+  <div class="table-wrap"><table>
+    <tr><th>Part</th><th>Meaning</th></tr>
+    <tr><td>Columns</td><td>Your models (every model with a completed evaluation you can see), ordered by their mean score, best first. The model name links to its
+      <a href="#history">Trends &amp; regressions</a>. When there are more models than fit, the arrows above the table page through them.</td></tr>
+    <tr><td>Rows</td><td>One per benchmark (suite entry, e.g. <code>gsm8k</code>, <code>mmlu</code>), with its metric and filter
+      (e.g. <code>exact_match · flexible-extract</code>) and whether lower is better.</td></tr>
+    <tr><td>Summary rows (top)</td><td><b>Mean</b>: average of the model's 0–100 scores in this view (accuracy-like metrics only).
+      <b>Rank</b>: average rank over the model's benchmarks (1.00 = best on every one). <b>Benchmarks</b>: how many it has in this view.</td></tr>
+    <tr><td>Cells</td><td>The model's <b>headline score</b> on that benchmark: the main metric, as a percentage for accuracy-like metrics. <b>–</b> = never run.</td></tr>
+    <tr><td>Shading</td><td>Per row, light → dark from the lowest to the highest score of that benchmark (reversed for lower-is-better metrics). The
+      <b>best</b> cell of each row is <b>bold</b>.</td></tr>
+    <tr><td>Mean score per model</td><td>The chart to the right of the table (below it on narrow screens): one vertical bar per model (its Mean), labelled with the value; hover for the number of benchmarks.</td></tr>
+  </table></div>
+  <p><b>Hover a cell</b> for its 95% interval, its rank on that benchmark, the number of documents (<code>n</code>), the subset (full or partial run), the
+    date and the evalkit job. <b>Click a cell</b> to open that evaluation's Results. <b>Click a benchmark name</b> to see its subtasks (e.g. the 57
+    subjects of MMLU); close the blue tag to go back.</p>
+
+  <h3 id="leaderboard-options">Options</h3>
+  <div class="table-wrap"><table>
+    <tr><th>Control</th><th>Effect</th></tr>
+    <tr><td>Suite</td><td>Only the benchmarks of that suite, in the suite's order. Empty = every benchmark any model has.</td></tr>
+    <tr><td>Models</td><td>Only the chosen models. Empty = all.</td></tr>
+    <tr><td><b>latest run</b> / <b>best run</b></td><td>A model evaluated several times: show its most recent result per benchmark (default), or its highest one.</td></tr>
+    <tr><td>include unfinished / failed runs</td><td>Also use running, failed and partly finished evaluations (their cells are marked <i>incomplete</i> in the tooltip). Off by default.</td></tr>
+  </table></div>
+
+  <h3 id="leaderboard-fair">Comparing fairly</h3>
+  <div class="callout warn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3 2 20h20L12 3z"/><path d="M12 10v4M12 17h.01"/></svg>
+    <div><div class="title">Same benchmarks, same settings</div>
+      <p>Each cell is taken independently, so one row can mix results from different suites, partial runs (e.g. 50 documents per task) or
+        generation settings. And the Mean of a model with 3 benchmarks is not comparable with the Mean of one with 20. For a fair ranking, pick
+        one <b>suite</b>, use full runs, and check the cell tooltips.</p></div></div>
+  <div class="callout tip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 12l2 2 4-4"/><circle cx="12" cy="12" r="9"/></svg>
+    <div><div class="title">Is a lead real?</div>
+      <p>If two models' 95% intervals (in the tooltips) overlap, the difference may be noise. Select both evaluations in
+        <a href="#compare">Compare</a> for a proper significance test.</p></div></div>
+  <ul>
+    <li>Reference (published) scores are never mixed in: this table shows only your own evaluations, filtered by what you may see
+      (<a href="#accounts">private models</a> appear only for their owner).</li>
+  </ul>
+
+  <h2 id="compare">Compare</h2>
+  <p><b>Menu: Analyze → Compare.</b> Puts 2 to 8 evaluations side by side and tells you, benchmark by benchmark, whether each one is
+    <b>really</b> better or worse than a <b>baseline</b>, or whether the difference is just noise. Use it to decide between two specific runs: a new
+    checkpoint against the previous one, the same model with different generation settings, a fine-tuned model against its base.
+    To follow one model over <i>many</i> checkpoints use <a href="#model-progress">Model progress</a>; to rank many models use the
+    <a href="#leaderboard">Leaderboard</a>.</p>
+  <figure class="shot"><img src="assets/img/compare.png" alt="Compare page" loading="lazy"><figcaption>Two runs of the same model and suite: better / worse / same counts and scores with intervals.</figcaption></figure>
+
+  <h3 id="compare-pick">Choosing what to compare</h3>
+  <ul>
+    <li><b>Pick evaluations</b> in the box at the top, or select rows on the <a href="#evaluations-list">Evaluations</a> page and press
+      <b>Compare</b>; the evaluation page's <b>Compare…</b> button starts with that run. The <b>first</b> evaluation is the <b>baseline</b>;
+      every other one is compared with it (not with each other).</li>
+    <li><b>benchmarks</b> / <b>subtasks of…</b>: compare per benchmark (default), or pick a benchmark under <b>drill into a benchmark</b> (or click its
+      name in the table) to compare its subtasks, e.g. the subjects of MMLU. Close the blue tag to go back.</li>
+    <li><b>paired tests when possible</b> (on by default): see <a href="#compare-tests">How "better" is decided</a>.</li>
+  </ul>
+  <p>Only benchmarks that both the baseline and the other run have get a verdict; a benchmark missing in one of them is shown with <b>–</b>.</p>
+
+  <h3 id="compare-read">Reading the results</h3>
+  <div class="table-wrap"><table>
+    <tr><th>Part</th><th>Shows</th></tr>
+    <tr><td>Summary cards (one per run)</td><td>How many benchmarks are <b>better</b>, <b>worse</b> or the <b>same</b> as the baseline, with
+      <i>(n Holm)</i> = how many stay significant after the correction for testing many benchmarks; and the <b>mean Δ</b>, the average
+      difference in points over accuracy-like benchmarks.</td></tr>
+    <tr><td>Scores with 95% intervals</td><td>Every benchmark's score per run with its interval; ◆ marks the baseline. Overlapping bars hint that
+      the difference may be noise.</td></tr>
+    <tr><td>Difference: run − baseline</td><td>A <i>forest plot</i> per compared run: the difference and its 95% interval per benchmark.
+      <span class="tag green">green</span> = significantly better, <span class="tag red">red</span> = significantly worse (p &lt; 0.05),
+      grey = no clear difference. An interval that crosses 0 is not significant.</td></tr>
+    <tr><td>Table</td><td>Benchmarks × runs: the baseline's score, then each run's score with its verdict and p-value (<i>paired</i> when the paired
+      test was used). Hover the p-value for the test used and, for right/wrong scores, how many documents both got right, only the baseline, only
+      the other run, or neither. When there are many runs, the arrows above the table page through them.</td></tr>
+  </table></div>
+  <div class="pill-row"><span class="tag green">better</span> significantly better than the baseline ·
+    <span class="tag red">worse</span> significantly worse ·
+    <span class="tag">no clear difference</span> within noise ·
+    <span class="tag">not testable</span> no standard error or too few documents to test ·
+    <span class="tag">not after Holm</span> significant on its own, but not after the multiple-comparison correction</div>
+
+  <h3 id="compare-tests">How "better" is decided</h3>
+  <ul>
+    <li><b>Paired test</b> (preferred): when both runs scored the <b>same documents</b>, have per-sample records stored
+      (<code>IMPORT_SAMPLES=true</code>, the default) and the same headline metric, the dashboard compares them document by document.
+      For right/wrong scores (accuracy, exact match) this is the exact <b>McNemar</b> test on the documents where the two runs disagree;
+      for other per-document scores, the mean paired difference with its interval. Because it cancels out how hard each question is, it detects
+      much smaller real differences than comparing two intervals.</li>
+    <li><b>Unpaired test</b> otherwise (different documents, e.g. different partial subsets, or no per-sample records): the difference divided by
+      √(se₁² + se₂²). Without standard errors the result is <i>not testable</i>.</li>
+    <li><b>Holm correction</b>: with 20 benchmarks, about one will look "significant" by chance at p &lt; 0.05. Holm's method tightens the threshold
+      for the whole set; verdicts that do not survive it get the <span class="tag">not after Holm</span> tag. Trust a change most when it survives.</li>
+  </ul>
+  <div class="callout warn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3 2 20h20L12 3z"/><path d="M12 10v4M12 17h.01"/></svg>
+    <div><div class="title">Compare like with like</div>
+      <p>A difference only means something when the runs used the same benchmarks, the same documents (full runs, or the same seeded subset)
+        and comparable settings. Comparing a 50-document partial run with a full run falls back to the weaker unpaired test and mixes in sampling
+        noise. Switching <b>paired tests</b> off forces the unpaired test (useful to see how much pairing helps).</p></div></div>
+  <div class="callout note"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 8h.01M11 12h1v5h1"/></svg>
+    <div><div class="title">Typical questions it answers</div>
+      <p><i>Did the new checkpoint regress anywhere?</i> Baseline = previous checkpoint, compare = new one, look at the red rows.
+        <i>Which generation setting is better?</i> Same model and suite, two settings. <i>Is the fine-tune better than the base model?</i>
+        Baseline = base model. For details of a regression, open both evaluations' <a href="#samples">Samples</a> tab and look at the documents
+        that flipped.</p></div></div>
+
+  <!-- ============================================================ -->
+  <h2 id="model-progress">Model progress</h2>
+  <p><b>Menu: Analyze → Model progress</b> (<code>/analysis/progress?model=…&amp;suite=…</code>). One model across all its completed evaluations — typically one
+    evaluation per training checkpoint: what improved, what regressed and what to do next.</p>
+  <figure class="shot"><img src="assets/img/model-progress.png" alt="Model progress page" loading="lazy">
+    <figcaption>Stat cards, scores over checkpoints with the dashed mean line, “What changed” and the findings.</figcaption></figure>
+  <h4>Choosing what to look at</h4>
+  <div class="table-wrap"><table>
+    <tr><th>Control</th><th>Notes</th></tr>
+    <tr><td>Model</td><td>Models with completed evaluations; the number in brackets is how many. Opens on the most recently evaluated model that has more than one evaluation.</td></tr>
+    <tr><td>Suite</td><td>Each suite the model was evaluated with (with counts), or <b>all suites</b>. Default: the suite used most often for this model, so that like is compared with like.</td></tr>
+    <tr><td>x-axis</td><td><b>order</b> (evaluations in training order, labelled by checkpoint), <b>training step</b> (only when every evaluation has a step) or <b>date</b>.</td></tr>
+    <tr><td>Checkpoints</td><td>Button at the top right: edit the <a href="#checkpoints">checkpoint</a> label and step of each evaluation in one table. Changes to evaluations you may not manage are refused.</td></tr>
+  </table></div>
+  <p><b>Training order</b> is the order of the checkpoint steps when every evaluation has one, otherwise the date (finished, else started, else created).
+    Without steps the page shows a tip to add them.</p>
+  <h4>What the page shows</h4>
+  <div class="table-wrap"><table>
+    <tr><th>Part</th><th>Shows</th></tr>
+    <tr><td>Stat cards</td><td><b>Evaluations</b>; <b>Benchmarks</b> (and how many are <i>core</i>); <b>Latest mean (core)</b> with the change since the first evaluation; <b>Best evaluation</b> (highest core mean) and its checkpoint.</td></tr>
+    <tr><td>Scores over checkpoints</td><td>A line per benchmark (by default the core benchmarks, at most 8; pick others in the box, up to 8) and a <b>dashed line</b>: the mean of the core benchmarks.</td></tr>
+    <tr><td>What changed</td><td>Two evaluations A → B (default: the previous and the latest <i>substantial</i> evaluation) as a bar per benchmark, sorted by the change in points.
+      <span class="tag green">green</span> = significantly better, <span class="tag red">red</span> = significantly worse, grey = within noise.
+      Hover a bar for both values and the verdict.</td></tr>
+    <tr><td>Findings</td><td>Automatic observations from the scores and their 95% intervals; see <a href="#progress-findings">Findings</a>.</td></tr>
+    <tr><td>All scores</td><td>Benchmarks × evaluations. Cells are shaded per row from the row's worst (light) to best (dark) value; ▲ / ▼ is the change since the previous evaluation.
+      Hover a cell for its 95% interval; click a column header to open that evaluation's results. Wide histories are paged with the arrows above the table.</td></tr>
+    <tr><td>AI analysis</td><td>An LLM-written progress review on demand; see <a href="#ai-analysis">AI analysis</a>.</td></tr>
+    <tr><td>All models: training overview</td><td>The <a href="#training-overview">training overview</a> of every model, at the bottom.</td></tr>
+  </table></div>
+  <div class="grid c2">
+    <div class="card"><h4>Core benchmarks</h4><p>Benchmarks with a proportion metric (accuracy, exact match… — shown ×100) that at least <b>half</b> of the
+      evaluations have. The mean line and the stat cards use only them, so a run that adds or drops a benchmark does not make the mean jump.</p></div>
+    <div class="card"><h4>Partial evaluations</h4><p>An evaluation that has fewer than half of the core benchmarks (a quick run on a few datasets) is <i>partial</i>.
+      It is still drawn, but it is left out of the comparisons (first / latest, previous / latest, best, plateau) and reported in a finding of its own.</p></div>
+  </div>
+  <div class="callout note"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 8h.01M11 12h1v5h1"/></svg>
+    <div><div class="title">When is a change significant?</div>
+      <p>For two scores with standard errors se₁ and se₂ (in points), a change is significant when <code>|difference| &gt; 1.96 × √(se₁² + se₂²)</code>,
+        i.e. outside the 95% interval of the difference. Without standard errors the findings treat a change of 2 points or more as significant.
+        This test is simpler than the paired test of <a href="#compare">Compare</a>; for a decision about two specific runs, confirm there.</p></div></div>
+
+  <h3 id="progress-findings">Findings</h3>
+  <p>The Findings card lists rule-based observations (no LLM involved): <span class="tag green">good</span>, <span class="tag orange">warning</span> or <span class="tag">info</span>.
+    They are computed over the substantial (non-partial) evaluations.</p>
+  <div class="table-wrap"><table>
+    <tr><th>Finding</th><th>Appears when</th></tr>
+    <tr><td>Only one evaluation</td><td>The model has a single substantial evaluation: evaluate more checkpoints with the same suite.</td></tr>
+    <tr><td>Overall change</td><td>Mean over the benchmarks the first and the latest evaluation share, first → latest. Good above +0.5 points, warning below −0.5.</td></tr>
+    <tr><td>Partial runs</td><td>Some evaluations cover less than half of the core benchmarks.</td></tr>
+    <tr><td>Improved / Regressed</td><td>Benchmarks that changed significantly between the previous and the latest evaluation. A regression suggests checking the Samples tab of both (answer format, cut-off outputs, forgetting).</td></tr>
+    <tr><td>An earlier checkpoint is better</td><td>On some benchmarks an earlier evaluation is significantly better than the latest.</td></tr>
+    <tr><td>Plateau</td><td>The core mean stayed within 1 point over the last 3 evaluations.</td></tr>
+    <tr><td>Missing benchmarks</td><td>Benchmarks measured earlier are missing in the latest evaluation.</td></tr>
+    <tr><td>Weakest benchmarks</td><td>The 3 lowest (and the 2 highest) scores of the latest evaluation, when it has at least 4 proportion benchmarks.</td></tr>
+    <tr><td>Behind / ahead of published models</td><td>The latest substantial evaluation against up to 6 <a href="#reference">published models</a> of similar size (as <b>Suggest similar models</b> picks them):
+      benchmarks where your score is at least 3 points below (behind) or above (ahead) their median.</td></tr>
+  </table></div>
+
+  <h3 id="training-report">Training report</h3>
+  <p>On <a href="#model-progress">Model progress</a>, below the score table, <b>Training report → Generate report</b> writes a document about the
+    selected model's training process and its performance at every stage (for the selected suite):</p>
+  <div class="table-wrap"><table>
+    <tr><th>Part</th><th>Content</th></tr>
+    <tr><td>Narrative (LLM)</td><td>Executive summary, Training process, Performance evaluation, Strengths, Weaknesses and regressions, Recommendations —
+      drafted by the <a href="#llm-setup">analysis LLM</a> (vLLM by default) from the measured data below, in the UI language.</td></tr>
+    <tr><td>Overview</td><td>Model, suite, number of stages, period, benchmarks, core mean first → latest, best stage.</td></tr>
+    <tr><td>Training process</td><td>Every evaluated stage in training order: checkpoint label, step, date, evaluation, benchmarks, core mean, change vs the previous stage (partial runs marked).</td></tr>
+    <tr><td>Performance per stage</td><td>Benchmark × stage table, each value with its 95% interval.</td></tr>
+    <tr><td>Significant changes</td><td>For each pair of consecutive stages, the benchmarks that got significantly better / worse.</td></tr>
+    <tr><td>Findings, published comparison</td><td>The automatic findings and the latest stage against published models of similar size.</td></tr>
+  </table></div>
+  <ul>
+    <li>Switch <b>LLM narrative</b> off (or when no LLM is configured / reachable) to get the measured parts only; a note in the report says why.</li>
+    <li>Every report is stored: the selector lists earlier ones. <b>Markdown</b> / <b>HTML</b> download it; <b>Print / PDF</b> opens a print view (save as PDF there).</li>
+    <li>The LLM never sees more than the measured data; numbers in the narrative should match the appendix — check them before sharing.</li>
+  </ul>
+
+  <!-- ============================================================ -->
+  <h2 id="benchmark-view">Benchmark view</h2>
+  <p><b>Menu: Analyze → Benchmark view</b> (<code>/analysis/benchmark?entry=…</code>). The opposite angle: <b>one benchmark</b> across all models and all their evaluations.</p>
+  <figure class="shot"><img src="assets/img/benchmark-view.png" alt="Benchmark view" loading="lazy">
+    <figcaption>One benchmark over time for several models, the models table and the findings.</figcaption></figure>
+  <ul>
+    <li><b>Benchmark</b>: every suite entry with results, with how many models and evaluations have it; most-used first.</li>
+    <li><b>x-axis</b>: <b>date</b> (default) or <b>order</b> (each model's 1st, 2nd, … evaluation).</li>
+    <li><b>Stat cards</b>: models, evaluations, the leader's latest score, the metric (and whether lower is better).</li>
+    <li><b>Scores over time</b>: one line per model, the 8 best by latest score by default (pick up to 8). A model keeps its colour when the selection changes.</li>
+    <li><b>Models on this benchmark</b>: evaluations, first, best (hover for its checkpoint), latest and change first → latest per model. Click a model to open its <a href="#model-progress">Model progress</a>.</li>
+    <li><b>Findings</b>: the leader; the spread of latest scores; models improving or declining by at least 1 point; the typical 95% interval (differences smaller than it are likely noise);
+      a saturation hint when the leader scores 90 or more.</li>
+    <li><b>AI analysis</b> for this benchmark across models.</li>
+  </ul>
+
+  <!-- ============================================================ -->
+  <h2 id="training-overview">Training overview</h2>
+  <p>A table of <b>every model</b> with completed evaluations, summarised over its <b>main suite</b> (the suite it was evaluated with most). It appears at the bottom of
+    <a href="#model-progress">Model progress</a> (all models) and on the <b>Overview</b> page (first 8, fewer columns).</p>
+  <figure class="shot"><img src="assets/img/training-overview.png" alt="Training overview table" loading="lazy">
+    <figcaption>First → latest mean of the core benchmarks, sparkline, change, best checkpoint and state per model.</figcaption></figure>
+  <div class="table-wrap"><table>
+    <tr><th>Column</th><th>Meaning</th></tr>
+    <tr><td>Model</td><td>Link to its Model progress on the main suite; below: the suite (<i>+n</i> other suites) and the number of evaluations.</td></tr>
+    <tr><td>Trend</td><td>Sparkline of the core mean over the substantial evaluations.</td></tr>
+    <tr><td>First · Latest · Change</td><td>Core mean of the first and the latest substantial evaluation, and the difference (green above +0.5, red below −0.5).</td></tr>
+    <tr><td>Best</td><td>Highest core mean and its checkpoint, or <i>(latest)</i>.</td></tr>
+    <tr><td>State</td><td>One word, checked in this order:</td></tr>
+  </table></div>
+  <div class="pill-row">
+    <span class="tag">1 checkpoint</span> only one evaluation ·
+    <span class="tag red">regression</span> some benchmarks dropped significantly at the latest checkpoint ·
+    <span class="tag orange">plateau</span> the mean moved less than 1 point over the last 3 ·
+    <span class="tag green">improving</span> latest &gt; first by more than 0.5 ·
+    <span class="tag orange">declining</span> latest &lt; first by more than 0.5 ·
+    <span class="tag">flat</span> otherwise
+  </div>
+
+  <!-- ============================================================ -->
+  <h2 id="checkpoint-alerts">Checkpoint alerts</h2>
+  <p>When an evaluation <b>started from the dashboard</b> completes, the server compares it with the <b>previous checkpoint</b> of the same model on the same
+    suite (in <a href="#model-progress">training order</a>). If any benchmark changed significantly, a notification appears at the bottom right for everyone who can
+    see the evaluation (only its owner, for a private one):</p>
+  <ul>
+    <li><span class="tag orange">warning</span> <i>“model: regression at checkpoint”</i> when at least one benchmark got worse. It <b>stays until you close it</b>.</li>
+    <li><span class="tag green">success</span> <i>“model: improved at checkpoint”</i> when benchmarks only got better. It closes after 8 seconds.</li>
+  </ul>
+  <p>The notification names the checkpoint it was compared with, lists up to 4 worse and 4 better benchmarks (<code>gsm8k 61.2→55.0</code>) and has a link
+    <b>Open model progress</b>. No notification is shown for the first evaluation of a model, when nothing changed significantly, or for imported jobs.
+    You need to have the dashboard open when the run finishes; missed alerts are not repeated — the same information is on Model progress.</p>
+
+  <!-- ============================================================ -->
+  <h2 id="ai-analysis">AI analysis</h2>
+  <p>At the bottom of <a href="#model-progress">Model progress</a> and <a href="#benchmark-view">Benchmark view</a>, the <b>AI analysis</b> card asks a
+    stronger language model (the <i>analysis LLM</i>, set up by an administrator; see <a href="#llm-setup">below</a>) for a written review of the history you are looking at.</p>
+  <ol class="steps">
+    <li><strong>Analyze with AI</strong>The server writes a factual report of the page (evaluations in training order, every score with its 95% interval, the automatic findings,
+      the comparison with published models) and sends it to the analysis LLM. This takes a minute or two.</li>
+    <li><strong>Read the result</strong>Markdown with the sections <i>Summary, Progress, Strengths, Weaknesses &amp; regressions, Likely causes (hypotheses),
+      Recommended next steps, Caveats</i>, written in the current <a href="#language">UI language</a>.</li>
+    <li><strong>Come back later</strong>Each analysis is stored. The selector next to the date lists the last 10 for this model and suite (or benchmark); the newest is shown first.</li>
+  </ol>
+  <ul>
+    <li><b>Report</b> downloads the factual Markdown report the LLM receives — useful on its own, e.g. to paste into a ticket.</li>
+    <li>An analysis is shown only to users who can see <i>all</i> evaluations it was based on.</li>
+    <li>If the button is disabled, no analysis LLM is configured: administrators get a link to the Settings page, others a hint to ask one.</li>
+  </ul>
+  <div class="callout warn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3 2 20h20L12 3z"/><path d="M12 10v4M12 17h.01"/></svg>
+    <div><p>The text is generated by an LLM from the scores: check the numbers before acting on them. With the <b>Anthropic</b> provider the report (model, suite,
+      benchmark and evaluation names and scores) is sent to Anthropic's API; use an <b>OpenAI-compatible</b> server inside your network if that is not allowed.</p></div></div>
+
+  <h2 id="history">Trends &amp; regressions</h2>
+  <p><b>Menu: Analyze → Trends &amp; regressions.</b> Pick a model (a name or a pattern such as <code>qwen3*</code>) and optionally a suite.</p>
+  <figure class="shot"><img src="assets/img/history.png" alt="Trends page" loading="lazy"><figcaption>Scores per benchmark over time and significant drops between consecutive runs.</figcaption></figure>
+  <p>The table <b>Drops between consecutive runs</b> lists significant decreases: the regression alert for nightly or repeated evaluations.</p>
+
+  <h2 id="stats-primer">Reading the statistics</h2>
+  <div class="grid c3">
+    <div class="card"><h4>95% interval</h4><p>score ± 1.96 × standard error. The range the true score likely lies in, given the number of documents. Fewer documents = wider.</p></div>
+    <div class="card"><h4>Paired test</h4><p>Both runs answered the same questions: only questions where they <i>disagree</i> count. Detects small real differences.</p></div>
+    <div class="card"><h4>Holm correction</h4><p>Testing 20 benchmarks finds "significant" noise by chance; Holm raises the bar so that does not happen.</p></div>
+  </div>
+  <div class="callout note">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 8h.01M11 12h1v5h1"/></svg>
+    <div><p>Overlapping intervals do <b>not</b> prove two runs are equal, especially for paired runs. Use <a href="#compare">Compare</a> for the actual test.</p></div>
+  </div>
+
+  <!-- ============================================================ -->
+  <h2 id="reference">The Reference section</h2>
+  <p>The <b>Reference</b> group of the sidebar holds <b>published</b> benchmark scores of other models (about <b>720 models</b> from 2022 to 2026) so you can put
+    your own results in context. It is separate from your own work: reference models never appear under Configure → Models, their scores never under
+    Evaluate → Evaluations or in Analyze, and you cannot run them.</p>
+  <div class="table-wrap"><table>
+    <tr><th>Source</th><th>What it contains</th><th>Benchmarks</th></tr>
+    <tr><td>Open LLM Leaderboard v2 (Hugging Face)</td><td>~450 official-provider models, 2024 – Mar 2025, measured with lm-eval like eval_project</td><td>IFEval, BBH, MATH Lvl 5, GPQA, MuSR, MMLU-Pro</td></tr>
+    <tr><td>Open LLM Leaderboard v1 (archived)</td><td>~330 models of the original makers (Llama, Mistral, Falcon, Qwen, OPT, BLOOM…), 2023 – mid 2024</td><td>ARC, HellaSwag, MMLU, TruthfulQA, Winogrande, GSM8K</td></tr>
+    <tr><td>Model cards (14 tables)</td><td>Gemma 3 / 3n / 4, Llama 4, gpt-oss, DeepSeek V3 / R1 / V3.1 / V3.2 / V4, Qwen3 and Qwen3-2507, with the closed models these cards compare against</td><td>as published by each vendor</td></tr>
+    <tr><td>eval_project tables</td><td>Qwen2.5, Qwen3 and Qwen3.5 technical reports / model card (hand-verified)</td><td>up to 18 per table</td></tr>
+    <tr><td>Your uploads</td><td>anything an administrator adds</td><td>any</td></tr>
+  </table></div>
+  <div class="callout note"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 8h.01M11 12h1v5h1"/></svg>
+    <div><p>Published numbers depend on the vendor's settings (shot count, prompt, chain of thought, reasoning mode). Each benchmark shows its setting where
+      the source states it. The leaderboards are the most comparable with your runs because they used the same lm-eval tasks.</p></div></div>
+
+  <h2 id="ref-models">Reference models</h2>
+  <p><b>Menu: Reference → Reference models.</b> The catalogue of all reference models: name, Hugging Face id, family, version, size (total and, for
+    mixture-of-experts models, active parameters), base or instruct, number of published scores and the sources they come from.</p>
+  <figure class="shot"><img src="assets/img/reference-models-list.png" alt="Reference models list" loading="lazy">
+    <figcaption>Filter by name, family, base / instruct, size range and source; tick models and press “Compare with my evaluation”.</figcaption></figure>
+  <p><b>Click a model</b> to open all its published scores, grouped by source, with each benchmark's setting and a link to the source:</p>
+  <figure class="shot"><img src="assets/img/reference-models.png" alt="A reference model's published scores" loading="lazy">
+    <figcaption>Qwen3-4B-Instruct-2507: its scores from the Qwen3-2507 model cards.</figcaption></figure>
+
+  <h3 id="ref-model-overview">Model overview and rankings</h3>
+  <p>Clicking a reference model opens its details:</p>
+  <ul>
+    <li><b>Model overview</b> (where compiled): organization, release date, license, paper; <b>architecture</b> from the model's own
+      <code>config.json</code> (layers, hidden / FFN size, attention heads and KV heads → MHA / GQA / MQA, vocabulary, context, RoPE, sliding window,
+      MoE experts, MLA) and from the report; <b>training</b> (pre-training tokens and data, post-training: SFT, RL / DPO …), <b>datasets</b> and how the
+      report evaluates. Every fact links to its source; hover for the quoted sentence.</li>
+    <li><b>Published scores</b> per source with the setting and the model's current <b>rank</b> among all models that source publishes the benchmark for
+      (e.g. <i>12 / 448</i> on Open LLM Leaderboard v2).</li>
+    <li><figure class="shot"><img src="assets/img/reference-similar-models.png" alt="Similar models in the model drawer" loading="lazy">
+      <figcaption>Similar models of Qwen2.5-7B: shared benchmarks, mean difference (green = lower than this model) and how often they score higher.</figcaption></figure>
+      <b>Similar models</b>: up to 12 published models closest in size, same family and base / instruct kind first, preferring models that share
+      published benchmarks. For each: size, kind, how many benchmarks both have (<i>Shared</i>), the mean difference <i>Δ vs this</i> (their score − this
+      model's; red = they score higher) and on how many shared benchmarks they are higher. Click one to open it.</li>
+    <li><b>Expand a benchmark row</b> (＋) for:
+      <ul>
+        <li><b>Your evaluations on it</b>: every completed evaluation you can see that can be scored on this published benchmark (through the source's
+          mapping), with its score (hover for the 95% interval) and the rank it <i>would</i> take among the published models (e.g. <i>60 / 126</i>);
+          click to open the evaluation. If none has it, the line says which evalkit task and metric are needed; unmapped benchmarks say they are not comparable.</li>
+        <li><b>Published ranking</b>: all models of that source on the benchmark, opening on the page with this model (highlighted), with family, size and kind.</li>
+      </ul></li>
+    <li><figure class="shot"><img src="assets/img/reference-benchmark-field.png" alt="Expanded benchmark row" loading="lazy">
+      <figcaption>CodeQwen1.5-7B → HumanEval+ (EvalPlus) expanded: your qwen3-4b-base runs would rank 60–62 of 126; the published ranking opens at the model's own place (#70).</figcaption></figure></li>
+  </ul>
+
+  <h2 id="ref-scores">Published scores</h2>
+  <p><b>Menu: Reference → Published scores.</b> One source at a time as a table: every model with its scores, heat-shaded per benchmark (darker = higher)
+    and sorted by average. Hover a benchmark name for its setting; select rows and press <b>Compare with my evaluation</b>.</p>
+  <figure class="shot"><img src="assets/img/reference-scores.png" alt="Published scores table" loading="lazy">
+    <figcaption>Open LLM Leaderboard v2, best models first.</figcaption></figure>
+
+  <h2 id="ref-compare">Compare with mine</h2>
+  <p><b>Menu: Reference → Compare with mine</b> (also the <b>vs published models</b> button on a completed evaluation). Pick <b>one</b> of your
+    evaluations and see where it ranks among <b>all</b> published models, on each of its benchmarks and on average. You do not pick reference
+    models: every published model that has the benchmark takes part.</p>
+  <figure class="shot"><img src="assets/img/reference-compare.png" alt="Compare with references" loading="lazy">
+    <figcaption>A qwen3-4b-base run against the Qwen3 report: the benchmark list with your rank on the left; the selected ranking as a bar chart and a table on the right.</figcaption></figure>
+  <div class="table-wrap"><table>
+    <tr><th>Control</th><th>Effect</th></tr>
+    <tr><td>My evaluation</td><td>One completed evaluation.</td></tr>
+    <tr><td>Published source</td><td>Which published numbers to rank against (a report, a model card, a leaderboard), with how many of your benchmarks it covers and
+      how many models it has. Default: of the sources covering at least half as many of your benchmarks as the best one, the one with the most models.
+      <b>All sources</b> mixes them; settings (shots, prompts) can differ between sources. Every source can be picked: the list shows first the sources that match
+      this evaluation, then the others. Picking a source with no matching benchmark lists what it publishes and which evalkit tasks (with metric) your
+      evaluation would need. A link can open a source directly with <code>&amp;source=&lt;key&gt;</code> (or <code>&amp;source=all</code>).</td></tr>
+    <tr><td>Reference models</td><td><b>all sizes</b>, <b>similar size</b> (half to twice the size guessed from your model's name) or a <b>range</b> in billions of
+      parameters; <b>any / base / instruct</b>; and <b>families</b> (Qwen, Llama, Gemma …; empty = all families). The filters apply to every ranking on the page.</td></tr>
+  </table></div>
+
+  <h3 id="ref-compare-sessions">Your benchmarks and the average</h3>
+  <p>The left card <b>Your benchmarks</b> lists the benchmarks of <b>your evaluation</b> (its suite entries, e.g. <code>mmlu</code>,
+    <code>humaneval_plus</code>), each with <b>your score</b> and <b>your rank</b> among <b>every</b> published model that has it, whatever source
+    published it (blue tags: e.g. <i>EvalPlus</i>, <i>Qwen2.5 report</i>). <b>Click a row to switch</b> the chart and the table to it. Benchmarks no
+    source covers are listed greyed at the end (<i>no published scores</i>).</p>
+  <ul>
+    <li><b>Pooled across sources:</b> MMLU from Leaderboard v1, the Qwen3 report and several model cards forms <b>one</b> ranking. A model published by
+      several sources counts once (its own report or card first, leaderboards second); the ranking table's <b>Source</b> column and the tooltips say
+      which source each number comes from and with which setting.</li>
+    <li><b>Fair per model:</b> each published score is compared with <b>your score computed the way that source computes it</b> (e.g. Leaderboard v1
+      MMLU = plain mean of the 57 subjects), so the rank and the <i>Yours − model</i> gap are like for like. The score shown for you is your
+      evaluation's own headline.</li>
+    <li><b>Small fields are flagged:</b> a rank among fewer than 10 published models gets a warning icon and an explanation listing those models — a
+      first place among four is not a first place overall.</li>
+  </ul>
+  <p>The first row, <b>Average</b>, appears when at least one published model has <b>half or more</b> of your benchmarks:</p>
+  <ul>
+    <li>each such model's average over the benchmarks it has;</li>
+    <li>your rank is decided <b>fairly</b>: against each model, your average over <b>the same</b> benchmarks (the <i>Yours − model</i> column);</li>
+    <li>models without every benchmark have paler bars, and the <i>Benchmarks</i> column shows how many they have (e.g. <i>6 / 8</i>).</li>
+  </ul>
+  <p>The <b>Published source</b> selector defaults to <b>All sources</b>; pick one source to rank against that publication alone.</p>
+
+  <h3 id="ref-compare-read">Reading the ranking</h3>
+  <ul>
+    <li><b>Cards:</b> your score (or average), your rank of all, the share of published models you are at or above, and the leader.</li>
+    <li><b>Horizontal bar chart:</b> models sorted by score, <span class="tag blue">your evaluation</span> in blue, published models in grey (models you came
+      from with a <i>Compare with my evaluation</i> button are highlighted in orange). Long rankings show the top 10 and the 10 around you; <i>⋯</i> marks a gap.
+      Hover a bar for family, size and kind.</li>
+    <li><b>Table:</b> the full ranking, 20 per page, opening on the page with your row; your score minus each model's score in green / red.
+      Click a model for all its published scores.</li>
+  </ul>
+  <div class="callout tip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/></svg>
+    <div><p>Your number is computed with each source's own formula from your per-task results (for example Leaderboard v2 BBH = plain mean of its 24 subtasks,
+      v1 MMLU = plain mean of 57 subjects), so the same run can show slightly different values per source. Only benchmarks with a defined evalkit
+      equivalent take part (see <a href="#ref-sources">Sources</a>). If a benchmark's result is wrong, <a href="#results-remove">remove it</a> from the
+      evaluation and it drops out here too.</p></div></div>
+
+  <h3 id="ref-compare-when">When to use it</h3>
+  <p>Use Compare with mine to answer <i>"how good is my model compared with what has been published?"</i>, for example after a training run:
+    is my 4B checkpoint already at the level of Qwen3-4B-Base on MMLU, and which published models of similar size does it beat on average?
+    The other comparison pages answer different questions:</p>
+  <div class="table-wrap"><table>
+    <tr><th>Page</th><th>Compares</th></tr>
+    <tr><td><a href="#leaderboard">Leaderboard</a></td><td>your models against each other</td></tr>
+    <tr><td><a href="#compare">Compare</a></td><td>2–8 of your evaluations, with significance tests</td></tr>
+    <tr><td><a href="#model-progress">Model progress</a></td><td>one model across its training checkpoints</td></tr>
+    <tr><td><b>Compare with mine</b></td><td>one of your evaluations against all published models</td></tr>
+  </table></div>
+
+  <h3 id="ref-compare-steps">Step by step</h3>
+  <ol class="steps">
+    <li><strong>Open it</strong><b>Reference → Compare with mine</b>, or the <b>vs published models</b> button on a completed evaluation (it opens with that evaluation selected).</li>
+    <li><strong>Pick your evaluation</strong>Any completed evaluation you can see. Run a suite that matches a report (e.g. <code>qwen3_base_report</code>,
+      <code>open_llm_leaderboard_v2</code>) to get the most benchmarks to compare.</li>
+    <li><strong>Check the source</strong>The default source is chosen for you; open the list to see every source your evaluation matches, with
+      <i>n benchmarks · m models</i>, and switch if another fits better (e.g. the model card of the family you trained from).</li>
+    <li><strong>Narrow the field (optional)</strong><b>similar size</b> keeps published models from half to twice your model's size (guessed from its name,
+      e.g. <code>qwen3-4b-base</code> → 4B); <b>base</b> / <b>instruct</b> keeps one kind. Ranks are recomputed for the filtered field.</li>
+    <li><strong>Read the Average</strong>The first row of the benchmark list: your overall position.</li>
+    <li><strong>Go through the benchmarks</strong>Click each row to see where you lead and where you trail; the table's <i>Yours − model</i> column gives the gap in points.</li>
+  </ol>
+
+  <h3 id="ref-compare-match">How your score is matched to the published one</h3>
+  <p>Published reports name benchmarks their own way ("MMLU", "ARC-c", "EvalPlus") and compute them with their own settings. Each source therefore
+    carries a <b>mapping</b> per benchmark that says which of your evalkit results make up "your" number (see it under <a href="#ref-sources">Sources</a>,
+    expand a source):</p>
+  <ul>
+    <li>one or more <b>parts</b>, each a suite entry or a task pattern with a metric and filter, e.g. ARC-c = <code>arc_challenge</code>, <code>acc_norm</code>;</li>
+    <li>a part over several subtasks is averaged the way the source does it: a <b>plain mean</b> of subtasks (e.g. Leaderboard v1 MMLU over its 57 subjects)
+      or a <b>weighted</b> mean by documents;</li>
+    <li>several parts are averaged (e.g. EvalPlus = mean of HumanEval, MBPP, HumanEval+, MBPP+);</li>
+    <li>the value is shown ×100, and the 95% interval is carried along (hover your bar).</li>
+  </ul>
+  <p>A benchmark appears only if <b>all</b> its parts are in your evaluation. Published benchmarks without a mapping (no evalkit equivalent) never
+    appear here. The <i>setting</i> under each benchmark name (e.g. <i>5-shot</i>, <i>4-shot, CoT</i>) is the <b>published</b> setting: your run is
+    only comparable if your suite used the same one, which is what the report suites in eval_project do.</p>
+
+  <h3 id="ref-compare-example">Example</h3>
+  <p>A <code>qwen3-4b-base</code> evaluation with the suite <code>qwen3_base_report</code>, against the <b>Qwen3 Technical Report</b> (8 matching
+    benchmarks, 12 published base models):</p>
+  <ul>
+    <li><b>Average</b>: 67.7, rank <b>7 / 13</b>: six models are ahead (Qwen3-235B-A22B-Base … Qwen3-8B-Base), Qwen3-4B-Base itself also averages 67.7
+      (difference 0.0), and the Qwen2.5 models of 7B and below are behind — the run reproduces the published model.</li>
+    <li><b>MMLU</b>: 73.0, rank 8 / 13; <b>GSM8K</b>: 87.7, rank 7 / 13. Clicking each row shows the same ranking for that benchmark alone.</li>
+    <li>With <b>similar size</b> (2B–8B) the field shrinks to the models of comparable size and the ranks change accordingly.</li>
+  </ul>
+
+  <h3 id="ref-compare-faq">Common questions</h3>
+  <div class="table-wrap"><table>
+    <tr><th>Question</th><th>Answer</th></tr>
+    <tr><td>"None of the benchmarks of this evaluation has published scores"</td><td>No source maps any of its benchmarks. Run a suite that covers a report or
+      leaderboard (Sources lists the suite next to each source), or ask an administrator to add a mapping.</td></tr>
+    <tr><td>A benchmark I ran is missing</td><td>Its source has no mapping for it, one of its parts is missing in your evaluation, you
+      <a href="#results-remove">removed its results</a>, or the size / kind filter left no published model for it.</td></tr>
+    <tr><td>There is no Average row</td><td>No published model has at least half of the benchmarks in view. Pick a single source instead of
+      <b>All sources</b>, or widen the size / kind filter.</td></tr>
+    <tr><td>My number differs from the Results tab</td><td>The source's formula can differ from the evaluation's headline (another metric or filter, a plain
+      instead of weighted mean, several tasks averaged).</td></tr>
+    <tr><td>Is rank 7 really worse than rank 6?</td><td>Not necessarily: a rank does not take the 95% interval into account. If the gap in <i>Yours − model</i> is
+      smaller than your interval (hover your bar), treat them as equal. A partial run (e.g. 50 documents per task) has a wide interval.</td></tr>
+    <tr><td>How are ties ranked?</td><td>In your favour: you are ranked behind only the models that score strictly higher.</td></tr>
+    <tr><td>Can I compare several of my evaluations here?</td><td>One at a time. Switch the evaluation at the top; to compare your runs with each other use
+      <a href="#compare">Compare</a>.</td></tr>
+  </table></div>
+  <div class="callout warn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3 2 20h20L12 3z"/><path d="M12 10v4M12 17h.01"/></svg>
+    <div><div class="title">Published numbers are not always reproducible</div>
+      <p>Reports use their own prompts, few-shot examples, answer extraction and sometimes internal harnesses. A few points of difference on a
+        single benchmark are normal even for the very same model; trust the overall picture (the Average and many benchmarks) more than one row.</p></div></div>
+
+  <h2 id="ref-sources">Sources</h2>
+  <p><b>Menu: Reference → Sources.</b> Every source with its kind (leaderboard, report, custom), number of models and scores, import date and link.
+    Expand a source to see its notes and, per benchmark, the setting and how “your” value is computed from evalkit results.</p>
+  <figure class="shot"><img src="assets/img/reference-sources.png" alt="Reference sources" loading="lazy">
+    <figcaption>Sources and, for administrators, imports and uploads.</figcaption></figure>
+  <p>Administrators can:</p>
+  <ul>
+    <li><b>Re-import</b> eval_project's tables and the model-card tables, or import / refresh the <b>Open LLM Leaderboard v2</b> (~30 s) and <b>v1</b> (a few minutes), and the <b>EvalPlus leaderboard</b> (HumanEval, HumanEval+, MBPP, MBPP+ for 125 open and closed models; a few seconds; also imported automatically once at server start).</li>
+    <li><b>Upload a table</b> (YAML or JSON in eval_project's reference format, or CSV with <code>model, benchmark, value[, size_b, kind, setting]</code>).</li>
+    <li><b>Add single scores</b> by hand.</li>
+  </ul>
+
+  <!-- ============================================================ -->
+  <h3 id="ref-data">What published data is included</h3>
+  <p>45 sources with 10,652 published scores (a model can appear in several sources; snapshot of 1 December 2026 — the
+    <a href="#ref-sources">Sources</a> page always shows the current list). <b>Compared</b> = benchmarks with a mapping to your evalkit results
+    (only those take part in <a href="#ref-compare">Compare with mine</a>); the others are stored and shown on Reference models and Published scores.</p>
+  <div class="table-wrap"><table>
+    <tr><th>Source</th><th>Kind</th><th>Models</th><th>Scores</th><th>Compared benchmarks</th></tr>
+    <tr><td><a href="https://evalplus.github.io/leaderboard.html" target="_blank" rel="noreferrer">EvalPlus leaderboard (HumanEval+ / MBPP+)</a></td><td>leaderboard</td><td>125</td><td>428</td><td>4 / 4: HumanEval, HumanEval+, MBPP, MBPP+</td></tr>
+    <tr><td><a href="https://huggingface.co/datasets/open-llm-leaderboard-old/results" target="_blank" rel="noreferrer">Open LLM Leaderboard v1 (Hugging Face, archived)</a></td><td>leaderboard</td><td>334</td><td>1981</td><td>6 / 6: ARC-Challenge, HellaSwag, MMLU, TruthfulQA (mc2), Winogrande, GSM8K</td></tr>
+    <tr><td><a href="https://huggingface.co/datasets/open-llm-leaderboard/contents" target="_blank" rel="noreferrer">Open LLM Leaderboard v2 (Hugging Face)</a></td><td>leaderboard</td><td>448</td><td>2688</td><td>6 / 6: IFEval, BBH, MATH Lvl 5, GPQA, MuSR, MMLU-Pro</td></tr>
+    <tr><td><a href="https://huggingface.co/deepseek-ai/DeepSeek-R1" target="_blank" rel="noreferrer">DeepSeek-R1 model card</a></td><td>paper / model card</td><td>14</td><td>153</td><td>0 / 24</td></tr>
+    <tr><td><a href="https://huggingface.co/deepseek-ai/DeepSeek-V3" target="_blank" rel="noreferrer">DeepSeek-V3 report - base models</a></td><td>paper / model card</td><td>4</td><td>124</td><td>2 / 31: HumanEval (Pass@1), MBPP (Pass@1)</td></tr>
+    <tr><td><a href="https://huggingface.co/deepseek-ai/DeepSeek-V3" target="_blank" rel="noreferrer">DeepSeek-V3 report - chat models</a></td><td>paper / model card</td><td>7</td><td>145</td><td>0 / 21</td></tr>
+    <tr><td><a href="https://huggingface.co/deepseek-ai/DeepSeek-V3.1" target="_blank" rel="noreferrer">DeepSeek-V3.1 model card</a></td><td>paper / model card</td><td>4</td><td>51</td><td>0 / 16</td></tr>
+    <tr><td><a href="https://huggingface.co/deepseek-ai/DeepSeek-V3.2-Exp" target="_blank" rel="noreferrer">DeepSeek-V3.2-Exp model card</a></td><td>paper / model card</td><td>2</td><td>26</td><td>0 / 13</td></tr>
+    <tr><td><a href="https://huggingface.co/deepseek-ai/DeepSeek-V4-Pro" target="_blank" rel="noreferrer">DeepSeek-V4 model card - base models</a></td><td>paper / model card</td><td>3</td><td>72</td><td>1 / 24: HumanEval (Pass@1)</td></tr>
+    <tr><td><a href="https://huggingface.co/deepseek-ai/DeepSeek-V4-Pro" target="_blank" rel="noreferrer">DeepSeek-V4 model card - instruct models and frontier comparison</a></td><td>paper / model card</td><td>11</td><td>204</td><td>0 / 21</td></tr>
+    <tr><td><a href="https://huggingface.co/google/gemma-2-2b" target="_blank" rel="noreferrer">Gemma 2 model card - pre-trained models</a></td><td>paper / model card</td><td>3</td><td>51</td><td>5 / 17: MMLU, HellaSwag, ARC-c, MBPP, MATH</td></tr>
+    <tr><td><a href="https://huggingface.co/google/gemma-3-27b-pt" target="_blank" rel="noreferrer">Gemma 3 model card - pre-trained models</a></td><td>paper / model card</td><td>4</td><td>96</td><td>6 / 26: HellaSwag, ARC-c, WinoGrande, MMLU, MBPP, HumanEval</td></tr>
+    <tr><td><a href="https://huggingface.co/google/gemma-3n-E4B-it" target="_blank" rel="noreferrer">Gemma 3n model card</a></td><td>paper / model card</td><td>4</td><td>58</td><td>6 / 29: HellaSwag, ARC-c, WinoGrande, MMLU, MBPP, HumanEval</td></tr>
+    <tr><td><a href="https://huggingface.co/google/gemma-4-31B-it" target="_blank" rel="noreferrer">Gemma 4 model card - benchmark results</a></td><td>paper / model card</td><td>6</td><td>70</td><td>0 / 13</td></tr>
+    <tr><td><a href="https://github.com/meta-llama/llama-models/blob/main/models/llama3_1/MODEL_CARD.md" target="_blank" rel="noreferrer">Llama 3.1 model card - instruction tuned models</a></td><td>paper / model card</td><td>5</td><td>100</td><td>3 / 24: MMLU, MMLU-Pro (CoT), HumanEval</td></tr>
+    <tr><td><a href="https://github.com/meta-llama/llama-models/blob/main/models/llama3_1/MODEL_CARD.md" target="_blank" rel="noreferrer">Llama 3.1 model card - pre-trained models</a></td><td>paper / model card</td><td>5</td><td>58</td><td>5 / 12: MMLU, MMLU-Pro (CoT), Winogrande, BIG-Bench Hard (CoT), ARC-Challenge</td></tr>
+    <tr><td><a href="https://github.com/meta-llama/llama-models/blob/main/models/llama3_2/MODEL_CARD.md" target="_blank" rel="noreferrer">Llama 3.2 model card - instruction tuned models</a></td><td>paper / model card</td><td>3</td><td>66</td><td>1 / 22: MMLU</td></tr>
+    <tr><td><a href="https://github.com/meta-llama/llama-models/blob/main/models/llama3_2/MODEL_CARD.md" target="_blank" rel="noreferrer">Llama 3.2 model card - pre-trained models</a></td><td>paper / model card</td><td>3</td><td>18</td><td>2 / 6: MMLU, ARC-Challenge</td></tr>
+    <tr><td><a href="https://github.com/meta-llama/llama-models/blob/main/models/llama3_3/MODEL_CARD.md" target="_blank" rel="noreferrer">Llama 3.3 model card - instruction tuned models</a></td><td>paper / model card</td><td>4</td><td>36</td><td>2 / 9: MMLU Pro (CoT), HumanEval</td></tr>
+    <tr><td><a href="https://huggingface.co/meta-llama/Llama-4-Scout-17B-16E-Instruct" target="_blank" rel="noreferrer">Llama 4 model card - instruction tuned models</a></td><td>paper / model card</td><td>4</td><td>16</td><td>0 / 4</td></tr>
+    <tr><td><a href="https://huggingface.co/meta-llama/Llama-4-Scout-17B-16E-Instruct" target="_blank" rel="noreferrer">Llama 4 model card - pre-trained models</a></td><td>paper / model card</td><td>4</td><td>20</td><td>2 / 5: MMLU, MBPP</td></tr>
+    <tr><td><a href="https://huggingface.co/mistralai/Ministral-8B-Instruct-2410" target="_blank" rel="noreferrer">Ministral model card - base models</a></td><td>paper / model card</td><td>6</td><td>60</td><td>0 / 10</td></tr>
+    <tr><td><a href="https://huggingface.co/mistralai/Ministral-8B-Instruct-2410" target="_blank" rel="noreferrer">Ministral model card - instruct models</a></td><td>paper / model card</td><td>7</td><td>35</td><td>0 / 5</td></tr>
+    <tr><td><a href="https://huggingface.co/mistralai/Mistral-Small-24B-Base-2501" target="_blank" rel="noreferrer">Mistral-Small-24B-Base-2501 model card</a></td><td>paper / model card</td><td>1</td><td>15</td><td>2 / 15: MMLU, MMLU Pro</td></tr>
+    <tr><td><a href="https://huggingface.co/mistralai/Mistral-Small-24B-Instruct-2501" target="_blank" rel="noreferrer">Mistral-Small-24B-Instruct-2501 model card - publicly accessible benchmarks</a></td><td>paper / model card</td><td>5</td><td>35</td><td>0 / 7</td></tr>
+    <tr><td><a href="https://huggingface.co/allenai/OLMo-2-1124-7B" target="_blank" rel="noreferrer">OLMo 2 model card - base models</a></td><td>paper / model card</td><td>16</td><td>160</td><td>0 / 10</td></tr>
+    <tr><td><a href="https://huggingface.co/microsoft/Phi-3.5-mini-instruct" target="_blank" rel="noreferrer">Phi-3.5-mini-instruct model card - benchmarks</a></td><td>paper / model card</td><td>8</td><td>213</td><td>4 / 30: MMLU, WinoGrande, HumanEval, MBPP</td></tr>
+    <tr><td><a href="https://arxiv.org/abs/2412.15115" target="_blank" rel="noreferrer">Qwen2.5 Technical Report - base models</a></td><td>eval_project table</td><td>4</td><td>68</td><td>14 / 17: MMLU, MMLU-pro, MMLU-redux, BBH, ARC-C, TruthfulQA, Winogrande, HellaSwag …</td></tr>
+    <tr><td><a href="https://arxiv.org/abs/2412.15115" target="_blank" rel="noreferrer">Qwen2.5 Technical Report - base models (all sizes)</a></td><td>paper / model card</td><td>23</td><td>491</td><td>14 / 22: MMLU, MMLU-pro, MMLU-redux, BBH, ARC-C, TruthfulQA, Winogrande, HellaSwag …</td></tr>
+    <tr><td><a href="https://arxiv.org/abs/2412.15115" target="_blank" rel="noreferrer">Qwen2.5 Technical Report - instruct models</a></td><td>eval_project table</td><td>4</td><td>44</td><td>7 / 11: MMLU-Pro, MMLU-redux, MATH, GSM8K, HumanEval, MBPP, IFEval</td></tr>
+    <tr><td><a href="https://arxiv.org/abs/2412.15115" target="_blank" rel="noreferrer">Qwen2.5 Technical Report - instruct models (all sizes)</a></td><td>paper / model card</td><td>23</td><td>281</td><td>7 / 13: MMLU-Pro, MMLU-redux, MATH, GSM8K, HumanEval, MBPP, IFEval</td></tr>
+    <tr><td><a href="https://arxiv.org/abs/2409.12186" target="_blank" rel="noreferrer">Qwen2.5-Coder Technical Report - base models</a></td><td>paper / model card</td><td>16</td><td>852</td><td>7 / 57: HumanEval, HumanEval+, MBPP, MBPP+, MBPP (3-shot), MATH, GSM8K</td></tr>
+    <tr><td><a href="https://arxiv.org/abs/2409.12186" target="_blank" rel="noreferrer">Qwen2.5-Coder Technical Report - instruct models</a></td><td>paper / model card</td><td>26</td><td>580</td><td>4 / 32: HumanEval, HumanEval+, MBPP, MBPP+</td></tr>
+    <tr><td><a href="https://arxiv.org/abs/2505.09388" target="_blank" rel="noreferrer">Qwen3 Technical Report - pre-trained base models</a></td><td>eval_project table</td><td>12</td><td>180</td><td>10 / 15: MMLU, MMLU-Redux, MMLU-Pro, BBH, GSM8K, MATH, EvalPlus, MBPP …</td></tr>
+    <tr><td><a href="https://huggingface.co/Qwen" target="_blank" rel="noreferrer">Qwen3-2507 model cards (with the original Qwen3 thinking / non-thinking models)</a></td><td>paper / model card</td><td>24</td><td>581</td><td>0 / 31</td></tr>
+    <tr><td><a href="https://huggingface.co/Qwen/Qwen3.5-4B" target="_blank" rel="noreferrer">Qwen3.5-4B model card - language benchmarks</a></td><td>eval_project table</td><td>2</td><td>36</td><td>10 / 18: MMLU-Pro, MMLU-Redux, C-Eval, SuperGPQA, IFEval, IFBench, LongBench v2, HMMT Feb 25 …</td></tr>
+    <tr><td><a href="https://huggingface.co/HuggingFaceTB/SmolLM2-1.7B" target="_blank" rel="noreferrer">SmolLM2 model cards - base models</a></td><td>paper / model card</td><td>9</td><td>81</td><td>0 / 10</td></tr>
+    <tr><td><a href="https://huggingface.co/HuggingFaceTB/SmolLM2-1.7B-Instruct" target="_blank" rel="noreferrer">SmolLM2 model cards - instruction models</a></td><td>paper / model card</td><td>9</td><td>66</td><td>0 / 9</td></tr>
+    <tr><td><a href="https://arxiv.org/abs/2508.10925" target="_blank" rel="noreferrer">gpt-oss-120b &amp; gpt-oss-20b model card (OpenAI)</a></td><td>paper / model card</td><td>6</td><td>102</td><td>1 / 17: MMLU</td></tr>
+    <tr><td><a href="https://huggingface.co/microsoft/phi-4" target="_blank" rel="noreferrer">phi-4 model card - model quality</a></td><td>paper / model card</td><td>7</td><td>49</td><td>0 / 7</td></tr>
+      <tr><td><a href="https://www.anthropic.com/claude-fable-and-mythos-5-2" target="_blank" rel="noreferrer">Claude Fable 5.2 launch table (Anthropic)</a></td><td>launch table (2026)</td><td>5</td><td>46</td><td>0 / 11</td></tr>
+    <tr><td><a href="https://www.anthropic.com/news/claude-opus-5-5" target="_blank" rel="noreferrer">Claude Opus 5.5 launch table (Anthropic)</a></td><td>launch table (2026)</td><td>5</td><td>34</td><td>0 / 8</td></tr>
+    <tr><td><a href="https://openai.com/index/gpt-6-astra/" target="_blank" rel="noreferrer">GPT-6 Astra launch tables (OpenAI)</a></td><td>launch table (2026)</td><td>6</td><td>86</td><td>0 / 18</td></tr>
+    <tr><td><a href="https://deepmind.google/models/model-cards/gemini-4-argon/" target="_blank" rel="noreferrer">Gemini 4 Argon model card (Google DeepMind)</a></td><td>launch table (2026)</td><td>4</td><td>73</td><td>0 / 19</td></tr>
+    <tr><td><a href="https://deepmind.google/models/model-cards/gemini-4-hydrogen/" target="_blank" rel="noreferrer">Gemini 4 Hydrogen model card (Google DeepMind)</a></td><td>launch table (2026)</td><td>3</td><td>23</td><td>0 / 8</td></tr>
+</table></div>
+
+  <h3 id="ref-frontier-2026">The 2026 frontier models</h3>
+  <p>Published results of the newest models — <b>Claude Fable 5.2</b> and <b>Claude Opus 5.5</b> (Anthropic), <b>GPT-6 Astra</b> (OpenAI),
+    <b>Gemini 4 Argon</b> and <b>Gemini 4 Hydrogen</b> (Google DeepMind), released September–November 2026 — come from five tables transcribed from the
+    vendors' official launch pages and model cards on 1 December 2026 (262 scores; table above). Each vendor's table also reports rival models
+    (Claude Sonnet 5.5, GPT-5.6 Sol, GPT-6.1 Terra, Gemini 3.8 Flash, Gemini 4 Carbon, …); those numbers are stored under that vendor's source.
+    Find them under <a href="#ref-models">Reference models</a> (search e.g. “Fable 5.2”) and <a href="#ref-scores">Published scores</a>.</p>
+  <div class="table-wrap"><table>
+    <tr><th>Benchmark</th><th>Highest published (source)</th><th>Also reported</th></tr>
+    <tr><td>Humanity's Last Exam, with tools</td><td>Claude Fable 5.2 — 74.2 (Anthropic)</td><td>Opus 5.5 67.7 · GPT-6 Astra 57.2</td></tr>
+    <tr><td>Terminal-Bench 4.0</td><td>Claude Opus 5.5 — 66.4 (Anthropic)</td><td>GPT-6 Astra 57.9 (OpenAI) · Gemini 4 Argon 57.4 (Google)</td></tr>
+    <tr><td>Terminal-Bench-Science 0.1</td><td>Claude Fable 5.2 — 74.6 (Anthropic)</td><td>GPT-6 Astra 64.6 (OpenAI) · Opus 5.5 58.7</td></tr>
+    <tr><td>FrontierSWE v2</td><td>Claude Fable 5.2 — 69.9 (Anthropic)</td><td>GPT-6 Astra 65.5 · Opus 5.5 62.3</td></tr>
+    <tr><td>DeepSWE v1.1</td><td>Gemini 4 Argon — 77.9 (Google)</td><td>GPT-6 Astra 74.1 (OpenAI)</td></tr>
+    <tr><td>GPQA Diamond</td><td>GPT-6 Astra — 96.0 (OpenAI)</td><td>Gemini 3.8 Flash 95.3 · GPT-5.6 Sol 94.6 (as reported by OpenAI)</td></tr>
+    <tr><td>ARC-AGI-2</td><td>GPT-6 Astra — 95.0 (OpenAI)</td><td>GPT-5.6 Sol 92.5 · Claude Opus 5 90.4</td></tr>
+  </table></div>
+  <ul>
+    <li><b>Different benchmarks:</b> the 2026 launch tables no longer report MMLU-Pro, AIME, LiveCodeBench or SWE-bench Verified; they lead with agentic
+      benchmarks (Terminal-Bench, FrontierSWE, DeepSWE, AutomationBench, OSWorld, Agents' Last Exam) and HLE with tools. None of these is mapped to evalkit
+      (<b>Compared 0</b>), so these models do not appear in <a href="#ref-compare">Compare with mine</a>; our system cannot run these benchmarks
+      (lecture slides “Can our system run them?”).</li>
+    <li><b>Vendors disagree:</b> the same rival model can have different numbers in different vendors' tables (GPT-6 Astra on Terminal-Bench 4.0: 57.9 in
+      OpenAI's table, 58.2 in Google's). Each value keeps its source; nothing is averaged. Settings (effort, tools, harness) are shown per source.</li>
+    <li><b>Not included:</b> rows that could not be read unambiguously from the pages, non-percentage rows (Elo, dollars), internal / safety benchmarks,
+      and GPT-6.2 Astra / Sol (November 17), whose page shows charts only.</li>
+  </ul>
+
+  <h3 id="ref-add-tables">Adding new published tables</h3>
+  <p>Published-score tables are YAML files in <code>eval_dashboard/references/</code>. The server loads all of them at every start. To load a new or changed
+    table into a database <b>without restarting</b>:</p>
+  <pre><code class="lang-sh">npm --prefix server run refs:import                                              # database from .env (MONGO_URI)
+npm --prefix server run refs:import -- --uri mongodb://127.0.0.1:27018/eval_dashboard   # e.g. the Docker database</code></pre>
+  <p>It updates only the published-score tables; your evaluations, models, suites and accounts are not touched. Reload the Reference pages afterwards.
+    In Docker, <code>references/</code> is mounted into the container, so a restart (<code>docker compose restart dashboard</code>) or the command above with the
+    Docker database's port does the same.</p>
+  <div class="callout warn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3 2 20h20L12 3z"/><path d="M12 10v4M12 17h.01"/></svg>
+    <div><p>Vendor numbers are self-reported with different settings. Use them as orientation; for a decision, evaluate the models yourself under identical settings.</p></div></div>
+  <ul>
+    <li><b>Families covered</b>: Qwen (1.5, 2, 2.5, 2.5-Coder, 3, 3-2507, 3.5), Llama (2, 3, 3.1, 3.2, 3.3, 4), Gemma (1, 2, 3, 3n, 4), Mistral / Mixtral /
+      Ministral / Mistral Small, Phi (2, 3, 3.5, 4), DeepSeek (V2 – V4, R1, Coder), OLMo 2 and its comparison models, SmolLM2, gpt-oss, StarCoder 2,
+      CodeLlama, Yi, Falcon, InternLM and the other model makers of the Open LLM Leaderboards, and closed API models (GPT, Claude, Gemini) where cards compare with them.</li>
+    <li><b>How they were collected</b>: leaderboards are downloaded (Open LLM v1 / v2, EvalPlus); reports and model cards are parsed from the official pages
+      by <code>scripts/build-reference-tables.py</code> and <code>scripts/reference-sources/*.py</code> — numbers are read from the published tables, never
+      typed. eval_project's hand-verified report tables (<i>eval_project</i> tag) stay as they are; where the full report table covers the same models,
+      the ranking counts each model once.</li>
+    <li><b>Not included</b>: results that exist only as images or PDFs without HTML tables, Elo / ratings, quantized variants, and in-house or
+      multilingual tables of the reports. Missing a family you need? Upload a table on Sources (YAML / JSON / CSV) or ask for an extraction script.</li>
+  </ul>
+
+  <h2 id="system">System page</h2>
+  <figure class="shot"><img src="assets/img/system.png" alt="System page" loading="lazy"><figcaption>Setup check and runtime folder state.</figcaption></figure>
+  <ul>
+    <li><b>Versions and paths:</b> Node.js, MongoDB, the eval_project folder, the Python interpreter (with its lm_eval version), where job outputs and generated YAML go,
+      which folders Import scans, how many runs may run at once. A red <span class="tag red">problem</span> tag means that part is missing or broken.</li>
+    <li><b>Runtime folder:</b> the state of each folder the dashboard writes to, free disk space and warnings. <b>Run warmup</b> (administrators) creates missing folders and checks them again.</li>
+    <li><b>Analysis LLM</b> (administrators only): the model behind <a href="#ai-analysis">AI analysis</a>.</li>
+  </ul>
+  <p>Settings live in <code>eval_dashboard/.env</code> (ask your administrator); the server must be restarted afterwards.</p>
+
+  <h3 id="llm-setup">Settings: the analysis LLM (administrators)</h3>
+  <p><b>Menu: Settings</b> (administrators). The analysis LLM drafts the <a href="#training-report">training report</a> and the
+    <a href="#ai-analysis">AI analyses</a>. By default it is a <b>publicly available open model served by vLLM</b>: <code>Qwen/Qwen3-32B</code> at
+    <code>http://192.168.170.108:8000/v1</code> (the vLLM host of your model profiles). Start it there with, for example,
+    <code>vllm serve Qwen/Qwen3-32B --max-model-len 32768</code> — or point the dashboard at any other vLLM server.</p>
+  <ol class="steps">
+    <li><strong>Base URL</strong>The vLLM server's OpenAI-compatible endpoint, ending in <code>/v1</code>. Press <b>Detect</b>: the dashboard asks the
+      server which models it serves (<code>GET /v1/models</code>) and turns the Model field into a list of them.</li>
+    <li><strong>Model</strong>The served model name (as vLLM reports it). Good choices for report writing: <code>Qwen/Qwen3-32B</code>,
+      <code>Qwen/Qwen2.5-72B-Instruct</code>, <code>meta-llama/Llama-3.3-70B-Instruct</code>.</li>
+    <li><strong>Test connection</strong>Sends a one-line prompt with the values in the form and shows the reply, model and time, or the error.</li>
+    <li><strong>Save</strong>From now on reports use this server. Change the URL / model any time; nothing else needs to change.</li>
+  </ol>
+  <div class="table-wrap"><table>
+    <tr><th>Field</th><th>Default</th><th>Notes</th></tr>
+    <tr><td>Enabled</td><td>on</td><td>Off = reports contain the measured data only (no narrative).</td></tr>
+    <tr><td>Provider</td><td>vLLM / OpenAI-compatible</td><td>Or Anthropic (Claude) through Anthropic's API.</td></tr>
+    <tr><td>Model</td><td><code>Qwen/Qwen3-32B</code></td><td>vLLM: the served model name (Detect lists them). Anthropic: a Claude model id.</td></tr>
+    <tr><td>Base URL</td><td><code>http://192.168.170.108:8000/v1</code></td><td>vLLM: required. Anthropic: optional gateway.</td></tr>
+    <tr><td>API key environment variable</td><td><code>VLLM_API_KEY</code></td><td>Only the variable's <b>name</b>; put the key in <code>eval_dashboard/.env</code>. A vLLM server started without <code>--api-key</code> needs none.</td></tr>
+    <tr><td>No thinking phase</td><td>on</td><td>vLLM only: sends <code>chat_template_kwargs.enable_thinking=false</code> so Qwen3-style models answer directly (faster); other models ignore it. Any <code>&lt;think&gt;</code> text is removed anyway.</td></tr>
+    <tr><td>Temperature</td><td>0.3</td><td>vLLM only.</td></tr>
+    <tr><td>Max tokens</td><td>4096</td><td>Prompt + max tokens must fit the server's <code>--max-model-len</code>; raise it if a report ends with “truncated”.</td></tr>
+    <tr><td>Timeout (s)</td><td>600</td><td>Large models on slow GPUs need time.</td></tr>
+    <tr><td>Effort</td><td>high</td><td>Anthropic only.</td></tr>
+  </table></div>
+  <p>The defaults can also be set in <code>.env</code> (used until an administrator saves the form): <code>ANALYSIS_LLM_URL</code>, <code>ANALYSIS_LLM_MODEL</code>,
+    <code>ANALYSIS_LLM_KEY_ENV</code>. The System page links to Settings.</p>
+
+  <h2 id="recipes">Recipes</h2>
+  <h3 id="recipe-training">Track a model through training</h3>
+  <ol class="steps">
+    <li><strong>Fix the suite</strong>Pick (or build) one test suite for the whole training run and use it for <i>every</i> checkpoint, with the same document settings.
+      Different suites cannot be compared like with like; Model progress warns about benchmarks that disappear.</li>
+    <li><strong>One profile per checkpoint</strong>Duplicate the model profile for each checkpoint (served model name or URL of that checkpoint). Keep one profile name per
+      training run if the server always serves the newest checkpoint under the same name — Model progress groups evaluations by <b>model name</b>.</li>
+    <li><strong>Label each run</strong>In New evaluation fill <b>Checkpoint / training stage</b> (e.g. <code>step 20k</code>) and <b>Training step</b> (<code>20000</code>).
+      Forgot? Use the <b>Checkpoints</b> button on Model progress.</li>
+    <li><strong>Watch for the alert</strong>When a checkpoint run completes, a <a href="#checkpoint-alerts">notification</a> tells you what changed significantly since the previous one.</li>
+    <li><strong>Read Model progress</strong>Switch the x-axis to <b>training step</b>, look at the dashed core mean, then at <b>What changed</b> for the last step and the <b>Findings</b>.</li>
+    <li><strong>Act on the findings</strong>Regression → open the Samples tab of both evaluations (format, cut-off outputs, forgetting) or confirm with <a href="#compare">Compare</a>.
+      Earlier checkpoint better → keep it for those skills or mix its data back in. Plateau → change the learning rate or data, or stop. Behind published models → targeted data.</li>
+    <li><strong>Ask the AI</strong>Press <b>Analyze with AI</b> for a written review with likely causes and next steps; download the <b>Report</b> to share the facts it was based on.</li>
+  </ol>
+  <details><summary>Check a new checkpoint against the previous one</summary><div class="body">
+    <ol><li>Duplicate the previous model profile, change the served model name (or URL), save.</li>
+      <li>New evaluation with the new profile and the <i>same</i> suite and document settings.</li>
+      <li>When it completes: Compare, previous run first (baseline), new run second. Paired tests apply because both scored the same documents.</li></ol>
+  </div></details>
+  <details><summary>Make a quick smoke test before a full run</summary><div class="body">
+    <p>New evaluation → Documents <i>partial</i>, 20 → Create &amp; start. If it completes and the Samples look sane (answers extracted, no cut-off outputs), Run again with <i>full</i>.</p>
+  </div></details>
+  <details><summary>Reproduce a technical report</summary><div class="body">
+    <p>Use the suite made for the report (e.g. <code>qwen3_base_report</code>) and a completions profile of the base model. When it completes, open <b>vs published</b> on the evaluation page.</p>
+  </div></details>
+  <details><summary>Watch for regressions across nightly runs</summary><div class="body">
+    <p>Use the same suite every night with a consistent model name. Trends &amp; regressions with the model name (or a pattern) shows every run and flags significant drops.</p>
+  </div></details>
+  <details><summary>Find out why a score is low</summary><div class="body">
+    <ol><li>Samples → outcome <i>wrong</i>: are answers right but not extracted? cut off?</li>
+      <li>Performance → unfinished thinking and request errors.</li>
+      <li>Breakdown → is it one category?</li>
+      <li>Reference → Compare with mine: is the gap to the published model the same for every benchmark (setup issue) or just one?</li></ol>
+  </div></details>
+
+  <!-- ============================================================ -->
+  <h2 id="troubleshooting">Troubleshooting</h2>
+  <div class="table-wrap"><table>
+    <tr><th>Symptom</th><th>What to do</th></tr>
+    <tr><td>Evaluation goes to Error at once</td><td>Read the error on the evaluation page and the Log tab. Common causes: the model server is unreachable (use <b>Check</b> on the model) or a dataset has no local data (exclude it).</td></tr>
+    <tr><td>"connection refused" or timeouts in the log</td><td>The vLLM server is down or overloaded. Lower <i>Concurrent requests / replica</i>, raise <i>Timeout</i>, then <b>Resume</b>.</td></tr>
+    <tr><td>A suite with LL datasets fails on a chat model</td><td>Chat endpoints support only generation. Use a completions profile or exclude the LL datasets.</td></tr>
+    <tr><td>Scores look far too low</td><td>Samples filtered by <i>wrong</i>: look for extraction failures or cut-off outputs (also Performance → unfinished thinking). Compare with Published scores.</td></tr>
+    <tr><td>Stays Pending after Start</td><td>It is queued behind another run; it starts when that run ends.</td></tr>
+    <tr><td>Live progress stopped moving</td><td>Check that the top bar shows <b>live</b>, then reload the page. The run continues on the server either way.</td></tr>
+    <tr><td>Python / lm_eval "problem" on System</td><td>The server cannot find the Python that runs eval_project. The administrator sets <code>PYTHON</code> in <code>.env</code>.</td></tr>
+    <tr><td>A dataset is missing from the catalog</td><td>First switch the Datasets page to <b>Candidates</b>: it may just not be in use yet. Otherwise Datasets → <b>Sync from project</b>. If eval_project still does not know it, add it with a dataset JSON file.</td></tr>
+    <tr><td><b>Analyze with AI</b> is disabled</td><td>No analysis LLM is ready: an administrator has to enable it on the Settings page (vLLM: set the base URL and model; Detect lists what the server serves). See <a href="#llm-setup">Setting up the analysis LLM</a>.</td></tr>
+    <tr><td>AI analysis: “authentication failed”</td><td>The variable named in <b>API key environment variable</b> is missing or wrong in <code>eval_dashboard/.env</code>. Fix it and restart the server; <b>Test connection</b> confirms.</td></tr>
+    <tr><td>AI analysis: “not reachable” / timeout</td><td>The OpenAI-compatible server is down or the base URL is wrong (it must end in <code>/v1</code>); or raise <b>Timeout</b>.</td></tr>
+    <tr><td>AI analysis ends with “truncated”</td><td>Raise <b>Max tokens</b> on the Settings page (within the vLLM server's <code>--max-model-len</code>).</td></tr>
+    <tr><td>Model progress shows only one point</td><td>Only one completed evaluation of this model is on the selected suite. Choose <b>all suites</b>, check that the other runs use the same model profile name, and that they are completed.</td></tr>
+    <tr><td>Model progress is in the wrong order</td><td>Without a step on <i>every</i> evaluation, the order is by date. Add steps with the <b>Checkpoints</b> button.</td></tr>
+    <tr><td>An evaluation is missing from the comparisons</td><td>It is a partial run (fewer than half of the core benchmarks). It is drawn but excluded from first / latest / best; see the <i>partial</i> finding.</td></tr>
+    <tr><td>No checkpoint alert appeared</td><td>Alerts appear only for runs started from the dashboard, only when something changed significantly, and only in an open browser window.</td></tr>
+    <tr><td>Some texts stay English in Japanese mode</td><td>Server error messages, names and logs are not translated; other untranslated texts are a gap in the translation files (tell a developer).</td></tr>
+  </table></div>
+
+  <h2 id="faq">FAQ</h2>
+  <details><summary>Does the dashboard change eval_project?</summary><div class="body"><p>No. It reads configs, data and job folders and runs <code>main.py</code>. Generated YAML and dashboard job outputs live in <code>eval_dashboard/runtime/</code>.</p></div></details>
+  <details><summary>I edited a project model in the dashboard. Is the YAML file changed?</summary><div class="body"><p>No. The edit lives in the dashboard's database. At Start, a new YAML file with your settings is generated in <code>runtime/configs/models/</code>. <b>Restore project file</b> undoes the edit.</p></div></details>
+  <details><summary>Why did Start not write a YAML file?</summary><div class="body"><p>An identical file already existed (eval_project's own file or one generated before), so it was reused. The Log says "identical file exists".</p></div></details>
+  <details><summary>Can I run several evaluations at the same time?</summary><div class="body"><p>Yes, up to <code>MAX_CONCURRENT_RUNS</code> (default 1). The rest wait in the queue as Pending.</p></div></details>
+  <details><summary>What happens if I close the browser during a run?</summary><div class="body"><p>Nothing; the run continues on the server. Open the evaluation again to see its current state.</p></div></details>
+  <details><summary>Are deleted evaluations' job folders removed?</summary><div class="body"><p>No. Delete removes the database records only; the job folder stays on disk.</p></div></details>
+  <details><summary>Why is a dataset I never chose shown as “in use”?</summary><div class="body"><p>One of the test suites contains it. Every dataset a suite uses is in use; the <b>Used by</b> column names the suites.</p></div></details>
+  <details><summary>Does AI analysis cost money or send data out?</summary><div class="body"><p>With the Anthropic provider, each <b>Analyze with AI</b> is one paid API call, and the factual report is sent to Anthropic. Stored analyses are re-read for free. An OpenAI-compatible server in your own network keeps everything local.</p></div></details>
+  <details><summary>Is the API key stored in the database?</summary><div class="body"><p>No. Only the name of the environment variable is stored; the key stays in <code>eval_dashboard/.env</code> on the server.</p></div></details>
+  <details><summary>Is the language a per-user setting?</summary><div class="body"><p>No, per browser. Each browser remembers its own choice.</p></div></details>
+
+  <div class="pager">
+    <a href="index.html"><span class="k">← Previous</span>Home</a>
+    <a class="next" href="developer-guide.html"><span class="k">Next →</span>Developer guide</a>
+  </div>
+</div>
+</main>
+</div>
+<button class="icon-btn back-top" type="button" aria-label="Back to top"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 19V5M6 11l6-6 6 6"/></svg></button>
+<script src="assets/search-index.js"></script>
+<script src="assets/site.js"></script>
+</body>
+</html>

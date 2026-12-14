@@ -1,0 +1,118 @@
+# Family dossier: Gemma 2. Curated from fetched sources; every quote verified by scripts/reference-sources/dossiers.py check.
+family: Gemma 2
+organization: Google DeepMind
+release_date:
+  value: 2024-06-27
+  source: https://blog.google/technology/developers/google-gemma-2/
+  quote: "Jun 27, 2024"
+license:
+  value: Gemma license (commercial use permitted)
+  source: https://blog.google/technology/developers/google-gemma-2/
+  quote: "Gemma 2 is available under our commercially-friendly Gemma license"
+paper:
+  title: "Gemma 2: Improving Open Language Models at a Practical Size"
+  url: https://arxiv.org/abs/2408.00118
+models: [gemma-2-2b, gemma-2-2b-it, gemma-2-2b-jpn-it, gemma-2-9b, gemma-2-9b-it, gemma-2-27b, gemma-2-27b-it]
+architecture:
+  summary: >-
+    Decoder-only Transformer (2B, 9B, 27B) that alternates local sliding-window attention (4096 tokens) and global
+    attention (8192 tokens) every other layer, uses grouped-query attention (2 groups), RMSNorm both before and after
+    each sub-layer, logit soft-capping (50 in attention, 30 on the final layer), RoPE, approximate GeGLU, 8192 context
+    and the 256k Gemini vocabulary. 2B and 9B are trained by knowledge distillation; 27B from scratch.
+  facts:
+    - fact: Interleaved local-global attention and grouped-query attention.
+      source: https://arxiv.org/html/2408.00118
+      quote: "In this new version, we apply several known technical modifications to the Transformer architecture, such as interleaving local-global attentions (Beltagy et al., 2020a) and group-query attention (Ainslie et al., 2023)."
+    - fact: Local sliding window and global attention alternate in every other layer.
+      source: https://arxiv.org/html/2408.00118
+      quote: "We alternate between a local sliding window attention (Beltagy et al., 2020b; Beltagy et al., 2020a) and global attention (Luong et al., 2015) in every other layer."
+    - fact: Sliding window 4096 tokens; global span 8192 tokens.
+      source: https://arxiv.org/html/2408.00118
+      quote: "The sliding window size of local attention layers is set to 4096 tokens, while the span of the global attention layers is set to 8192 tokens."
+    - fact: Context 8192, RoPE and approximate GeGLU carried over from Gemma 1.
+      source: https://arxiv.org/html/2408.00118
+      quote: "A few architectural elements are similar to the first version of Gemma models; namely, a context length of 8192 tokens, the use of Rotary Position Embeddings (RoPE) (Su et al., 2021), and the approximated GeGLU non-linearity (Shazeer, 2020)."
+    - fact: Logit soft-capping 50.0 in self-attention, 30.0 on the final layer.
+      source: https://arxiv.org/html/2408.00118
+      quote: "We set the soft_cap parameter to 50.0 for the self-attention layers and to 30.0 for the final layer."
+    - fact: RMSNorm on both input and output of each sub-layer (pre-norm and post-norm).
+      source: https://arxiv.org/html/2408.00118
+      quote: "To stabilize training, we use RMSNorm (Zhang and Sennrich, 2019) to normalize the input and output of each transformer sub-layer, the attention layer, and the feedforward layer."
+    - fact: GQA with num_groups=2.
+      source: https://arxiv.org/html/2408.00118
+      quote: 'We use GQA with \text{num\_groups}=2 , based on ablations showing increased speed at inference time while maintaining downstream performance.'
+    - fact: 256k-entry Gemini vocabulary.
+      source: https://arxiv.org/html/2408.00118
+      quote: "We inherit from the large Gemini vocabulary (256k entries), that is designed to work on a large number of languages"
+training:
+  pretraining:
+    tokens: 27B on 13T, 9B on 8T, 2B on 2T tokens
+    data: primarily-English web documents, code and science articles
+    stages: 2B and 9B trained with knowledge distillation from a larger teacher instead of next-token prediction
+    facts:
+      - fact: Token budgets per size.
+        source: https://arxiv.org/html/2408.00118
+        quote: "We train Gemma 2 27B on 13 trillion tokens of primarily-English data, the 9B model on 8 trillion tokens, and the 2B on 2 trillion tokens."
+      - fact: Data sources.
+        source: https://arxiv.org/html/2408.00118
+        quote: "These tokens come from a variety of data sources, including web documents, code, and science articles."
+      - fact: 2B and 9B trained with knowledge distillation.
+        source: https://arxiv.org/html/2408.00118
+        quote: "We also train the 2B and 9B models with knowledge distillation (Hinton et al., 2015) instead of next token prediction."
+      - fact: Distillation on more than 50x the compute-optimal token count.
+        source: https://arxiv.org/html/2408.00118
+        quote: "on a quantity of tokens that is more than 50 \\times the compute-optimal quantity predicted by the theory (Hoffmann et al., 2022)."
+      - fact: The 27B model is trained from scratch.
+        source: https://arxiv.org/html/2408.00118
+        quote: "Along with the models trained with distillation, we also release a 27B model trained from scratch for this work."
+      - fact: Evaluation sets decontaminated from the pre-training mix.
+        source: https://arxiv.org/html/2408.00118
+        quote: "decontaminate evaluation sets from our pre-training data mixture"
+  post_training:
+    sft: English synthetic and human prompt-response pairs; distillation from the teacher on the student's distribution
+    rl: RLHF with a reward model an order of magnitude larger than the policy; model averaging (merging)
+    facts:
+      - fact: SFT on synthetic and human-generated pairs.
+        source: https://arxiv.org/html/2408.00118
+        quote: "First, we apply supervised fine-tuning (SFT) on a mix of text-only, English-only synthetic and human-generated prompt-response pairs."
+      - fact: RLHF on top of SFT.
+        source: https://arxiv.org/html/2408.00118
+        quote: "We then apply RLHF on top of these models with the reward model trained on labelled English-only preference data and the policy based on the same prompts as the SFT phase."
+      - fact: Reward model an order of magnitude larger than the policy.
+        source: https://arxiv.org/html/2408.00118
+        quote: "We use a similar RLHF algorithm as Gemma 1.1 (Gemma Team, 2024) but a different reward model, which is an order of magnitude larger than the policy."
+      - fact: On-policy distillation from the teacher during SFT.
+        source: https://arxiv.org/html/2408.00118
+        quote: "We also run distillation from the teacher on the student’s distribution (Agarwal et al., 2024; Gu et al., 2024)."
+      - fact: Model merging by averaging runs with different hyperparameters.
+        source: https://arxiv.org/html/2408.00118
+        quote: "We average different models obtained by running our pipeline with different hyperparameters (Ramé et al., 2024)."
+  compute:
+    summary: 2B on 512 TPUv5e, 9B on 4096 TPUv4, 27B on 6144 TPUv5p.
+    facts:
+      - fact: 2B on 512 TPUv5e chips.
+        source: https://arxiv.org/html/2408.00118
+        quote: "For the 2B model, we train on a 2x16x16 configuration of TPUv5e, totaling 512 chips, with 512-way data replication and 1-way model sharding."
+      - fact: 9B on 4096 TPUv4 chips.
+        source: https://arxiv.org/html/2408.00118
+        quote: "For the 9B model, we train on an 8x16x32 configuration of TPUv4, totaling 4096 chips, with 1024-way data replication and 4-way model sharding."
+      - fact: 27B on 6144 TPUv5p chips.
+        source: https://arxiv.org/html/2408.00118
+        quote: "For the 27B model, we train on an 8x24x32 configuration of TPUv5p, totaling 6144 chips, with 768-way data replication and 8-way model sharding."
+datasets:
+  - name: LMSYS-chat-1M (prompts only)
+    description: prompts (not answers) used in post-training
+    source: https://arxiv.org/html/2408.00118
+    quote: "In particular, we use the prompts, but not the answers from LMSYS-chat-1M (Zheng et al., 2023)."
+evaluation_notes:
+  summary: Pre-trained and IT models evaluated on automated benchmarks (few-shot settings per benchmark) and human evaluations; a 27B trained without distillation is also reported.
+  facts:
+    - fact: Automated benchmarks plus human evaluations.
+      source: https://arxiv.org/html/2408.00118
+      quote: "In this section, we evaluate both pre-trained and IT models over a series of automated benchmarks and human evaluations across a variety of domains."
+    - fact: Distillation ablation - 2B on 500B tokens from scratch vs. distilled from 7B.
+      source: https://arxiv.org/html/2408.00118
+      quote: "In Table 6, we show that distilling from a larger model improves performance compared to training from scratch."
+sources:
+  - https://arxiv.org/html/2408.00118
+  - https://blog.google/technology/developers/google-gemma-2/

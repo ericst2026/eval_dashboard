@@ -1,0 +1,117 @@
+# Family dossier: Gemma 3. Curated from fetched sources; every quote verified by scripts/reference-sources/dossiers.py check.
+family: Gemma 3
+organization: Google DeepMind
+release_date:
+  value: 2025-03-12
+  source: https://blog.google/technology/developers/gemma-3/
+  quote: "Mar 12, 2025"
+license:
+  value: gemma (Gemma Terms of Use)
+  source: https://huggingface.co/api/models/google/gemma-3-27b-it
+  quote: '"license":"gemma"'
+paper:
+  title: Gemma 3 Technical Report
+  url: https://arxiv.org/abs/2503.19786
+models: [gemma-3-1b-pt, gemma-3-4b-pt, gemma-3-12b-pt, gemma-3-27b-pt, gemma-3-27b-it]
+architecture:
+  summary: >-
+    Decoder-only Transformer (1B, 4B, 12B, 27B) with GQA, pre- and post-norm RMSNorm and QK-norm (replacing Gemma 2's
+    soft-capping). Five local sliding-window layers (1024-token span) per global layer, starting with a local layer.
+    128K context (32K for 1B) with RoPE base 1M on global layers and 10k on local layers. Gemini 2.0 SentencePiece
+    tokenizer with 262k entries. 4B/12B/27B are multimodal via a frozen 400M SigLIP vision encoder (896x896, Pan & Scan).
+  facts:
+    - fact: GQA with post-norm and pre-norm RMSNorm.
+      source: https://arxiv.org/html/2503.19786
+      quote: "We use a Grouped-Query Attention (GQA) (Ainslie et al., 2023) with post-norm and pre-norm with RMSNorm (Zhang and Sennrich, 2019)."
+    - fact: QK-norm replaces Gemma 2 soft-capping.
+      source: https://arxiv.org/html/2503.19786
+      quote: "we replace the soft-capping of Gemma 2 with QK-norm."
+    - fact: 5 local layers per global layer, first layer local.
+      source: https://arxiv.org/html/2503.19786
+      quote: "with a pattern of 5 local layers for every global layer, starting with a local layer as the first layer of the model."
+    - fact: Local layers have a 1024-token span.
+      source: https://arxiv.org/html/2503.19786
+      quote: "To reduce this issue, we interleave multiple local layers between each global layer, and assign a smaller span of only 1024 tokens to the local layers."
+    - fact: 128K context, except 1B with 32K.
+      source: https://arxiv.org/html/2503.19786
+      quote: "Gemma 3 models support context length of 128K tokens, with the exception of the 1B model that has 32K."
+    - fact: RoPE base 1M on global layers, 10k on local layers.
+      source: https://arxiv.org/html/2503.19786
+      quote: "We increase RoPE base frequency from 10k to 1M on global self-attention layers, and keep the frequency of the local layers at 10k."
+    - fact: Pre-trained at 32K, then scaled to 128K by RoPE rescaling (factor 8).
+      source: https://arxiv.org/html/2503.19786
+      quote: "Instead of training with 128K sequences from scratch, we pre-train our models with 32K sequences and then scale the 4B, 12B, and 27B models up to 128K tokens at the end of pre-training while rescaling RoPE (Chen et al., 2023)."
+    - fact: RoPE scaling factor 8.
+      source: https://arxiv.org/html/2503.19786
+      quote: "We find a scaling factor of 8 to work well in practice."
+    - fact: Gemini 2.0 SentencePiece tokenizer (split digits, byte-level).
+      source: https://arxiv.org/html/2503.19786
+      quote: "We use the same tokenizer as Gemini 2.0: a SentencePiece tokenizer with split digits, preserved whitespace, and byte-level encodings (Kudo and Richardson, 2018)."
+    - fact: Vocabulary 262k entries.
+      source: https://arxiv.org/html/2503.19786
+      quote: "The resulting vocabulary has 262k entries."
+    - fact: 400M SigLIP vision encoder.
+      source: https://arxiv.org/html/2503.19786
+      quote: "We use a 400M variant of the SigLIP encoder (Zhai et al., 2023), a Vision Transformer (Dosovitskiy, 2020) trained with a variation of the CLIP loss (Radford et al., 2021)."
+    - fact: Vision encoder shared by 4B/12B/27B and frozen.
+      source: https://arxiv.org/html/2503.19786
+      quote: "For simplicity, we share the vision encoder across our 4B, 12B, and 27B models, keeping it frozen during training."
+    - fact: Images encoded to 256 tokens each at 896x896.
+      source: https://ai.google.dev/gemma/docs/core/model_card_3
+      quote: "Images, normalized to 896 x 896 resolution and encoded to 256 tokens each"
+training:
+  pretraining:
+    tokens: 27B 14T, 12B 12T, 4B 4T, 1B 2T tokens
+    data: more multilingual data than Gemma 2, image data; evaluation sets decontaminated
+    stages: knowledge distillation (as in Gemma 2); 32K sequences then RoPE rescaling to 128K; QAT checkpoints
+    facts:
+      - fact: Token budgets per size.
+        source: https://arxiv.org/html/2503.19786
+        quote: "we train on 14T tokens for Gemma 3 27B, 12T for the 12B version, 4T for the 4B, and 2T tokens for the 1B."
+      - fact: All Gemma 3 models trained with knowledge distillation.
+        source: https://arxiv.org/html/2503.19786
+        quote: "All Gemma 3 models are trained with knowledge distillation (Hinton et al., 2015)."
+      - fact: More multilingual data.
+        source: https://arxiv.org/html/2503.19786
+        quote: "We also increase the amount of multilingual data to improve language coverage."
+      - fact: Quantization-aware training for released quantized versions (~5,000 steps).
+        source: https://arxiv.org/html/2503.19786
+        quote: "These versions are obtained by finetuning each model for a small number of steps, typically 5,000, using Quantization Aware Training (QAT) (Jacob et al., 2018)."
+  post_training:
+    sft: improved knowledge distillation from a large IT teacher
+    rl: RL finetuning based on improved BOND, WARM and WARP; rewards from weight-averaged reward models, code execution feedback and math ground truth
+    facts:
+      - fact: Distillation from a large IT teacher plus RL based on BOND, WARM, WARP.
+        source: https://arxiv.org/html/2503.19786
+        quote: "Our post-training approach relies on an improved version of knowledge distillation (Hinton et al., 2015; Anil et al., 2018; Agarwal et al., 2024) from a large IT teacher, along with a RL finetuning phase based on improved versions of BOND"
+      - fact: Reward sources.
+        source: https://arxiv.org/html/2503.19786
+        quote: "This includes learning from weight averaged reward models (Ramé et al., 2024b) trained with human feedback data, code execution feedback (Gehring et al., 2024), and ground-truth rewards for solving math problems (Lambert et al., 2024; DeepSeek-AI, 2025)."
+      - fact: PT models end with <eos>, IT models with <end_of_turn>.
+        source: https://arxiv.org/html/2503.19786
+        quote: "A key difference is that PT models output a <eos> token at the end of generation, while IT models output a <end_of_turn> at the end of the generation, as shown for IT in Table 4."
+  compute:
+    summary: Trained on TPUv4, TPUv5e and TPUv5p (Table 2 of the report).
+    facts:
+      - fact: TPU generations used.
+        source: https://arxiv.org/html/2503.19786
+        quote: "We train our models with TPUv4, TPUv5e, and TPUv5p as outlined in Table 2."
+datasets:
+  - name: Gemma 3 pre-training mix
+    description: token counts per size, as stated in the model card
+    source: https://ai.google.dev/gemma/docs/core/model_card_3
+    quote: "The 27B model was trained with 14 trillion tokens, the 12B model was trained with 12 trillion tokens, 4B model was trained with 4 trillion tokens,"
+evaluation_notes:
+  summary: IT models evaluated on automated benchmarks, human evaluations and the LMSYS Chatbot Arena (27B IT, Elo).
+  facts:
+    - fact: Evaluation scope for IT models.
+      source: https://arxiv.org/html/2503.19786
+      quote: "In this section, we evaluate the IT models over a series of automated benchmarks and human evaluations across a variety of domains, as well as static benchmarks such as MMLU."
+    - fact: 27B IT evaluated in Chatbot Arena blind side-by-side.
+      source: https://arxiv.org/html/2503.19786
+      quote: "In this section, we report the performance of our IT 27B model on LMSys Chatbot Arena (Chiang et al., 2024) in blind side-by-side evaluations by human raters against other state-of-the-art models."
+sources:
+  - https://arxiv.org/html/2503.19786
+  - https://blog.google/technology/developers/gemma-3/
+  - https://ai.google.dev/gemma/docs/core/model_card_3
+  - https://huggingface.co/api/models/google/gemma-3-27b-it

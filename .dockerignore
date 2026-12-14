@@ -1,0 +1,13 @@
+# Keep the image small and free of machine-specific files
+**/node_modules
+.tools
+runtime
+.env
+.git
+client/dist
+docs/papers
+docs/lecture/build
+**/*.log
+**/__pycache__
+**/.pytest_cache
+.env.docker
