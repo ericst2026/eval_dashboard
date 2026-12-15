@@ -32,7 +32,7 @@ ECharts for charts, `@anthropic-ai/sdk` (optional analysis LLM).
   Trends & regressions.
 * **Checkpoint alerts** — when a dashboard run completes, a notification shows what changed
   significantly since the model's previous checkpoint.
-* **AI analysis** — an administrator configures an analysis LLM on the System page (Claude via the
+* **AI analysis** — an administrator configures an analysis LLM on the Settings page (sidebar → Manage) (Claude via the
   Anthropic API, or any OpenAI-compatible server such as your vLLM); *Analyze with AI* writes a progress
   review with next steps. API keys stay in `.env`; only the variable name is stored.
 * **Reference section** — published scores of about 720 models (Open LLM Leaderboard v1 / v2, model
@@ -59,7 +59,7 @@ Checks: `npm --prefix server test` (13 unit tests), `npm --prefix client run i18
 
 Requirements on the machine: the Python 3.12 that runs eval_project (with lm_eval installed). Set
 `PYTHON` in `.env` if `python` is not that interpreter. All settings: `.env.example`. For AI analysis with
-Claude, add `ANTHROPIC_API_KEY=…` (or another variable name you enter on the System page) to `.env` and restart.
+Claude, add `ANTHROPIC_API_KEY=…` (or another variable name you enter on the Settings page) to `.env` and restart.
 
 ```text
 eval_dashboard/

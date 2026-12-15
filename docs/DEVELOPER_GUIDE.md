@@ -292,7 +292,7 @@ Every source file with its responsibility. Start with `server/src/app.js` (what 
 | File | Responsibility |
 |---|---|
 | `main.jsx` | React root: StrictMode, BrowserRouter, `App.jsx`, `styles.css`. |
-| `App.jsx` | Theme + i18n providers, antd `ConfigProvider` (locale `ja_JP` / `en_US`), `AuthProvider`, `RequireAuth`, the shell: `MENU`, `selectedKey()`, header (running badge, live / offline, language, theme, user menu), the `evaluation:alert` notification and the `<Routes>`. |
+| `App.jsx` | Theme + i18n providers, antd `ConfigProvider` (locale `ja_JP` / `en_US`), `AuthProvider`, `RequireAuth`, the shell: `MENU` (Overview, then the groups Configure, Evaluate, Analyze, Reference, Manage), `selectedKey()`, header (running badge, live / offline, language, theme, user menu), the `evaluation:alert` notification and the `<Routes>`. |
 | `api.js` | `api.get/post/put/patch/del`, `qs()`; sends `X-UI-Lang`; a 401 dispatches `auth:expired`. |
 | `socket.js` | `socket`, `connectSocket`, `disconnectSocket`, `useSocketEvent`, `useEvaluationRoom`. |
 | `auth.jsx` | `useAuth`, `AuthProvider`, `RequireAuth` (sign-in / sign-up page with language switch), `PasswordDialog`. |
@@ -723,7 +723,7 @@ For each of up to 60 models from `progressModels` (most recently finished first)
 
 ## 11f. Analysis LLM
 
-`services/llm.js` wraps one optional, stronger model used by [AI analysis](#analyze-with-ai). Its config is a single `Setting` document, `key: 'analysisLlm'`, edited on the System page (`LlmCard` in `pages/System.jsx`).
+`services/llm.js` wraps one optional, stronger model used by [AI analysis](#analyze-with-ai). Its config is a single `Setting` document, `key: 'analysisLlm'`, edited on the Settings page (`pages/Settings.jsx`, sidebar section Manage, which renders `LlmCard` from `pages/System.jsx`).
 
 | Field | Default | `cleanLlmConfig` rule |
 |---|---|---|

@@ -704,7 +704,7 @@ powershell -ExecutionPolicy Bypass -File scripts\start-services.ps1    # afterwa
     <tr><td><code>MAX_CONCURRENT_RUNS</code></td><td><code>1</code></td><td>Parallel <code>main.py</code> processes; the rest queue.</td></tr>
     <tr><td><code>IMPORT_SAMPLES</code></td><td><code>true</code></td><td>Store per-document records (Samples, Breakdown, paired Compare).</td></tr>
     <tr><td><code>SAMPLE_TEXT_LIMIT</code></td><td><code>6000</code></td><td>Characters kept per prompt / output in MongoDB. Full text is read from <code>samples.jsonl</code> on demand.</td></tr>
-    <tr><td><code>ANTHROPIC_API_KEY</code> <span class="muted">(or any name)</span></td><td><i>unset</i></td><td>API key of the <a href="#analysis-llm">analysis LLM</a>. Not read by <code>config.js</code>: the System page stores the <i>name</i> of the variable
+    <tr><td><code>ANTHROPIC_API_KEY</code> <span class="muted">(or any name)</span></td><td><i>unset</i></td><td>API key of the <a href="#analysis-llm">analysis LLM</a>. Not read by <code>config.js</code>: the Settings page stores the <i>name</i> of the variable
       (<code>apiKeyEnv</code>, default <code>ANTHROPIC_API_KEY</code>) and <code>services/llm.js</code> reads <code>process.env[name]</code> per request. dotenv loads <code>.env</code> into <code>process.env</code> at start. Not in <code>.env.example</code>.</td></tr>
   </table></div>
 
@@ -858,7 +858,7 @@ npm --prefix server start        # API + client/dist + /docs on :4000</code></pr
   <div class="table-wrap"><table>
     <tr><th>File</th><th>Responsibility</th></tr>
     <tr><td><code>main.jsx</code></td><td>React root: StrictMode, BrowserRouter, <code>App.jsx</code>, <code>styles.css</code>.</td></tr>
-    <tr><td><code>App.jsx</code></td><td>Theme + i18n providers, antd <code>ConfigProvider</code> (locale <code>ja_JP</code> / <code>en_US</code>), <code>AuthProvider</code>, <code>RequireAuth</code>, the shell: <code>MENU</code>, <code>selectedKey()</code>, header (running badge, live / offline, language, theme, user menu), the <code>evaluation:alert</code> notification and the <code>&lt;Routes&gt;</code>.</td></tr>
+    <tr><td><code>App.jsx</code></td><td>Theme + i18n providers, antd <code>ConfigProvider</code> (locale <code>ja_JP</code> / <code>en_US</code>), <code>AuthProvider</code>, <code>RequireAuth</code>, the shell: <code>MENU</code> (Overview, then the groups Configure, Evaluate, Analyze, Reference, Manage), <code>selectedKey()</code>, header (running badge, live / offline, language, theme, user menu), the <code>evaluation:alert</code> notification and the <code>&lt;Routes&gt;</code>.</td></tr>
     <tr><td><code>api.js</code></td><td><code>api.get/post/put/patch/del</code>, <code>qs()</code>; sends <code>X-UI-Lang</code>; a 401 dispatches <code>auth:expired</code>.</td></tr>
     <tr><td><code>socket.js</code></td><td><code>socket</code>, <code>connectSocket</code>, <code>disconnectSocket</code>, <code>useSocketEvent</code>, <code>useEvaluationRoom</code>.</td></tr>
     <tr><td><code>auth.jsx</code></td><td><code>useAuth</code>, <code>AuthProvider</code>, <code>RequireAuth</code> (sign-in / sign-up page with language switch), <code>PasswordDialog</code>.</td></tr>
@@ -1267,7 +1267,7 @@ npm --prefix server start        # API + client/dist + /docs on :4000</code></pr
   <!-- ============================================================ -->
   <h2 id="analysis-llm">Analysis LLM</h2>
   <p><code>services/llm.js</code> wraps one optional, stronger model used by <a href="#flow-ai">AI analysis</a>. Its config is a single <code>Setting</code> document,
-    <code>key: 'analysisLlm'</code>, edited on the System page (<code>LlmCard</code> in <code>pages/System.jsx</code>).</p>
+    <code>key: 'analysisLlm'</code>, edited on the Settings page (<code>pages/Settings.jsx</code>, sidebar section Manage, which renders <code>LlmCard</code> from <code>pages/System.jsx</code>).</p>
   <div class="table-wrap"><table>
     <tr><th>Field</th><th>Default</th><th><code>cleanLlmConfig</code> rule</th></tr>
     <tr><td><code>enabled</code></td><td><code>false</code></td><td>Boolean.</td></tr>
@@ -1829,7 +1829,7 @@ return &lt;Chart option={option} height={320} /&gt;;</code></pre></div>
   <details><summary>Suite writes recompute the dataset inventory</summary><div class="body"><p>Writing suites directly in MongoDB (scripts, the shell) bypasses the middleware in <code>routes/suites.js</code>. Restart the server or call <code>POST /api/datasets/inventory/refresh</code> afterwards.</p></div></details>
   <details><summary>Findings must be built with msg()</summary><div class="body"><p>A finding pushed as <code>{text: '…'}</code> works in English but is never translated: <code>translateMessage</code> needs <code>key</code> and <code>vars</code>. The messages test catches untranslated benchmark findings only.</p></div></details>
   <details><summary>Insights outlive their evaluations</summary><div class="body"><p>Deleting an evaluation does not delete Insight documents based on it; <code>GET /api/analysis/ai</code> then hides them (not all <code>evaluationIds</code> are visible any more).</p></div></details>
-  <details><summary>The LLM key is read per request</summary><div class="body"><p><code>.env</code> is loaded once at start; after adding the key restart the server. <code>keySet</code> on the System page tells whether the variable is set in the running process.</p></div></details>
+  <details><summary>The LLM key is read per request</summary><div class="body"><p><code>.env</code> is loaded once at start; after adding the key restart the server. <code>keySet</code> on the Settings page tells whether the variable is set in the running process.</p></div></details>
   <details><summary>The client bundle is large</summary><div class="body"><p>antd + ECharts; expected for a local tool. Code-split pages if it becomes a problem.</p></div></details>
 
   <div class="pager">

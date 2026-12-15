@@ -69,7 +69,7 @@ This starts MongoDB, the server and the UI. Open **http://localhost:5173** (the 
 | **Evaluate** | New evaluation, Evaluations, Import jobs (administrators only) |
 | **Analyze** | Leaderboard, Compare, Model progress, Benchmark view, Trends & regressions |
 | **Reference** | Reference models, Published scores, Compare with mine, Sources |
-| **System** | Setup check, runtime folder, analysis LLM (administrators) |
+| **Manage** | Settings (administrators only: the analysis LLM), System (setup check, runtime folder) |
 
 ### Language (English / Japanese)
 
@@ -757,7 +757,7 @@ Recommended next steps and Caveats, in the current UI language.
 * Analyses are stored; the selector lists the last 10 for this model and suite (or benchmark).
 * **Report** downloads the factual Markdown report the LLM receives.
 * An analysis is shown only to users who can see all evaluations it was based on.
-* Disabled button = no analysis LLM configured (System page).
+* Disabled button = no analysis LLM configured (Manage → Settings).
 * Check numbers before acting. With the Anthropic provider the report is sent to Anthropic's API.
 
 ### Trends & regressions
@@ -977,8 +977,8 @@ restarted afterwards.
 | The live progress stopped moving | Check that the top bar shows **live**, then reload the page. The run itself continues on the server. |
 | Python / lm_eval "problem" on the System page | The server cannot find the Python that runs eval_project. The administrator sets `PYTHON` in `.env`. |
 | A dataset is missing from the catalog | Switch the Datasets page to **Candidates** first. Otherwise **Datasets → Sync from project**. If eval_project still does not know it, add it with a dataset JSON file. |
-| **Analyze with AI** is disabled | No analysis LLM is ready: an administrator enables it on the System page (OpenAI-compatible: also a base URL). |
-| AI analysis: "authentication failed" | The variable named on the System page is missing or wrong in `.env`; fix it, restart, **Test connection**. |
+| **Analyze with AI** is disabled | No analysis LLM is ready: an administrator enables it on the Settings page (sidebar → Manage) (OpenAI-compatible: also a base URL). |
+| AI analysis: "authentication failed" | The variable named on the Settings page is missing or wrong in `.env`; fix it, restart, **Test connection**. |
 | AI analysis: "not reachable" / timeout | The OpenAI-compatible server is down or the base URL is wrong (must end in `/v1`); or raise **Timeout**. |
 | AI analysis ends "truncated" | Raise **Max tokens**. |
 | **Model progress shows only one point** | Only one completed evaluation of this model on the selected suite: choose *all suites*, check that the runs use the same model profile name and are completed. |
@@ -1010,7 +1010,7 @@ restarted afterwards.
 
 ## Settings, training report, paging, model overviews
 
-**Settings (administrators)** - the analysis LLM that drafts training reports and AI analyses. Default:
+**Settings (administrators, sidebar → Manage)** - the analysis LLM that drafts training reports and AI analyses. Default:
 the open model `Qwen/Qwen3-32B` served by vLLM at `http://192.168.170.108:8000/v1`
 (`vllm serve Qwen/Qwen3-32B --max-model-len 32768`). Enter another vLLM base URL any time and press
 **Detect** (asks `GET /v1/models`) to pick a served model; **Test connection**, **Save**. Fields: Enabled
