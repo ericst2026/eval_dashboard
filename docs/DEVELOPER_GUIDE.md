@@ -267,7 +267,7 @@ Every source file with its responsibility. Start with `server/src/app.js` (what 
 | `services/progressParser.js` | `parseProgressLine` (EVALKIT_PROGRESS), `parseTqdm`, `parseErrorLine`, `lineSplitter`. |
 | `services/importer.js` | Job folder → TaskResult / EntryResult / Sample; `importJobFolder`, `listJobFolders`, `readFullSample`, manifest helpers. |
 | `services/stats.js` | Headline metric, combining, intervals, paired / unpaired tests, Holm, Wilson, `isProportion`. |
-| `services/analysis.js` | Overview counters, leaderboard, compare, history (regressions), breakdown, distribution, per-evaluation reference comparison. |
+| `services/analysis.js` | Overview counters, leaderboard, compare, history (regressions), breakdown (`breakdownFields`: category fields = on ≥ 80 % of documents, short single-line values, ≥ 2 documents per value), distribution, per-evaluation reference comparison. |
 | `services/progress.js` | Training progress: `progressModels`, `progressBenchmarks`, `modelProgress`, `modelInsights`, `benchmarkHistory`, `benchmarkInsights`, `progressOverview`, `checkpointAlert`. |
 | `services/aiAnalysis.js` | `modelReport`, `benchmarkReport` (factual Markdown), `runAnalysis` (LLM call + Insight). |
 | `services/llm.js` | Analysis LLM: `LLM_DEFAULTS`, `getLlmConfig`, `cleanLlmConfig`, `saveLlmConfig`, `llmStatus`, `complete` (Anthropic SDK or OpenAI-compatible fetch). |

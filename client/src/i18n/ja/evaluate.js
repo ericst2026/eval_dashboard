@@ -145,7 +145,7 @@ export default {
   'The plan appears when the evaluation starts': '評価が始まると計画が表示されます',
   'Thinking': '思考モード',
   'Thinking-mode profiles run generation tasks only; evalkit refuses LL / PPL tasks.': '思考モードのプロファイルは生成タスクのみ実行できます。evalkit は LL / PPL タスクを拒否します。',
-  "This task's documents have no short category field (doc_meta)": 'このタスクのドキュメントには短いカテゴリフィールド (doc_meta) がありません',
+  "This task's documents are not tagged by category (such as subject, difficulty or domain), so there is no score by category. The distribution below still applies.": 'このタスクのドキュメントにはカテゴリ（科目、難易度、分野など）のタグがないため、カテゴリ別のスコアはありません。下の分布は利用できます。',
   'Time per dataset (30 slowest)': 'データセットごとの所要時間 (遅い順に 30 件)',
   'Time per dataset': 'データセットごとの所要時間',
   'Time': '時間',

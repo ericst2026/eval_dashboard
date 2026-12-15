@@ -798,7 +798,10 @@ metadata: {version: 1.0}</code></pre></div>
   <h2 id="breakdown">Breakdown</h2>
   <figure class="shot"><img src="assets/img/eval-breakdown.png" alt="Breakdown tab" loading="lazy"><figcaption>Score per category with Wilson 95% intervals.</figcaption></figure>
   <ul>
-    <li><b>Score per category</b> of a field the dataset provides (subject, difficulty, answer letter…), with intervals.</li>
+    <li><b>Score per category</b> of a field the dataset provides (subject, difficulty, answer letter…), with intervals. A field counts as a category when
+      most documents (80 %) have it, its values are short single-line labels (at most 60 characters) and they repeat (at least 2 documents per value on
+      average). Question text that happens to be short enough to be stored (e.g. a few HumanEval prompts) is not offered. Tasks without such a field
+      (HumanEval, MBPP) show only the distribution.</li>
     <li><b>Distribution by outcome:</b> prompt tokens, output tokens and latency of right vs wrong answers. Long wrong answers often point to runaway reasoning. Token counts need a local tokenizer.</li>
   </ul>
 

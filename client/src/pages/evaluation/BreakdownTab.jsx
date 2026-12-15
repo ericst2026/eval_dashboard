@@ -61,7 +61,7 @@ export default function BreakdownTab({ ev, tasks }) {
         <Col xs={24} xl={14}>
           <Card size="small" title={field ? t('Score by {field} (lowest first, Wilson 95% interval)', { field }) : t('Score by category')}>
             {items.length ? <Chart height={chartHeight(items.length, 22)} option={ciBars({ items, tokens, name: t('score (%)') })} />
-              : <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t("This task's documents have no short category field (doc_meta)")} />}
+              : <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t("This task's documents are not tagged by category (such as subject, difficulty or domain), so there is no score by category. The distribution below still applies.")} />}
           </Card>
         </Col>
         <Col xs={24} xl={10}>

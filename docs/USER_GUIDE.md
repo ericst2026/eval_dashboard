@@ -566,7 +566,10 @@ wrong formats.
 ### Breakdown
 
 * **Score per category** of a category field the dataset provides (e.g. subject, difficulty), with
-  intervals.
+  intervals. A field counts as a category when most documents (80 %) have it, its values are short
+  single-line labels (at most 60 characters) and they repeat (at least 2 documents per value on
+  average). Question text that happens to be short enough to be stored (e.g. a few HumanEval prompts)
+  is not offered. Tasks without such a field (HumanEval, MBPP) show only the distribution.
 * **Distribution by outcome:** prompt tokens, output tokens and latency of right vs wrong answers.
   For example, long outputs that are wrong often point to runaway thinking.
 

@@ -288,19 +288,32 @@ export async function history({ model, suite, entries, minDrop = 1, scope } = {}
 }
 
 /* ------------------------------------------------------ breakdown (meta) */
+// A doc_meta field is a CATEGORY (worth a "score by" chart) only when it labels most documents with a short,
+// repeated value. evalkit keeps every short string field of a document as doc_meta, so a task whose shortest
+// questions fit under its length limit also has "prompt" / "question" / "solution" on a few documents:
+// one bar per question, all n = 1, plus "(none)" for the rest. Those are text, not categories.
+const CATEGORY_MAX_CHARS = 60;
+const CATEGORY_MIN_COVERAGE = 0.8; // share of documents that have the field
+const CATEGORY_MIN_PER_VALUE = 2; // documents per value on average
+
 export async function breakdownFields(evaluationId, task) {
   const docs = await Sample.find({ evaluation: oid(evaluationId), task }, { docMeta: 1 }).limit(400).lean();
-  const counts = new Map();
+  const stats = new Map();
   for (const d of docs) {
     for (const [k, v] of Object.entries(d.docMeta || {})) {
       if (v === null || typeof v === 'object') continue;
-      if (!counts.has(k)) counts.set(k, new Set());
-      counts.get(k).add(String(v));
+      if (!stats.has(k)) stats.set(k, { vals: new Set(), n: 0, text: false });
+      const s = stats.get(k);
+      const str = String(v);
+      s.vals.add(str);
+      s.n += 1;
+      if (str.length > CATEGORY_MAX_CHARS || /[\r\n]/.test(str)) s.text = true;
     }
   }
-  return [...counts.entries()]
-    .filter(([, vals]) => vals.size >= 2 && vals.size <= 80 && vals.size < docs.length)
-    .map(([field, vals]) => ({ field, distinct: vals.size }))
+  return [...stats.entries()]
+    .filter(([, s]) => s.vals.size >= 2 && s.vals.size <= 80 && !s.text
+      && s.n >= CATEGORY_MIN_COVERAGE * docs.length && s.vals.size * CATEGORY_MIN_PER_VALUE <= s.n)
+    .map(([field, s]) => ({ field, distinct: s.vals.size }))
     .sort((a, b) => a.distinct - b.distinct);
 }
 
