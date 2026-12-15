@@ -8,9 +8,9 @@ import {
   canEditModel, editableModel, evaluationFilter, modelFilter, ownerNames, visibleModel,
 } from '../services/access.js';
 import { requireAdmin } from '../services/auth.js';
-import { BACKENDS, cleanModelConfig, ENDPOINTS, MODEL_KEYS, validateModelConfig } from '../services/evalkitSchema.js';
+import { BACKENDS, cleanModelConfig, DASHBOARD_MODEL_KEYS, DEFAULT_TOKENIZER_PATH, ENDPOINTS, MODEL_KEYS, validateModelConfig } from '../services/evalkitSchema.js';
 import { importProjectModels } from '../services/projectConfigs.js';
-import { dumpYaml, modelYamlData, sameData } from '../services/yamlFiles.js';
+import { dumpYaml, modelYamlFor, sameData } from '../services/yamlFiles.js';
 import { evaluationAccessReset } from '../socket.js';
 import { ah, httpError } from './util.js';
 
@@ -53,7 +53,8 @@ async function decorate(models, user) {
     mine: Boolean(m.owner) && String(m.owner) === String(user._id), canEdit: canEditModel(m, user) }));
 }
 
-router.get('/meta', (_req, res) => res.json({ keys: MODEL_KEYS, backends: BACKENDS, endpoints: ENDPOINTS }));
+router.get('/meta', (_req, res) => res.json({ keys: MODEL_KEYS, dashboardKeys: DASHBOARD_MODEL_KEYS, defaultTokenizerPath: DEFAULT_TOKENIZER_PATH,
+  backends: BACKENDS, endpoints: ENDPOINTS }));
 
 router.get('/', ah(async (req, res) => {
   const models = await ModelProfile.find(modelFilter(req.user)).sort({ name: 1 }).lean();
@@ -66,7 +67,10 @@ router.get('/', ah(async (req, res) => {
 
 router.post('/preview', ah(async (req, res) => {
   const cfg = cleanModelConfig(req.body.config || {});
-  res.json({ errors: validateModelConfig(cfg), yaml: dumpYaml(modelYamlData(cfg)) });
+  const { data, tokenizer } = modelYamlFor(cfg);
+  const errors = validateModelConfig(cfg);
+  if (tokenizer.error) errors.push(tokenizer.error);
+  res.json({ errors, yaml: dumpYaml(data), tokenizer });
 }));
 
 router.post('/import-project', requireAdmin, ah(async (req, res) => {
@@ -76,7 +80,8 @@ router.post('/import-project', requireAdmin, ah(async (req, res) => {
 router.get('/:id', ah(async (req, res) => {
   const m = (await visibleModel(req.params.id, req.user)).toObject();
   const [decorated] = await decorate([m], req.user);
-  res.json({ ...decorated, yaml: dumpYaml(modelYamlData(m.config)) });
+  const { data, tokenizer } = modelYamlFor(m.config);
+  res.json({ ...decorated, yaml: dumpYaml(data), tokenizer });
 }));
 
 router.post('/', ah(async (req, res) => {
@@ -98,7 +103,9 @@ router.put('/:id', ah(async (req, res) => {
   let modified = doc.modified;
   if (doc.source === 'project') {
     const original = await projectConfig(doc);
-    modified = !(original && sameData({ ...original, name: doc.name }, cfg));
+    // dashboard-only keys (tokenizer_path) are not in the project YAML: they do not make a profile "modified"
+    const evalkitOnly = Object.fromEntries(Object.entries(cfg).filter(([k]) => !DASHBOARD_MODEL_KEYS.includes(k)));
+    modified = !(original && sameData({ ...original, name: doc.name }, evalkitOnly));
   }
   const visibility = req.body.visibility === undefined ? doc.visibility || 'public' : visibilityOf(req.body, doc.owner);
   const visibilityChanged = visibility !== (doc.visibility || 'public');

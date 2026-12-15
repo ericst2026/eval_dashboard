@@ -188,7 +188,8 @@ eval_dashboard (see [section 7](#7-running-evaluations)).
 | **Endpoint** | `completions` supports every request type (LL, PPL, GEN, EXEC). `chat` supports generation only, so LL datasets such as plain multiple choice cannot run. |
 | **Base URLs** | One per server replica, ending in `/v1` (e.g. `http://10.0.0.5:8000/v1`). Requests are spread over the replicas. |
 | **Served model name** | The id the server reports at `GET /v1/models`. |
-| **Tokenizer** | A local folder, or a name found in eval_project's `data/tokenizers/`. Empty = looked up from the served model name. |
+| **Tokenizer** | A local folder, or a model name (e.g. `Qwen/Qwen3-4B-Base`) looked up in the **Tokenizer path**. Empty = looked up from the served model name. Local-weights (hf) models use the tokenizer next to their weights unless a name is given. |
+| **Tokenizer path** | The folder tokenizers are looked up in by name. Default and value of every registered model: `eval_project\data\tokenizers`. A relative path starts at the folder that **contains** eval_project, so the same value works on Windows (`D:\cosmos\eval_project\data\tokenizers`) and in Docker. The field shows which folder was found (*name → folder*) or why nothing was; a vLLM *completions* model whose tokenizer is not there cannot start. It is a dashboard setting: the generated YAML gets the folder found as `tokenizer:`. |
 | **Context window (max_length)**, **max_gen_toks** | Prompt + output token limit, and maximum generated tokens. |
 | **Concurrent requests / replica**, **Timeout (s)**, **Max retries** | Throughput and robustness. |
 | **Apply chat template**, **System instruction** | Format prompts as chat messages. |

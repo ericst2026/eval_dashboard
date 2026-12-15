@@ -16,7 +16,7 @@ import {
 import { registerLiveJobs } from './liveJobs.js';
 import { lineSplitter, parseErrorLine, parseProgressLine, parseTqdm } from './progressParser.js';
 import { pythonEnv } from './python.js';
-import { ensureYaml, modelYamlData, suiteYamlData } from './yamlFiles.js';
+import { ensureYaml, modelYamlFor, suiteYamlData } from './yamlFiles.js';
 
 const FINISHED = new Set(['done', 'awaiting_sandbox']);
 const LOG_RING = 400;
@@ -71,14 +71,18 @@ export async function prepareConfigs(ev, { useSnapshot = false, dryRun = false }
   const suiteErrors = validateSuite(suiteData);
   if (suiteErrors.length) throw new Error(`suite '${suiteData.name}': ${suiteErrors.join('; ')}`);
 
-  const modelFile = await ensureYaml('models', modelCfg.name, modelYamlData(modelCfg), modelProjectFile, { dryRun });
+  const modelYaml = modelYamlFor(modelCfg);
+  if (modelYaml.tokenizer.error) throw new Error(`model '${modelCfg.name}': ${modelYaml.tokenizer.error}`);
+  const modelFile = await ensureYaml('models', modelCfg.name, modelYaml.data, modelProjectFile, { dryRun });
   const suiteFile = await ensureYaml('suites', suiteData.name, suiteYamlData(suiteData), suiteProjectFile, { dryRun });
   let judgeFile = null;
   if (ev.options?.judge) {
     const judge = await ModelProfile.findOne({ category: { $ne: 'reference' }, $or: [{ name: ev.options.judge }, ...(/^[a-f0-9]{24}$/.test(ev.options.judge) ? [{ _id: ev.options.judge }] : [])] }).lean();
     if (!judge) throw new Error(`judge model '${ev.options.judge}' not found`);
     const jcfg = cleanModelConfig({ ...judge.config, name: judge.name });
-    judgeFile = await ensureYaml('models', judge.name, modelYamlData(jcfg),
+    const judgeYaml = modelYamlFor(jcfg);
+    if (judgeYaml.tokenizer.error) throw new Error(`judge model '${judge.name}': ${judgeYaml.tokenizer.error}`);
+    judgeFile = await ensureYaml('models', judge.name, judgeYaml.data,
       judge.source === 'project' && !judge.modified ? judge.projectFile : null, { dryRun });
   }
   return { modelCfg, suiteData, modelFile, suiteFile, judgeFile };

@@ -275,7 +275,8 @@ Every source file with its responsibility. Start with `server/src/app.js` (what 
 | `services/inventory.js` | Dataset inventory: `refreshInventory`, `addToInventory`, `removeFromInventory`. |
 | `services/datasets.js` | Catalog: load `runtime/catalog/datasets.json` + `datasets/*.json` + uploads, `syncCatalog` (export / verify), file watcher, `inspectDataset`. |
 | `services/evalkitSchema.js` | Model / suite keys, backends, endpoints; `cleanModelConfig`, `validateModelConfig`, `cleanSuite`, `validateSuite`. |
-| `services/yamlFiles.js` | Content-addressed YAML: `dumpYaml`, `sameData`, `modelYamlData`, `suiteYamlData`, `ensureYaml`. |
+| `services/yamlFiles.js` | Content-addressed YAML: `dumpYaml`, `sameData`, `modelYamlData`, `modelYamlFor` (with the tokenizer resolved), `suiteYamlData`, `ensureYaml`. |
+| `services/tokenizers.js` | `tokenizer_path`: `tokenizerDir`, `findTokenizer` (evalkit's matching rules), `resolveTokenizer`. |
 | `services/projectConfigs.js` | Imports eval_project `configs/models`, `configs/suites`; `loadReferences`. |
 | `services/python.js` | `pythonEnv()`, `runPythonJson(script, args)`. |
 | `services/runtime.js` | `runtimeLayout`, `warmupRuntime`, `lastWarmup`. |
@@ -436,6 +437,17 @@ INFO evalkit.progress: EVALKIT_PROGRESS {"event": "task_done", "job_id": "...", 
 `ensureYaml(kind, name, data, projectFile, { dryRun })` decides which YAML file a run uses:
 
 1. The profile or suite is turned into evalkit's YAML structure (`evalkitSchema.js` cleans it).
+   Dashboard-only keys (`DASHBOARD_MODEL_KEYS`: `tokenizer_path`) are stored with the profile but never
+   written, because evalkit rejects unknown keys. `modelYamlFor()` resolves `tokenizer_path` with
+   `services/tokenizers.js`: the profile's `tokenizer` name, or else the vLLM `served_model_name`, is
+   matched in that folder with evalkit's rules (exact `org/repo`, without a quantization suffix, then
+   the repo name ignoring case) and the YAML gets `tokenizer: <folder found>`. Explicit folders and
+   `${...}` paths are kept; hf profiles without a name keep the tokenizer next to their weights. A
+   relative `tokenizer_path` is resolved from the parent of `EVAL_PROJECT`
+   (`eval_project\data\tokenizers` → `D:/cosmos/eval_project/data/tokenizers`, or
+   `/workspace/eval_project/data/tokenizers` in Docker). A name that is not found, or a vLLM
+   completions profile without its tokenizer, stops the run with a clear error. `tokenizer_path` does
+   not make a project profile *modified*, and the project import keeps it (new imports get the default).
 2. **If the source is a project file and the data deep-equals it**, that file is used directly.
 3. Otherwise the target is `runtime/configs/<kind>/<name>__<sha12>.yaml`, named by a hash of the
    content. If the file exists, it is reused ("identical file exists"). If not, it is written.

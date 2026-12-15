@@ -7,6 +7,12 @@ export const MODEL_KEYS = [
   'task_gen_kwargs', 'apply_chat_template', 'system_instruction', 'api_key_env', 'chat_template_args',
   'thinking', 'think_end_token', 'chat_extra_body', 'model_path', 'device', 'dtype', 'batch_size',
 ];
+// Dashboard-only model settings: stored with the profile, never written to the evalkit YAML
+// (evalkit rejects unknown keys). tokenizer_path: the folder tokenizers are looked up in by name
+// (services/tokenizers.js turns it into evalkit's `tokenizer:` folder when the YAML is generated).
+export const DASHBOARD_MODEL_KEYS = ['tokenizer_path'];
+// relative to the folder that contains eval_project, so the same value works on Windows and in Docker
+export const DEFAULT_TOKENIZER_PATH = 'eval_project\\data\\tokenizers';
 export const BACKENDS = ['vllm', 'hf', 'dummy'];
 export const ENDPOINTS = ['completions', 'chat'];
 const DICT_KEYS = ['gen_kwargs', 'task_gen_kwargs', 'chat_template_args', 'chat_extra_body', 'retry'];
@@ -20,7 +26,7 @@ const isPlainObject = (v) => v !== null && typeof v === 'object' && !Array.isArr
 /** Remove empty values the UI sends for untouched optional fields. */
 export function cleanModelConfig(raw) {
   const out = {};
-  for (const key of MODEL_KEYS) {
+  for (const key of [...MODEL_KEYS, ...DASHBOARD_MODEL_KEYS]) {
     if (!(key in raw)) continue;
     let v = raw[key];
     if (v === undefined || v === '') continue;
@@ -33,7 +39,7 @@ export function cleanModelConfig(raw) {
 /** Returns a list of problems (empty = valid). */
 export function validateModelConfig(cfg) {
   const errors = [];
-  const unknown = Object.keys(cfg).filter((k) => !MODEL_KEYS.includes(k));
+  const unknown = Object.keys(cfg).filter((k) => !MODEL_KEYS.includes(k) && !DASHBOARD_MODEL_KEYS.includes(k));
   if (unknown.length) errors.push(`unknown keys: ${unknown.join(', ')}`);
   if (!cfg.name || !/^[A-Za-z0-9._-]+$/.test(cfg.name)) errors.push('name is required (letters, digits, . _ -)');
   if (!BACKENDS.includes(cfg.backend)) errors.push(`backend must be one of ${BACKENDS.join(', ')}`);
@@ -51,6 +57,7 @@ export function validateModelConfig(cfg) {
     else if (!cfg.apply_chat_template) errors.push('thinking needs apply_chat_template: true');
   }
   if (cfg.base_urls && !Array.isArray(cfg.base_urls)) errors.push('base_urls must be a list');
+  if (cfg.tokenizer_path !== undefined && cfg.tokenizer_path !== null && typeof cfg.tokenizer_path !== 'string') errors.push('tokenizer_path must be a folder path');
   return errors;
 }
 

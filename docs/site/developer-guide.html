@@ -841,7 +841,8 @@ npm --prefix server start        # API + client/dist + /docs on :4000</code></pr
     <tr><td><code>services/inventory.js</code></td><td>Dataset inventory: <code>refreshInventory</code>, <code>addToInventory</code>, <code>removeFromInventory</code>.</td></tr>
     <tr><td><code>services/datasets.js</code></td><td>Catalog: load <code>runtime/catalog/datasets.json</code> + <code>datasets/*.json</code> + uploads, <code>syncCatalog</code> (export / verify), file watcher, <code>inspectDataset</code>.</td></tr>
     <tr><td><code>services/evalkitSchema.js</code></td><td>Model / suite keys, backends, endpoints; <code>cleanModelConfig</code>, <code>validateModelConfig</code>, <code>cleanSuite</code>, <code>validateSuite</code>.</td></tr>
-    <tr><td><code>services/yamlFiles.js</code></td><td>Content-addressed YAML: <code>dumpYaml</code>, <code>sameData</code>, <code>modelYamlData</code>, <code>suiteYamlData</code>, <code>ensureYaml</code>.</td></tr>
+    <tr><td><code>services/yamlFiles.js</code></td><td>Content-addressed YAML: <code>dumpYaml</code>, <code>sameData</code>, <code>modelYamlData</code>, <code>modelYamlFor</code> (with the tokenizer resolved), <code>suiteYamlData</code>, <code>ensureYaml</code>.</td></tr>
+    <tr><td><code>services/tokenizers.js</code></td><td><code>tokenizer_path</code>: <code>tokenizerDir</code>, <code>findTokenizer</code> (evalkit's matching rules), <code>resolveTokenizer</code>.</td></tr>
     <tr><td><code>services/projectConfigs.js</code></td><td>Imports eval_project <code>configs/models</code>, <code>configs/suites</code>; <code>loadReferences</code>.</td></tr>
     <tr><td><code>services/python.js</code></td><td><code>pythonEnv()</code>, <code>runPythonJson(script, args)</code>.</td></tr>
     <tr><td><code>services/runtime.js</code></td><td><code>runtimeLayout</code>, <code>warmupRuntime</code>, <code>lastWarmup</code>.</td></tr>
@@ -1010,7 +1011,15 @@ npm --prefix server start        # API + client/dist + /docs on :4000</code></pr
   <h3 id="yaml">Generated YAML</h3>
   <p><code>ensureYaml(kind, name, data, projectFile, { dryRun })</code> in <code>yamlFiles.js</code>:</p>
   <ol class="steps">
-    <li><strong>Clean</strong>The profile or suite becomes evalkit's YAML structure (<code>evalkitSchema.js</code>).</li>
+    <li><strong>Clean</strong>The profile or suite becomes evalkit's YAML structure (<code>evalkitSchema.js</code>). Dashboard-only keys
+      (<code>DASHBOARD_MODEL_KEYS</code>: <code>tokenizer_path</code>) are stored with the profile but never written, because evalkit rejects unknown keys.</li>
+    <li><strong>Tokenizer</strong><code>modelYamlFor()</code> resolves <code>tokenizer_path</code> (<code>services/tokenizers.js</code>): the profile's
+      <code>tokenizer</code> name, or else the vLLM <code>served_model_name</code>, is matched in that folder with evalkit's rules (exact <code>org/repo</code>,
+      without a quantization suffix, then the repo name ignoring case) and the YAML gets <code>tokenizer: &lt;folder found&gt;</code>. Explicit folders and
+      <code>${...}</code> paths are kept; hf profiles without a name keep the tokenizer next to their weights. A relative path is resolved from the parent of
+      <code>EVAL_PROJECT</code> (<code>eval_project\data\tokenizers</code> → <code>D:/cosmos/eval_project/data/tokenizers</code>, in Docker
+      <code>/workspace/eval_project/data/tokenizers</code>). A name not found, or a vLLM completions profile without its tokenizer, stops the run with a
+      clear error. <code>tokenizer_path</code> does not make a project profile <i>modified</i>; the project import keeps it (new imports get the default).</li>
     <li><strong>Project file identical?</strong>If the source is a project file and the data deep-equals it, that file is used as is.</li>
     <li><strong>Content address</strong>Otherwise the target is <code>runtime/configs/&lt;kind&gt;/&lt;name&gt;__&lt;sha12&gt;.yaml</code>: reused if it exists ("identical file exists"), written if not.</li>
     <li><strong>dryRun</strong>Only validates and computes the path. Used when an evaluation is created, so nothing is written before Start.</li>

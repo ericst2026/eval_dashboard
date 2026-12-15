@@ -402,7 +402,11 @@ npm --prefix server run db:restore -- ../runtime/backups/&lt;folder&gt; --files 
       <tr><td>Endpoint</td><td><code>completions</code>: every request type (LL, PPL, GEN, EXEC). <code>chat</code>: generation only.</td></tr>
       <tr><td>Base URLs</td><td>One per server replica, ending in <code>/v1</code>, e.g. <code>http://10.0.0.5:8000/v1</code>. Requests are spread over replicas.</td></tr>
       <tr><td>Served model name</td><td>The id the server reports at <code>GET /v1/models</code>.</td></tr>
-      <tr><td>Tokenizer</td><td>A local folder or a name found in eval_project's <code>data/tokenizers/</code>. Empty = looked up from the served model name.</td></tr>
+      <tr><td>Tokenizer</td><td>A local folder, or a model name (e.g. <code>Qwen/Qwen3-4B-Base</code>) looked up in the <b>Tokenizer path</b>. Empty = looked up from the served model name. Local-weights (hf) models use the tokenizer next to their weights unless a name is given.</td></tr>
+      <tr><td>Tokenizer path</td><td>The folder tokenizers are looked up in by name. Default and value of every registered model: <code>eval_project\data\tokenizers</code>.
+        A relative path starts at the folder that <b>contains</b> eval_project, so the same value works on Windows (<code>D:\cosmos\eval_project\data\tokenizers</code>) and in Docker.
+        The field shows which folder was found (<i>name → folder</i>) or why nothing was; a vLLM <i>completions</i> model whose tokenizer is not there cannot start.
+        It is a dashboard setting: the generated YAML gets the folder found as <code>tokenizer:</code>.</td></tr>
       <tr><td>Concurrent requests / replica</td><td>Parallel requests per server. Lower it if the server is overloaded.</td></tr>
       <tr><td>Timeout (s), Max retries</td><td>Per request.</td></tr>
       <tr><td>API key env var</td><td>The <i>name</i> of an environment variable holding the key. The key itself is never stored.</td></tr>

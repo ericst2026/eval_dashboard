@@ -12,15 +12,20 @@ import { CodeBlock, FitTable, JsonInput, PageTitle, useAction, useApi, Visibilit
 import { fromNow } from '../format.js';
 import { tk, useI18n } from '../i18n.jsx';
 
+/** Where tokenizers are looked up by name; relative = from the folder that contains eval_project (server: evalkitSchema.js). */
+const DEFAULT_TOKENIZER_PATH = 'eval_project\\data\\tokenizers';
+
 const TEMPLATES = {
   vllm: {
     name: 'my-model', backend: 'vllm', endpoint: 'completions', served_model_name: 'org/model', base_urls: ['http://127.0.0.1:8000/v1'],
     max_concurrent_per_replica: 16, timeout_s: 900, retry: { max_retries: 3 }, max_length: 32768, max_gen_toks: 2048,
     gen_kwargs: { temperature: 0.0 }, apply_chat_template: true, system_instruction: null, api_key_env: null,
+    tokenizer_path: DEFAULT_TOKENIZER_PATH,
   },
   hf: {
     name: 'my-local-model', backend: 'hf', model_path: '${DATA_DIR}/models/org/model', device: 'auto', dtype: 'auto', batch_size: 1,
     max_length: 4096, max_gen_toks: 1024, gen_kwargs: { temperature: 0.0 }, apply_chat_template: true, system_instruction: null,
+    tokenizer_path: DEFAULT_TOKENIZER_PATH,
   },
   dummy: { name: 'my-dummy', backend: 'dummy', max_gen_toks: 64 },
 };
@@ -49,7 +54,7 @@ function fromForm(v) {
   return cfg;
 }
 
-function ModelForm({ form, backend }) {
+function ModelForm({ form, backend, tokenizer }) {
   const { t } = useI18n();
   const section = (title, children) => ({ key: title, label: t(title), children, forceRender: true });
   return (
@@ -90,8 +95,14 @@ function ModelForm({ form, backend }) {
           <Row gutter={12}>
             <Col span={8}><Form.Item name="max_length" label={t('Context window (max_length)')}><InputNumber min={1} style={{ width: '100%' }} /></Form.Item></Col>
             <Col span={8}><Form.Item name="max_gen_toks" label="max_gen_toks"><InputNumber min={1} style={{ width: '100%' }} /></Form.Item></Col>
-            <Col span={8}><Form.Item name="tokenizer" label={t('Tokenizer')} tooltip={t('local folder or a model name found in data/tokenizers/; empty = looked up from served_model_name')}><Input /></Form.Item></Col>
+            <Col span={8}><Form.Item name="tokenizer" label={t('Tokenizer')} tooltip={t('local folder, or a model name looked up in the tokenizer path; empty = looked up from served_model_name')}><Input /></Form.Item></Col>
           </Row>
+          <Form.Item name="tokenizer_path" label={t('Tokenizer path')}
+            tooltip={t('folder the tokenizer is looked up in by name (dashboard setting; the YAML gets the folder found). Relative paths start at the folder that contains eval_project.')}
+            extra={tokenizer?.folder && (tokenizer.error ? <Typography.Text type="danger">{tokenizer.error}</Typography.Text>
+              : tokenizer.lookedUp && tokenizer.tokenizer ? t('{name} → {folder}', { name: tokenizer.lookedUp, folder: tokenizer.tokenizer })
+                : t('searched in {folder}', { folder: tokenizer.folder }))}>
+            <Input placeholder={DEFAULT_TOKENIZER_PATH} /></Form.Item>
           <Form.Item name="gen_kwargs" label={t('gen_kwargs (override the task YAMLs)')}><JsonInput placeholder='{"temperature": 0.0}' /></Form.Item>
           <Form.Item name="task_gen_kwargs" label="task_gen_kwargs ({glob: gen_kwargs})"><JsonInput placeholder='{"aime*": {"max_gen_toks": 32768}}' /></Form.Item>
         </>),
@@ -180,7 +191,7 @@ function ModelDrawer({ open, model, template, onClose, onSaved }) {
       )}
       <Row gutter={20}>
         <Col xs={24} lg={14}><fieldset disabled={readOnly} style={{ border: 0, margin: 0, padding: 0, minWidth: 0 }}>
-          <ModelForm form={form} backend={backend} /></fieldset></Col>
+          <ModelForm form={form} backend={backend} tokenizer={preview.tokenizer} /></fieldset></Col>
         <Col xs={24} lg={10}>
           <Typography.Title level={5}>{t('YAML that main.py will read')}</Typography.Title>
           {preview.errors?.length > 0 && <Alert type="warning" showIcon style={{ marginBottom: 8 }} message={t('Not valid for evalkit yet')}
