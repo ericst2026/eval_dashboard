@@ -41,6 +41,7 @@
     <a href="#backup">Backup and restore</a>
     <a href="#offline">Working offline</a>
     <a href="#launch-check">Launch checklist</a>
+    <a href="#launch-services" class="sub">Stopping and starting services</a>
     <a href="#setup-ubuntu" class="sub">Setup on Ubuntu</a>
     <a href="#config">Configuration (.env)</a>
     <a href="#running">Running &amp; debugging</a>
@@ -506,6 +507,8 @@ schtasks /Delete /TN "eval_dashboard backup" /F      # remove
   <p><code>--keep</code> only deletes backups of the same database name and never the <code>-pre-restore</code> safety backups.</p>
 
   <h3 id="backup-files">File-level copy (alternative)</h3>
+  <p>To copy the whole project folder (both databases, job folders, backups, tools), stop everything first with
+    <code>scripts\stop-services.ps1</code> and start it again with <code>scripts\start-services.ps1</code> (<a href="#launch-services">details</a>).</p>
   <p>Copying MongoDB's data folder also works, but <b>only with MongoDB stopped</b> and only back into the <b>same MongoDB version</b>:
     stop the dashboard and MongoDB (<code>scripts\stop-mongo.ps1</code>, <code>scripts/stop-mongo.sh</code>, <code>docker compose down</code>), copy
     <code>runtime/mongo/data</code> (Windows, 4.4), <code>data-linux</code> (Linux, 8.0) or <code>docker-data</code> (Docker, 8.0), start again.
@@ -633,12 +636,42 @@ npm run e2e                                                 # mock model: smoke 
   <h3 id="launch-start">Starting after a reboot</h3>
   <div class="table-wrap"><table>
     <tr><th>Installation</th><th>Start</th><th>Notes</th></tr>
-    <tr><td>Windows</td><td><code>scripts\start-mongo.ps1</code>, then <code>npm --prefix server start</code> (or <code>scripts\dev.ps1</code> for development)</td>
+    <tr><td>Windows</td><td><code>scripts\start-services.ps1</code> (MongoDB + server in the background, plus Docker; see below) — or by hand:
+      <code>scripts\start-mongo.ps1</code>, then <code>npm --prefix server start</code> (or <code>scripts\dev.ps1</code> for development)</td>
       <td>nothing starts by itself. To keep the server running after the terminal closes, start it as its own process:
       <code>Start-Process .tools\node\node.exe src/index.js -WorkingDirectory server -WindowStyle Hidden -RedirectStandardOutput runtime\logs\server.out.log -RedirectStandardError runtime\logs\server.err.log</code></td></tr>
     <tr><td>Ubuntu</td><td><code>scripts/start.sh</code></td><td>or the systemd unit in <a href="#setup-ubuntu">Setup on Ubuntu</a></td></tr>
     <tr><td>Docker</td><td>start Docker Desktop / the Docker service</td><td>the containers have <code>restart: unless-stopped</code> and come back by themselves</td></tr>
   </table></div>
+
+  <h3 id="launch-services">Stopping and starting all services</h3>
+  <p>Two scripts stop and start everything — the Windows server and MongoDB, and the Docker stack — for example around a file backup of the project
+    folder, a move, or an update:</p>
+  <pre><code class="lang-sh">powershell -ExecutionPolicy Bypass -File scripts\stop-services.ps1     # before copying the folder
+powershell -ExecutionPolicy Bypass -File scripts\start-services.ps1    # afterwards (or after a reboot)
+# add -NoDocker to leave the Docker stack alone</code></pre>
+  <div class="table-wrap"><table>
+    <tr><th>Script</th><th>What it does</th></tr>
+    <tr><td><code>stop-services.ps1</code></td><td>
+      1. refuses while an evaluation is running or queued, in either database (<code>-Force</code> stops anyway; the run ends as Error and can be resumed);
+      2. stops the process serving the dashboard port (<code>PORT</code> from <code>.env</code>, default 4000) — only if it is <code>src/index.js</code>;
+      3. shuts MongoDB down with its own shutdown command, so the files in <code>runtime/mongo/data</code> are consistent (<code>mongod.lock</code> is then empty);
+      4. <code>docker compose stop</code> — containers stopped, data and volumes kept; the Docker MongoDB shuts down cleanly too (<code>runtime/mongo/docker-data</code>).</td></tr>
+    <tr><td><code>start-services.ps1</code></td><td>
+      1. runtime warmup, then MongoDB 4.4 on 27017 (log <code>runtime/mongo/mongod.log</code>);
+      2. the dashboard as its own hidden process — it keeps running after the terminal closes; output in <code>runtime/logs/server.out.log</code> and
+      <code>server.err.log</code>; waits until <code>/api/health</code> answers;
+      3. <code>docker compose --env-file .env.docker up -d</code> and the health of port 4001 (<code>DASHBOARD_PORT</code>).
+      Services that are already running are left alone, so it is safe to run twice.</td></tr>
+  </table></div>
+  <p>After <code>stop-services.ps1</code>, ports 4001 and 27018 can still show as listening: that is Docker Desktop's relay (<code>wslrelay</code>,
+    <code>com.docker.backend</code>), with nothing behind it. Docker Desktop itself keeps running; quit it from the tray if wanted. Data that is <b>not</b> in the
+    project folder and therefore not in a copy of it: eval_project (sibling folder), and the Docker image and the <code>dashboard-runtime</code> volume (jobs run
+    inside Docker), which live in Docker's own storage — export the image with <code>scripts/docker-images.sh save</code> if needed.</p>
+  <div class="callout warn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3 2 20h20L12 3z"/><path d="M12 10v4M12 17h.01"/></svg>
+    <div><p>Docker Desktop on this PC sometimes stops answering (even for <code>docker compose up -d</code> with nothing to change). Both scripts give up on a
+      Docker step after 3 minutes and say so; then run <code>docker desktop restart</code> and the script again. Tested 2026-12-15: stop and start of the
+      Windows services (clean MongoDB shutdown), start with Docker; one Docker freeze during testing, fixed by a restart.</p></div></div>
 
   <h3 id="launch-record">Recorded check: 1 December 2026</h3>
   <p>Computer DESKTOP-M9GKBB0 (Windows 10, Microsoft Office 16 and WPS Office installed, Docker Desktop 29.7).</p>

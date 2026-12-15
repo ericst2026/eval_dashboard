@@ -1200,7 +1200,24 @@ restore with `mongorestore --drop --archive=... --gzip`. Schedule with Windows `
    if `docker ps` hangs: `docker desktop restart`.
 7. External: the analysis LLM and model servers must answer `curl <base url>/models`.
 
-After a reboot - Windows: `scripts\start-mongo.ps1`, then `npm --prefix server start` (nothing
+
+### Stopping and starting all services
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\stop-services.ps1    # before copying the folder (backup, move)
+powershell -ExecutionPolicy Bypass -File scripts\start-services.ps1   # afterwards / after a reboot
+# -NoDocker: Windows services only
+```
+
+`stop-services.ps1` refuses while an evaluation runs or is queued (`-Force` overrides), stops the
+dashboard process, shuts MongoDB down cleanly (consistent files in `runtime/mongo/data`) and runs
+`docker compose stop`. `start-services.ps1` starts MongoDB and the dashboard as background processes
+(logs in `runtime/logs/server.*.log`), then `docker compose up -d`; running services are left alone.
+Not in a copy of the project folder: eval_project, the Docker image and its runtime volume. If a
+Docker step hangs (Docker Desktop frozen), the scripts give up after 3 minutes: `docker desktop
+restart`, then run the script again.
+
+After a reboot - Windows: `scripts\start-services.ps1` (or `scripts\start-mongo.ps1`, then `npm --prefix server start`; nothing
 starts by itself); Ubuntu: `scripts/start.sh`; Docker: start Docker Desktop (containers restart).
 
 Recorded check 2026-12-01 (DESKTOP-M9GKBB0): offline check OK; 14/14 tests; server 4000 restarted

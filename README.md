@@ -84,6 +84,11 @@ scripts/start.sh    # http://localhost:4000
 Set `PYTHON` (eval_project's Python) and `EVAL_PROJECT` in `.env`. Moving data from Windows:
 `npm --prefix server run db:export` / `db:import` (see the developer guide, "Setup on Ubuntu").
 
+### Stop / start everything
+
+`scripts\stop-services.ps1` (e.g. before copying the folder for a backup) and `scripts\start-services.ps1`
+(background MongoDB + server, plus the Docker stack); details: developer guide, "Stopping and starting all services".
+
 ### Launch checklist
 
 On a new or moved computer: `node scripts/offline-check.mjs`, `npm --prefix server test`, an end-to-end

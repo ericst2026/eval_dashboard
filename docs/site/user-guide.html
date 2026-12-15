@@ -179,8 +179,10 @@ npm --prefix server run db:restore -- ../runtime/backups/&lt;folder&gt; --files 
   <p>Docker, schedules, moving to another machine: <a href="developer-guide.html#backup">developer guide → Backup and restore</a>.</p>
 
   <h3 id="start-reboot">After a reboot, and is everything ready?</h3>
-  <p>Nothing starts by itself on Windows: run <code>scripts\start-mongo.ps1</code> and then <code>npm --prefix server start</code> (or <code>scripts\dev.ps1</code>).
-    With Docker, starting Docker Desktop is enough. Check <a href="http://localhost:4000/api/health">/api/health</a>: it must show
+  <p>Nothing starts by itself on Windows: run <code>powershell -ExecutionPolicy Bypass -File scripts\start-services.ps1</code> — it starts MongoDB and the
+    dashboard in the background (they keep running when the window closes) and the Docker stack. To stop everything, for example before copying the
+    project folder for a backup, run <code>scripts\stop-services.ps1</code>; it refuses while an evaluation is running. With Docker alone, starting Docker
+    Desktop is enough. Check <a href="http://localhost:4000/api/health">/api/health</a>: it must show
     <code>{"ok":true,"mongo":true}</code>.</p>
   <p>After moving to another computer or updating the software, follow the
     <a href="developer-guide.html#launch-check">launch checklist</a> in the developer guide: offline self-check, tests, a test evaluation on a copy of the
