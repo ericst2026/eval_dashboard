@@ -700,7 +700,7 @@ And it can write a training report. The dashboard first builds a factual summary
 
 Published scores come from thirty-eight model-card and technical-report tables and two leaderboards. Each published benchmark column is mapped to our own suite entries, with the setting recorded — five-shot, chain of thought, pass at one.
 
-Compare with mine takes one of your evaluations. For each of its benchmarks you see your rank among all published models that report that benchmark, and an average rank over models that cover at least half of your benchmarks. A small field — few published models — is flagged, because rank one of three means little.
+Compare with mine takes one of your evaluations. For each of its benchmarks you see your rank among all published models that report that benchmark, and an average rank over the models that cover all of your benchmarks, so scores and ranks always agree. A small field — few published models — is flagged, because rank one of three means little.
 
 The caveat is printed on the page and I'll repeat it: published numbers are self-reported, with different prompts, shot counts and decoding. Use the rank as an orientation; for a decision, run the competitor yourself with identical settings.`,
     transition: "One more method: what to do when a number looks wrong." });

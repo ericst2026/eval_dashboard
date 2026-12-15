@@ -1404,10 +1404,12 @@ npm --prefix server start        # API + client/dist + /docs on :4000</code></pr
     <code>nSessions</code> / <code>nModels</code>), <code>sourceInfo</code> (for explicitly chosen sources: their benchmarks and what an evaluation needs) and
     model metadata. The page (<code>pages/ReferenceStandings.jsx</code>) then:</p>
   <ol>
-    <li>groups sessions by <code>uses</code> (one row per benchmark of <i>your</i> evaluation) and pools their published models, keeping one score per
-      model (non-leaderboard sources first);</li>
-    <li>ranks fairly: a published model is ahead when its score exceeds <b>your value by its own source's formula</b> (<code>oursS</code>);</li>
-    <li>applies the size / kind / family filters, then computes the Average (models with ≥ half of the rows, compared on the same rows);</li>
+    <li>groups sessions by <code>uses</code> <i>and</i> your value (one row per benchmark of <i>your</i> evaluation, split when sources compute your
+      score differently, flagged <code>formula</code>) and pools their published models, keeping one score per model (non-leaderboard sources first);</li>
+    <li>ranks against the one value of yours in the row: rank = models scoring higher + 1, i.e. your place in the sorted list;</li>
+    <li>applies the size / kind / family filters, then computes the Average over models that have <b>every</b> benchmark (a split benchmark through
+      its biggest row), so the averages cover the same benchmarks as yours; <code>partial</code> counts the models left out. Invariant: in every
+      ranking, all rows above you score higher and none below does.</li>
     <li>flags rankings with fewer than <code>SMALL_FIELD</code> (10) published models.</li>
   </ol>
   <p>Leaderboard v2 definitions were checked against its detailed result files: IFEval = mean of prompt- and instruction-level strict accuracy; BBH and MuSR =

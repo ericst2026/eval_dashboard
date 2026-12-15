@@ -650,10 +650,13 @@ shows them. Names are unique per category (`{category, name}` index). The former
   `POST /api/references/import {kind: 'evalplus'}`.
 * `evaluationStandings(ev, {sources})` (`GET /api/references/standings`): sessions =
   (source, benchmark) with `refs`, `ours` (incl. `uses`), plus `entries`, `sources`, `sourceInfo`,
-  model metadata. `pages/ReferenceStandings.jsx` groups sessions by `uses` (one row per benchmark of
-  your evaluation), pools models (one score per model, non-leaderboard sources first), ranks against
-  your value by each source's formula (`oursS`), applies filters, computes the Average and flags
-  rankings with fewer than 10 published models.
+  model metadata. `pages/ReferenceStandings.jsx` groups sessions by `uses` and your value (one row
+  per benchmark of your evaluation, split when sources compute your score differently), pools models
+  (one score per model, non-leaderboard sources first), ranks against the row's single value of yours
+  (rank = models scoring higher + 1), applies filters, computes the Average over models with **every**
+  benchmark (`partial` counts the rest) and flags rankings with fewer than 10 published models.
+  Invariant: in every ranking all rows above you score higher and none below does. The server's
+  `aggregate` follows the same rule.
 
 ## 11d. Dataset inventory
 

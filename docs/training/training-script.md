@@ -1,6 +1,6 @@
 # Training script — eval_project and eval_dashboard
 
-Spoken commentary for the training deck `eval-training.pptx` (users and developers): 17 slides, planned length **28:15** (about 2,996 words of commentary, ≈ 150 words per minute). The text below is identical to the speaker notes in the deck. For every slide: number and title, planned time and start time, what to say, and the transition to the next slide. Details behind every slide are in the user guide and developer guide (`/docs`).
+Spoken commentary for the training deck `eval-training.pptx` (users and developers): 17 slides, planned length **28:15** (about 3,003 words of commentary, ≈ 150 words per minute). The text below is identical to the speaker notes in the deck. For every slide: number and title, planned time and start time, what to say, and the transition to the next slide. Details behind every slide are in the user guide and developer guide (`/docs`).
 
 ## Timing overview
 
@@ -219,7 +219,7 @@ The Reference section answers: where does our model stand against what others pu
 
 The dashboard holds published scores from 33 tables — model cards and technical reports of Qwen, Llama, Gemma, DeepSeek, Mistral, Phi and others — plus the Open LLM Leaderboard and the EvalPlus code leaderboard. Together about seven hundred models. Each published benchmark is mapped to our own benchmark entries, so they can be lined up.
 
-Compare with mine: choose one of your evaluations. For every benchmark in it, you see your score and your rank among all published models that report that benchmark, and an overall average rank that only counts models covering at least half of your benchmarks. Reference models has a page per model with its dossier — organisation, release date, architecture, training data — and similar models.
+Compare with mine: choose one of your evaluations. For every benchmark in it, you see your score and your rank among all published models that report that benchmark, and an overall average rank among the models that cover all of your benchmarks, so a higher average always means a higher place. Reference models has a page per model with its dossier — organisation, release date, architecture, training data — and similar models.
 
 One caution, and please take it seriously: published numbers come from different settings — different few-shot counts, prompts, chain-of-thought, sometimes tools. The page shows the setting and warns when a field is small, but treat the rank as an indication, not a proof. For a decision, run the competitor yourself under identical settings.
 

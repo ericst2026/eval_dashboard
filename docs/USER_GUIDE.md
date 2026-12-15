@@ -792,10 +792,13 @@ Docker database). Only published-score tables are updated.
 * **Published scores** - one source as a heat-shaded table; select rows to compare.
 * **Compare with mine** - pick **one** completed evaluation; the left list has **your benchmarks**
   (its suite entries), each ranked against **every** published model that has it, pooled across
-  sources (blue tags; a model published twice counts once, its own report first). Each published
-  score is compared with your score computed the way its source does; rankings with fewer than 10
-  published models are flagged. **Average** (first row) ranks models that have at least half of your
-  benchmarks, on the same benchmarks. Filters: source (default **All sources**; any single source can
+  sources (blue tags; a model published twice counts once, its own report first). Your score is
+  computed the way those sources compute it; a source whose formula gives you a different score
+  (e.g. MMLU in Leaderboard v1) gets a row of its own, so every ranking holds exactly the score shown
+  for you and the rank is your place in the list sorted by score. Rankings with fewer than 10
+  published models are flagged. **Average** (first row) ranks the models that have **all** of your
+  benchmarks in view; models with only some of them are left out of it (the chart says how many) and
+  stay ranked in the benchmark rows. Filters: source (default **All sources**; any single source can
   be picked), size, base / instruct, families. Benchmarks no source covers are listed greyed.
 * **Sources** - where the numbers come from and how each benchmark maps to your results; administrators
   import / refresh leaderboards (Open LLM v1 / v2, EvalPlus) and upload tables (YAML, JSON or CSV).
@@ -893,7 +896,7 @@ rank 8 / 13; GSM8K 87.7 rank 7 / 13.
 |---|---|
 | "None of the benchmarks ... has published scores" | no source maps its benchmarks; run a report / leaderboard suite or ask an admin for a mapping |
 | A benchmark I ran is missing | no mapping, a part is missing, you removed its results, or the filter left no model |
-| No Average row | no published model has half of the benchmarks; pick one source or widen the filter |
+| No Average row | no published model has all of the benchmarks in view; pick one source or widen the filter |
 | My number differs from the Results tab | the source's formula (metric, filter, plain vs weighted mean, several tasks) |
 | Is rank 7 really worse than rank 6? | not if the gap is smaller than your 95% interval (hover your bar) |
 | Ties | ranked in your favour (only strictly higher scores are ahead) |

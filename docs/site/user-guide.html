@@ -1175,17 +1175,19 @@ metadata: {version: 1.0}</code></pre></div>
     <li><b>Pooled across sources:</b> MMLU from Leaderboard v1, the Qwen3 report and several model cards forms <b>one</b> ranking. A model published by
       several sources counts once (its own report or card first, leaderboards second); the ranking table's <b>Source</b> column and the tooltips say
       which source each number comes from and with which setting.</li>
-    <li><b>Fair per model:</b> each published score is compared with <b>your score computed the way that source computes it</b> (e.g. Leaderboard v1
-      MMLU = plain mean of the 57 subjects), so the rank and the <i>Yours − model</i> gap are like for like. The score shown for you is your
-      evaluation's own headline.</li>
+    <li><b>One score of yours per ranking:</b> your score is computed <b>the way the sources of that row compute it</b> (e.g. Leaderboard v1
+      MMLU = plain mean of the 57 subjects). Sources whose formula gives you a different score get a row of their own (marked <i>one ranking per
+      formula</i>), so the score shown for you is exactly the one every model in that ranking is compared with: the rank is your place in the list
+      sorted by score, and the <i>Yours − model</i> gap is like for like.</li>
     <li><b>Small fields are flagged:</b> a rank among fewer than 10 published models gets a warning icon and an explanation listing those models — a
       first place among four is not a first place overall.</li>
   </ul>
-  <p>The first row, <b>Average</b>, appears when at least one published model has <b>half or more</b> of your benchmarks:</p>
+  <p>The first row, <b>Average</b>, appears when at least one published model has <b>all</b> of your benchmarks in view:</p>
   <ul>
-    <li>each such model's average over the benchmarks it has;</li>
-    <li>your rank is decided <b>fairly</b>: against each model, your average over <b>the same</b> benchmarks (the <i>Yours − model</i> column);</li>
-    <li>models without every benchmark have paler bars, and the <i>Benchmarks</i> column shows how many they have (e.g. <i>6 / 8</i>).</li>
+    <li>only those models are ranked, each by its average over the same benchmarks as your average, so a higher average always means a higher
+      place (no model with a longer bar is listed below you);</li>
+    <li>models with only some of the benchmarks are left out of the average (the chart says how many) and stay ranked in the benchmark rows;</li>
+    <li>a benchmark split by formula counts once, through its ranking with the most published models.</li>
   </ul>
   <p>The <b>Published source</b> selector defaults to <b>All sources</b>; pick one source to rank against that publication alone.</p>
 
@@ -1261,7 +1263,7 @@ metadata: {version: 1.0}</code></pre></div>
       leaderboard (Sources lists the suite next to each source), or ask an administrator to add a mapping.</td></tr>
     <tr><td>A benchmark I ran is missing</td><td>Its source has no mapping for it, one of its parts is missing in your evaluation, you
       <a href="#results-remove">removed its results</a>, or the size / kind filter left no published model for it.</td></tr>
-    <tr><td>There is no Average row</td><td>No published model has at least half of the benchmarks in view. Pick a single source instead of
+    <tr><td>There is no Average row</td><td>No published model has all of the benchmarks in view. Pick a single source instead of
       <b>All sources</b>, or widen the size / kind filter.</td></tr>
     <tr><td>My number differs from the Results tab</td><td>The source's formula can differ from the evaluation's headline (another metric or filter, a plain
       instead of weighted mean, several tasks averaged).</td></tr>

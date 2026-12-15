@@ -1,6 +1,6 @@
 # Lecture script (v2) — eval_project and eval_dashboard
 
-Spoken commentary for the lecture deck `eval-projects-lecture-v2.pptx`: 56 slides, planned length **66:33** (about 7,645 words of commentary, ≈ 150 words per minute). The text below is identical to the speaker notes in the deck. For every slide: number and title, planned time and start time, what to say, and the transition to the next slide. State-of-the-art numbers come from `build/sota.json` (published model cards, technical reports and the EvalPlus leaderboard, as collected in eval_dashboard).
+Spoken commentary for the lecture deck `eval-projects-lecture-v2.pptx`: 56 slides, planned length **66:33** (about 7,650 words of commentary, ≈ 150 words per minute). The text below is identical to the speaker notes in the deck. For every slide: number and title, planned time and start time, what to say, and the transition to the next slide. State-of-the-art numbers come from `build/sota.json` (published model cards, technical reports and the EvalPlus leaderboard, as collected in eval_dashboard).
 
 ## Timing overview
 
@@ -420,7 +420,7 @@ The Reference section places our results among published ones.
 
 Published scores come from thirty-eight model-card and technical-report tables and two leaderboards. Each published benchmark column is mapped to our own suite entries, with the setting recorded — five-shot, chain of thought, pass at one.
 
-Compare with mine takes one of your evaluations. For each of its benchmarks you see your rank among all published models that report that benchmark, and an average rank over models that cover at least half of your benchmarks. A small field — few published models — is flagged, because rank one of three means little.
+Compare with mine takes one of your evaluations. For each of its benchmarks you see your rank among all published models that report that benchmark, and an average rank over the models that cover all of your benchmarks, so scores and ranks always agree. A small field — few published models — is flagged, because rank one of three means little.
 
 The caveat is printed on the page and I'll repeat it: published numbers are self-reported, with different prompts, shot counts and decoding. Use the rank as an orientation; for a decision, run the competitor yourself with identical settings.
 

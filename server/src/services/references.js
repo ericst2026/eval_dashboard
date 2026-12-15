@@ -572,9 +572,9 @@ export async function compareWithReferences({ evaluations, models = [], sources 
  *
  * A "session" is one published benchmark of one source (e.g. GSM8K in the Qwen3 report) that the
  * evaluation can be scored on (its `evalkit` mapping). For each session: your score and every
- * reference model that has it, ranked. The aggregate covers the reference models that have at
- * least half of the sessions in scope: each one's average over the sessions it has, your average
- * over THE SAME sessions (so the comparison is fair) and the rank that follows.
+ * reference model that has it, ranked. The aggregate covers the reference models that have ALL
+ * sessions in scope (`partial` counts the others): their averages and yours span the same sessions,
+ * so the rank is your place in the list sorted by average.
  *
  * @param ev        the evaluation (lean document)
  * @param sources   limit to these source keys; empty = all sources the evaluation matches
@@ -633,25 +633,23 @@ export async function evaluationStandings(ev, { sources = [] } = {}) {
   }).filter((x) => x.refs.length);
   out.sessions = sessions;
 
-  // aggregate: reference models with >= 50 % of the sessions
-  const need = Math.ceil(sessions.length / 2);
+  // aggregate: the reference models that have EVERY session, so each average covers the same sessions
+  // as yours and the rank is your place in the list sorted by average (no score/rank contradiction)
   const per = new Map();
   for (const s of sessions) {
     for (const r of s.refs) {
       if (!per.has(r.model)) per.set(r.model, []);
-      per.get(r.model).push({ key: s.key, value: r.value, ours: s.ours.value });
+      per.get(r.model).push(r.value);
     }
   }
   const avg = (xs) => xs.reduce((a, b) => a + b, 0) / xs.length;
-  const rows = [...per.entries()].filter(([, xs]) => sessions.length && xs.length >= need).map(([model, xs]) => {
-    const value = avg(xs.map((x) => x.value));
-    const oursSame = avg(xs.map((x) => x.ours));
-    return { model, n: xs.length, value, oursSame, delta: oursSame - value, complete: xs.length === sessions.length };
-  }).sort((a, b) => b.value - a.value);
-  const ahead = rows.filter((r) => r.value > r.oursSame).length;
+  const ours = sessions.length ? avg(sessions.map((s) => s.ours.value)) : null;
+  const rows = [...per.entries()].filter(([, xs]) => sessions.length && xs.length === sessions.length)
+    .map(([model, xs]) => { const value = avg(xs); return { model, value, delta: ours - value }; })
+    .sort((a, b) => b.value - a.value);
   out.aggregate = {
-    nSessions: sessions.length, need, ours: sessions.length ? avg(sessions.map((s) => s.ours.value)) : null,
-    rows, rank: ahead + 1, of: rows.length + 1,
+    nSessions: sessions.length, ours, rows, rank: rows.filter((r) => r.value > ours).length + 1, of: rows.length + 1,
+    partial: per.size - rows.length,
   };
   const names = [...new Set([...per.keys()])];
   const meta = await listReferenceModels({ names });

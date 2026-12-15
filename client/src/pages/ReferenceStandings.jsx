@@ -3,8 +3,9 @@
  *
  * Pick an evaluation; every published benchmark it can be scored on (a "session": one benchmark of
  * one source, e.g. GSM8K in the Qwen3 report) is listed with your rank. Select a session to see the
- * ranking as a horizontal bar chart and a table. "Average" ranks the reference models that have at
- * least half of the sessions in view, each against your average over the SAME sessions.
+ * ranking as a horizontal bar chart and a table. "Average" ranks the reference models that have ALL
+ * benchmarks in view. Every ranking holds exactly one score of yours (the one shown), so the rank is
+ * always your place in the list sorted by score.
  * Data: GET /api/references/standings (server/src/services/references.js evaluationStandings).
  */
 import { useEffect, useMemo, useState } from 'react';
@@ -72,17 +73,19 @@ export default function ReferenceStandingsPage({ params, setParam }) {
   }, [meta, sizeMode, range, kind, families, guess]);
 
   // One row per benchmark of YOUR evaluation (the suite entries a published number is computed from).
-  // Every published result for it - whatever source - joins one ranking. A model published by several
-  // sources counts once (its own report / card first, then leaderboards). Each published score is compared
-  // with your score computed the way ITS source computes it (`oursS`), so the rank is fair per model.
+  // Every published result for it joins one ranking, from whatever source, as long as that source computes
+  // your score the same way. A source whose formula gives you a different score (e.g. MMLU in LB v1 vs. the
+  // model cards) gets a row of its own, so each ranking holds one score of yours, the one shown, and the
+  // rank is simply your place in that sorted list. A model published by several sources counts once per
+  // ranking (its own report / card first, then leaderboards).
   const sourceKind = useMemo(() => new Map((probe.data?.sources || []).map((x) => [x.key, x.kind])), [probe.data]);
   const sessions = useMemo(() => {
-    const own = new Map((data?.entries || []).map((e) => [e.entry, e]));
     const groups = new Map();
     for (const s of data?.sessions || []) {
       const uses = s.ours.uses?.length ? s.ours.uses : [s.label];
-      const key = uses.join('+');
-      if (!groups.has(key)) groups.set(key, { key, uses, label: uses.join(' + '), parts: [], refs: new Map() });
+      const bench = uses.join('+');
+      const key = `${bench}#${s.ours.value.toFixed(4)}`;
+      if (!groups.has(key)) groups.set(key, { key, bench, uses, label: uses.join(' + '), parts: [], refs: new Map() });
       const g = groups.get(key);
       g.parts.push(s);
       for (const r of s.refs) {
@@ -90,21 +93,24 @@ export default function ReferenceStandingsPage({ params, setParam }) {
         const id = sameModel(r.model);
         const prev = g.refs.get(id);
         const pri = (x) => (sourceKind.get(x.source) === 'leaderboard' ? 1 : 0);
-        const cand = { model: r.model, value: r.value, source: s.source, setting: s.setting, published: s.label, oursS: s.ours.value };
+        const cand = { model: r.model, value: r.value, source: s.source, setting: s.setting, published: s.label };
         if (!prev || pri(cand) < pri(prev)) g.refs.set(id, cand);
       }
     }
-    return [...groups.values()].map((g) => {
+    const out = [...groups.values()].map((g) => {
       const refs = [...g.refs.values()].sort((a, b) => b.value - a.value);
       const big = [...g.parts].sort((a, b) => b.refs.length - a.refs.length)[0];
-      const single = g.uses.length === 1 ? own.get(g.uses[0]) : null;
-      // the score shown for you: the evaluation's own headline for a single benchmark, else the biggest source's formula
-      const shownValue = isNum(single?.value) ? single.value : big.ours.value;
-      const rank = refs.filter((r) => r.value > r.oursS).length + 1;
+      // every part of the group computes the same score for you: compare with it, show it
+      const rank = refs.filter((r) => r.value > big.ours.value).length + 1;
       const sources = [...new Set(g.parts.map((x) => x.source))];
-      return { key: g.key, label: g.label, uses: g.uses, parts: g.parts, sources, refs, rank, of: refs.length + 1,
-        ours: { ...big.ours, value: shownValue }, published: [...new Set(g.parts.map((x) => x.label))] };
-    }).filter((g) => g.refs.length).sort((a, b) => a.label.localeCompare(b.label));
+      return { key: g.key, bench: g.bench, label: g.label, uses: g.uses, parts: g.parts, sources, refs, rank, of: refs.length + 1,
+        ours: big.ours, published: [...new Set(g.parts.map((x) => x.label))] };
+    }).filter((g) => g.refs.length).sort((a, b) => a.label.localeCompare(b.label) || b.refs.length - a.refs.length);
+    // a benchmark split by formula: mark its rows so the list says why it appears twice
+    const perBench = new Map();
+    for (const s of out) perBench.set(s.bench, (perBench.get(s.bench) || 0) + 1);
+    for (const s of out) s.formula = perBench.get(s.bench) > 1;
+    return out;
   }, [data, keep, sourceKind]);
   // benchmarks of your evaluation that no published source covers
   const uncovered = useMemo(() => {
@@ -112,21 +118,23 @@ export default function ReferenceStandingsPage({ params, setParam }) {
     return (data?.entries || []).filter((e) => !used.has(e.entry)).sort((a, b) => a.entry.localeCompare(b.entry));
   }, [data]);
 
-  // average over the sessions in view, for models with >= 50 % of them; yours over the same sessions
+  // Average over the benchmarks in view, for the models that have ALL of them: every average then covers the
+  // same benchmarks as yours, so the ranking is a plain sort and your place in it is your rank. A benchmark
+  // split by formula counts once, through its ranking with the most published models.
   const aggregate = useMemo(() => {
     if (!sessions.length) return null;
-    const need = Math.ceil(sessions.length / 2);
+    const primary = new Map();
+    for (const s of sessions) if (!primary.has(s.bench) || s.refs.length > primary.get(s.bench).refs.length) primary.set(s.bench, s);
+    const used = [...primary.values()];
     const per = new Map();
-    for (const s of sessions) for (const r of s.refs) (per.get(r.model) || per.set(r.model, []).get(r.model)).push({ v: r.value, o: r.oursS });
+    for (const s of used) for (const r of s.refs) (per.get(r.model) || per.set(r.model, []).get(r.model)).push(r.value);
     const avg = (xs) => xs.reduce((a, b) => a + b, 0) / xs.length;
-    const rows = [...per.entries()].filter(([, xs]) => xs.length >= need).map(([model, xs]) => {
-      const value = avg(xs.map((x) => x.v));
-      const oursSame = avg(xs.map((x) => x.o));
-      return { model, n: xs.length, value, oursSame, delta: oursSame - value };
-    }).sort((a, b) => b.value - a.value);
-    const ours = avg(sessions.map((s) => s.ours.value));
-    const rank = rows.filter((r) => r.value > r.oursSame).length + 1;
-    return { need, n: sessions.length, rows, ours, rank, of: rows.length + 1 };
+    const ours = avg(used.map((s) => s.ours.value));
+    const rows = [...per.entries()].filter(([, xs]) => xs.length === used.length)
+      .map(([model, xs]) => { const value = avg(xs); return { model, value, delta: ours - value }; })
+      .sort((a, b) => b.value - a.value);
+    const rank = rows.filter((r) => r.value > ours).length + 1;
+    return { n: used.length, rows, ours, rank, of: rows.length + 1, partial: per.size - rows.length };
   }, [sessions]);
 
   const hasAvg = aggregate && aggregate.rows.length > 0;
@@ -139,17 +147,16 @@ export default function ReferenceStandingsPage({ params, setParam }) {
   const evInfo = data?.evaluation;
   const myLabel = evInfo ? `◆ ${evInfo.name}` : t('your evaluation');
 
-  // the ranking shown in the chart and table: [{model, value, mine?, n?, oursSame?, delta?}]
+  // the ranking shown in the chart and table: [{model, value, mine?, delta?, source?}]
   const ranking = useMemo(() => {
     if (current === AVG && aggregate) {
       const rows = aggregate.rows.map((r) => ({ ...r }));
-      const mine = { model: ME, value: aggregate.ours, mine: true, n: aggregate.n };
-      // your position is decided fairly (same sessions per model), so insert by rank, not by bar length
-      rows.splice(aggregate.rank - 1, 0, mine);
+      // rows are sorted by average and every average covers your benchmarks: you go right after the higher ones
+      rows.splice(aggregate.rank - 1, 0, { model: ME, value: aggregate.ours, mine: true });
       return rows;
     }
     if (!sel) return [];
-    const rows = sel.refs.map((r) => ({ model: r.model, value: r.value, delta: r.oursS - r.value, source: r.source, setting: r.setting, published: r.published, oursS: r.oursS }));
+    const rows = sel.refs.map((r) => ({ model: r.model, value: r.value, delta: sel.ours.value - r.value, source: r.source, setting: r.setting, published: r.published }));
     rows.splice(sel.rank - 1, 0, { model: ME, value: sel.ours.value, mine: true, ci: sel.ours });
     return rows;
   }, [current, aggregate, sel]);
@@ -171,8 +178,7 @@ export default function ReferenceStandingsPage({ params, setParam }) {
       const m = meta[r.model];
       const lines = [`<b>#${r.pos} ${nameOf(r)}</b>`, `${current === AVG ? t('average') : t('score')}: <b>${fmt(r.value)}</b>`];
       if (m) lines.push(`${m.family || ''} · ${sizeLabel(m)} · ${m.kind || ''}`);
-      if (current === AVG && !r.mine) lines.push(t('{n} of {total} benchmarks · yours on the same: {ours}', { n: r.n, total: aggregate.n, ours: fmt(r.oursSame) }));
-      if (current !== AVG && !r.mine) lines.push(`${titleOf(r.source)}${r.setting ? ` · ${r.setting}` : ''}`, t('yours by this source\'s formula: {v}', { v: fmt(r.oursS) }));
+      if (current !== AVG && !r.mine) lines.push(`${titleOf(r.source)}${r.setting ? ` · ${r.setting}` : ''}`);
       if (r.mine && r.ci && isNum(r.ci.ci95_low)) lines.push(`95%: ${fmt(r.ci.ci95_low)} – ${fmt(r.ci.ci95_high)}`);
       return lines.join('<br/>');
     } },
@@ -182,7 +188,6 @@ export default function ReferenceStandingsPage({ params, setParam }) {
       type: 'bar', barMaxWidth: 14,
       data: shown.map((r) => ({ value: r.value, itemStyle: {
         color: r.mine ? tokens.series[0] : highlight.includes(r.model) ? tokens.series[1] : tokens.muted,
-        opacity: current === AVG && !r.mine && r.n < aggregate.n ? 0.55 : 1,
         borderRadius: [0, 4, 4, 0],
       } })),
       label: { show: true, position: 'right', color: tokens.textSecondary, fontSize: 11, formatter: (p) => fmt(p.value) },
@@ -204,10 +209,8 @@ export default function ReferenceStandingsPage({ params, setParam }) {
     { title: t('Kind'), width: 90, responsive: ['lg'], render: (_, r) => (r.mine ? '' : meta[r.model]?.kind) },
     ...(current !== AVG ? [{ title: t('Source'), width: 130, responsive: ['xl'], render: (_, r) => (r.mine ? '' : (
       <Tooltip title={`${titleOf(r.source)}${r.setting ? ` · ${r.setting}` : ''}`}><Tag color="geekblue" style={{ marginInlineEnd: 0 }}>{shortTitle(r.source)}</Tag></Tooltip>)) }] : []),
-    ...(current === AVG ? [{ title: <Tooltip title={t('benchmarks this model has, of those in view')}>{t('Benchmarks')}</Tooltip>, width: 110, align: 'right',
-      render: (_, r) => (r.mine ? aggregate.n : `${r.n} / ${aggregate.n}`) }] : []),
     { title: current === AVG ? t('Average') : t('Score'), width: 90, align: 'right', render: (_, r) => <b className="tabular">{fmt(r.value)}</b> },
-    { title: <Tooltip title={current === AVG ? t('your average over the same benchmarks minus this model\'s average') : t('your score minus this model\'s score')}>{t('Yours − model')}</Tooltip>,
+    { title: <Tooltip title={current === AVG ? t('your average minus this model\'s average') : t('your score minus this model\'s score')}>{t('Yours − model')}</Tooltip>,
       width: 120, align: 'right', render: (_, r) => (r.mine || !isNum(r.delta) ? '' : (
         <Typography.Text type={r.delta > 0 ? 'success' : r.delta < 0 ? 'danger' : 'secondary'}>{r.delta >= 0 ? '+' : ''}{fmt(r.delta)}</Typography.Text>)) },
   ];
@@ -215,7 +218,7 @@ export default function ReferenceStandingsPage({ params, setParam }) {
   const sessionColumns = [
     { title: t('Benchmark'), render: (_, s) => (s.key === AVG
       ? <Space direction="vertical" size={0}><b>{t('Average')}</b><Typography.Text type="secondary" style={{ fontSize: 11 }}>
-        {t('models with at least {need} of {n} benchmarks', { need: aggregate.need, n: aggregate.n })}</Typography.Text></Space>
+        {t('models with all {n} benchmarks', { n: aggregate.n })}</Typography.Text></Space>
       : s.uncovered
         ? <Space direction="vertical" size={0}><Typography.Text type="secondary" strong>{s.entry}</Typography.Text>
           <Typography.Text type="secondary" style={{ fontSize: 11 }}>{t('no published scores for this benchmark')}</Typography.Text></Space>
@@ -225,7 +228,8 @@ export default function ReferenceStandingsPage({ params, setParam }) {
             {s.sources.slice(0, 3).map((k) => <Tooltip key={k} title={titleOf(k)}><Tag color="geekblue" style={{ marginInlineEnd: 0, fontSize: 11 }}>{shortTitle(k)}</Tag></Tooltip>)}
             {s.sources.length > 3 && <Tooltip title={s.sources.slice(3).map(titleOf).join(', ')}><Tag style={{ marginInlineEnd: 0, fontSize: 11 }}>+{s.sources.length - 3}</Tag></Tooltip>}
           </Space>
-          <Typography.Text type="secondary" style={{ fontSize: 11 }}>{t('published as {names}', { names: s.published.join(', ') })}</Typography.Text></Space>) },
+          <Typography.Text type="secondary" style={{ fontSize: 11 }}>{t('published as {names}', { names: s.published.join(', ') })}</Typography.Text>
+          {s.formula && <Typography.Text type="secondary" style={{ fontSize: 11 }}>{t('these sources compute this benchmark differently, so your score differs: one ranking per formula')}</Typography.Text>}</Space>) },
     { title: t('Yours'), width: 70, align: 'right', render: (_, s) => <span className="tabular">{fmt(s.key === AVG ? aggregate.ours : s.uncovered ? s.value : s.ours.value)}</span> },
     { title: t('Rank'), width: 86, align: 'right', render: (_, s) => {
       if (s.uncovered) return <Typography.Text type="secondary">–</Typography.Text>;
@@ -316,12 +320,12 @@ export default function ReferenceStandingsPage({ params, setParam }) {
             <Card size="small" title={t('Your benchmarks ({n})', { n: sessions.length + uncovered.length })}
               extra={<Typography.Text type="secondary" style={{ fontSize: 12 }}>{t('click to switch')}</Typography.Text>}>
               <Typography.Paragraph type="secondary" style={{ fontSize: 12 }}>
-                {t('Each row is a benchmark of your evaluation, ranked against every published model that has it in the sources in view (blue tags). Settings can differ between sources; each published score is compared with your score computed the way its source does.')}</Typography.Paragraph>
+                {t('Each row is a benchmark of your evaluation, ranked against every published model that has it in the sources in view (blue tags). Your score is computed the way those sources compute it; a source that computes it differently gets a row of its own.')}</Typography.Paragraph>
               <Table size="small" rowKey="key" pagination={false} dataSource={sessionRows} columns={sessionColumns}
                 onRow={(s) => (s.uncovered ? {} : { onClick: () => setSession(s.key), style: { cursor: 'pointer' } })}
                 rowClassName={(s) => (s.key === current ? 'ant-table-row-selected' : '')} />
               {!hasAvg && sessions.length > 1 && <Typography.Paragraph type="secondary" style={{ fontSize: 12, marginTop: 8, marginBottom: 0 }}>
-                {t('No reference model has at least half of these benchmarks, so there is no average ranking.')}</Typography.Paragraph>}
+                {t('No reference model has all of these benchmarks, so there is no average ranking.')}</Typography.Paragraph>}
             </Card>
           </Col>
           <Col xs={24} xl={16}>
@@ -329,7 +333,7 @@ export default function ReferenceStandingsPage({ params, setParam }) {
               {statOf && statOf.of - 1 < SMALL_FIELD && (
                 <Alert type="warning" showIcon message={t('Small field: only {n} published models in this ranking', { n: statOf.of - 1 })}
                   description={current === AVG
-                    ? t('Only {n} published models have at least half of these benchmarks. The rank compares you with them alone, not with all models of this size.', { n: statOf.of - 1 })
+                    ? t('Only {n} published models have all of these benchmarks. The rank compares you with them alone, not with all models of this size.', { n: statOf.of - 1 })
                     : t('Only these published models have {benchmark} in the dashboard: {models}. A top rank here is not a top rank overall; import more sources on Reference → Sources.',
                       { benchmark: sel.label, models: sel.refs.map((r) => r.model).join(', ') })} />)}
               <Row gutter={[16, 16]}>
@@ -344,7 +348,7 @@ export default function ReferenceStandingsPage({ params, setParam }) {
                   suffix={<Typography.Text type="secondary" style={{ fontSize: 12 }}>{ranking.find((r) => !r.mine)?.model}</Typography.Text>} /></Card></Col>
               </Row>
               <Card size="small" title={current === AVG
-                ? t('Average over the benchmarks in view (models with at least {need} of {n})', { need: aggregate.need, n: aggregate.n })
+                ? t('Average over the benchmarks in view (models with all {n})', { n: aggregate.n })
                 : <Space size={6} wrap><span className="mono">{sel.label}</span><Typography.Text type="secondary" style={{ fontSize: 12, fontWeight: 400 }}>
                   {t('{n} published models from {s}', { n: sel.refs.length, s: sel.sources.map(shortTitle).join(', ') })}</Typography.Text></Space>}
                 extra={ranking.length > 30 && <Typography.Text type="secondary" style={{ fontSize: 12 }}>{t('top 10 and the 10 around you of {n}', { n: ranking.length })}</Typography.Text>}>
@@ -353,8 +357,8 @@ export default function ReferenceStandingsPage({ params, setParam }) {
                   <Space size={4}><span className="swatch" style={{ background: tokens.series[0] }} /><Typography.Text type="secondary" style={{ fontSize: 12 }}>{t('your evaluation')}</Typography.Text></Space>
                   {highlight.length > 0 && <Space size={4}><span className="swatch" style={{ background: tokens.series[1] }} /><Typography.Text type="secondary" style={{ fontSize: 12 }}>{t('highlighted models')}</Typography.Text></Space>}
                   <Space size={4}><span className="swatch" style={{ background: tokens.muted }} /><Typography.Text type="secondary" style={{ fontSize: 12 }}>{t('published models')}</Typography.Text></Space>
-                  {current === AVG && <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-                    {t('Paler bars: models without every benchmark. Your position is decided on the benchmarks each model has.')}</Typography.Text>}
+                  {current === AVG && aggregate.partial > 0 && <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                    {t('{n} models with only some of these benchmarks are not averaged; the benchmark rows on the left rank them.', { n: aggregate.partial })}</Typography.Text>}
                 </Space>
               </Card>
               <Card size="small" title={t('Ranking')}>
