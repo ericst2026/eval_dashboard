@@ -728,11 +728,23 @@ metadata: {version: 1.0}</code></pre></div>
   <p>Open an evaluation and stay on the <b>Progress</b> tab. While <code>main.py</code> runs, it updates by itself:</p>
   <figure class="shot"><img src="assets/img/eval-progress.png" alt="Progress tab" loading="lazy"><figcaption>The Progress tab: overall progress, the current dataset and the per-dataset table.</figcaption></figure>
   <div class="grid c2">
-    <div class="card"><h4>Overall progress</h4><p>Datasets finished out of the total, with a progress bar.</p></div>
-    <div class="card"><h4>Now evaluating</h4><p>The dataset being processed and the request progress inside it, e.g. "Running generate_until requests 120/400".</p></div>
-    <div class="card"><h4>Finished · Failed · Remaining</h4><p>Counts, plus a rough time estimate from the documents done so far.</p></div>
-    <div class="card"><h4>Datasets table</h4><p>Each dataset's status, start and end time. Filter: all / running / done / failed / remaining.</p></div>
+    <div class="card"><h4>Steps</h4><p><i>Pending</i> (created at …), <i>In progress</i> (started at …, plus what the run is doing, e.g. "starting Python and evalkit…"), <i>Completed</i> (finished at …) or <i>Error</i> (stopped at …).</p></div>
+    <div class="card"><h4>Time and counts</h4><p>Datasets finished, Failed, <b>Started</b>, <b>Elapsed</b>, and while running <b>Remaining (estimate)</b> and <b>Estimated finish</b>. When the run is over: <b>Duration</b>, <b>Finished</b> and <b>Average per dataset</b>.</p></div>
+    <div class="card"><h4>Overall progress</h4><p>Datasets finished out of the total, and documents done out of all documents.</p></div>
+    <div class="card"><h4>Now evaluating</h4><p>The current dataset: when it started and for how long, its request type, its document count and the <b>stage</b> it is in (table below), with the time each finished stage took.</p></div>
+    <div class="card"><h4>Still to evaluate</h4><p>The datasets not started yet.</p></div>
+    <div class="card"><h4>Datasets table</h4><p>Each dataset's status (the running one also shows its stage), start time and duration (live for the running one). Hover a duration for the time of each stage. Filter: all / running / done / failed / remaining.</p></div>
   </div>
+  <div class="table-wrap"><table>
+    <tr><th>Stage</th><th>What happens</th></tr>
+    <tr><td>Load data</td><td>the dataset is read</td></tr>
+    <tr><td>Build prompts</td><td>the prompts (contexts) are built for every document</td></tr>
+    <tr><td>Model requests</td><td>the requests are sent to the model; a bar shows requests done / total and lm-eval's own ETA. On Resume it also says how many requests come from the cache.</td></tr>
+    <tr><td>Scoring</td><td>the answers are scored and the results written</td></tr>
+    <tr><td>Run code</td><td>code datasets only: the generated programs are run against the tests in the sandbox</td></tr>
+  </table></div>
+  <div class="callout note"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 8h.01M11 12h1v5h1"/></svg>
+    <div><p>The remaining-time estimate appears after about 15 seconds of work: average time per document so far × documents still to do. It is rough, because datasets differ a lot in speed. Scores are not shown on this tab: a dataset's score appears in <b>Results</b> when that dataset is finished.</p></div></div>
   <div class="pill-row">
     <span class="tag">pending</span><span class="tag blue">running</span><span class="tag green">done</span>
     <span class="tag orange">awaiting sandbox</span><span class="tag red">failed</span>

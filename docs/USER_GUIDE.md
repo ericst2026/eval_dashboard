@@ -508,14 +508,33 @@ tag after the name is the evaluation's checkpoint.
 
 Open an evaluation (click it in the Evaluations list) and stay on the **Progress** tab. It updates live while `main.py` runs:
 
-* **Overall progress:** datasets finished out of the total, with a progress bar.
-* **Now evaluating:** the dataset being processed, and the model-request progress within it (e.g.
-  "Running generate_until requests 120/400").
-* **Datasets finished**, **Failed**, **Remaining (estimate)**. The time estimate is rough and based
-  on the documents finished so far.
+* **Steps** at the top: *Pending* (created at …), *In progress* (started at …, plus what the run is
+  doing, e.g. "starting Python and evalkit…"), *Completed* (finished at …) or *Error* (stopped at …).
+* **Time and counts:** *Datasets finished*, *Failed*, *Started* (clock time), *Elapsed*, and while
+  the run is going *Remaining (estimate)* and *Estimated finish* (clock time). When the run is over
+  the last two become *Finished* and *Average per dataset*, and *Elapsed* becomes *Duration*.
+  The estimate appears after about 15 seconds of work. It is the average time per document so far,
+  times the documents still to do, so it is rough: datasets differ a lot in speed.
+* **Overall progress:** datasets finished out of the total, and documents done out of all documents.
+* **Now evaluating:** the dataset being processed, when it started and for how long, its request type
+  and document count, and the **stage** it is in:
+
+  | Stage | What happens |
+  |---|---|
+  | Load data | the dataset is read |
+  | Build prompts | the prompts (contexts) are built for every document |
+  | Model requests | the requests are sent to the model; a bar shows requests done / total and lm-eval's own ETA. On Resume it also says how many requests come from the cache. |
+  | Scoring | the answers are scored and the results written |
+  | Run code | code datasets only: the generated programs are run against the tests in the sandbox |
+
+  Each finished stage shows how long it took; the line under the stages says what is happening now
+  and for how long. Scores are not shown here: a dataset's score appears in **Results** when the
+  dataset is finished.
+* **Still to evaluate:** the datasets not started yet.
 * **Datasets** table: every dataset with its status (*pending, running, done, failed,* or
-  *awaiting sandbox* for code tasks waiting for execution), start and end time. Filter by
-  all / running / done / failed / remaining.
+  *awaiting sandbox* for code tasks waiting for execution; the running one also shows its stage),
+  start time and duration (live for the running one). Hover a duration to see the time of each stage.
+  Filter by all / running / done / failed / remaining.
 
 The **Log** tab shows eval_project's output live, with a line filter.
 

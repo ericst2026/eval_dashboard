@@ -32,6 +32,8 @@ export const fmtDiff = (d, metric, digits = 2) => {
 export const fmtInt = (n) => (isNum(n) ? n.toLocaleString() : '–');
 export const fmtDate = (d) => (d ? dayjs(d).format('YYYY-MM-DD HH:mm') : '–');
 export const fromNow = (d) => (d ? dayjs(d).fromNow() : '–');
+/** Clock time: HH:mm:ss today, else with the date. */
+export const fmtClock = (d) => (d ? dayjs(d).format(dayjs(d).isSame(dayjs(), 'day') ? 'HH:mm:ss' : 'YYYY-MM-DD HH:mm:ss') : '–');
 
 export function fmtDuration(seconds) {
   if (!isNum(seconds)) return '–';

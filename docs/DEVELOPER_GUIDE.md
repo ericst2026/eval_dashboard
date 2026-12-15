@@ -432,6 +432,19 @@ INFO evalkit.progress: EVALKIT_PROGRESS {"event": "task_done", "job_id": "...", 
 
 `lineSplitter()` splits on `\n`, `\r\n` *and* bare `\r`, which tqdm uses to redraw its bars.
 
+**Stages within a task.** evalkit sends no events between `task_start` and `task_done`, so
+`runner.js` (`trackStage`) infers the stage from lm-eval's log lines and bars:
+`load` (set by `task_start`) → `prompts` ("Building contexts for …") → `requests` ("Running … requests";
+the request type is kept in `requestKind`) → `scoring` (the request bar reaches its total, or
+"Requests remaining: 0" when everything is cached) → `sandbox` (the `awaiting_sandbox` `task_done`, or
+"executing N programs … in the sandbox"). "Cached requests: X, Requests remaining: Y" also sets
+`cached` / `toRequest`. `setStage()` closes the previous stage and appends `{stage, startedAt}` to
+`progress.current.stages`; the final `task_done` / `task_failed` copies the closed list to the
+task (`progress.tasks[i].stages`), so finished tasks keep their stage times. A stage change emits
+`evaluation:update` at once; bar updates go through `scheduleSave`. The client (`ProgressTab.jsx`)
+computes elapsed time, the remaining-time estimate (time per document since the first task started ×
+documents left, shown after 15 s) and the estimated finish from these timestamps.
+
 ### Generated YAML (`yamlFiles.js`)
 
 `ensureYaml(kind, name, data, projectFile, { dryRun })` decides which YAML file a run uses:

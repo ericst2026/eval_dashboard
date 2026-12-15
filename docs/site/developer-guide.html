@@ -1007,6 +1007,12 @@ npm --prefix server start        # API + client/dist + /docs on :4000</code></pr
   </table></div>
   <p><code>progressParser.js</code>: <code>parseProgressLine()</code> extracts these events; <code>parseTqdm()</code> reads lm-eval's request bars (label, done/total, ETA) for
     within-task progress; <code>parseErrorLine()</code> picks up <code>error: …</code> lines. <code>lineSplitter()</code> splits on <code>\n</code>, <code>\r\n</code> <i>and</i> bare <code>\r</code>, which tqdm uses to redraw.</p>
+  <p><b>Stages within a task.</b> evalkit sends no events between <code>task_start</code> and <code>task_done</code>, so <code>runner.js</code> (<code>trackStage</code>) infers the stage from lm-eval's lines and bars:
+    <code>load</code> (set by <code>task_start</code>) → <code>prompts</code> ("Building contexts for …") → <code>requests</code> ("Running … requests"; type kept in <code>requestKind</code>) →
+    <code>scoring</code> (the request bar reaches its total, or "Requests remaining: 0" when all is cached) → <code>sandbox</code> (the <code>awaiting_sandbox</code> <code>task_done</code>, or "executing N programs … in the sandbox").
+    "Cached requests: X, Requests remaining: Y" sets <code>cached</code> / <code>toRequest</code>. <code>setStage()</code> closes the previous stage and appends <code>{stage, startedAt}</code> to <code>progress.current.stages</code>;
+    the final <code>task_done</code> / <code>task_failed</code> copies the closed list to <code>progress.tasks[i].stages</code>. A stage change emits <code>evaluation:update</code> at once.
+    <code>ProgressTab.jsx</code> computes elapsed time, the remaining estimate (time per document since the first task started × documents left, shown after 15 s) and the estimated finish.</p>
 
   <h3 id="yaml">Generated YAML</h3>
   <p><code>ensureYaml(kind, name, data, projectFile, { dryRun })</code> in <code>yamlFiles.js</code>:</p>

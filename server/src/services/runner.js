@@ -142,6 +142,49 @@ function findTask(state, name) {
   return state.progress.tasks.find((t) => t.name === name);
 }
 
+// Stages of the running task. evalkit only reports task start / done, so the stages in between are
+// recognised in lm-eval's and evalkit's log lines. Each stage keeps its start time: the Progress tab
+// shows how long every stage took and how long the current one has been running.
+//   load (dataset) -> prompts (building contexts) -> requests (model calls) -> scoring -> sandbox (code tasks)
+const STAGE_LINES = [
+  [/Building contexts for /, 'prompts'],
+  [/Running (\w+) requests/, 'requests'],
+  [/executing \d+ programs of .* in the sandbox/, 'sandbox'],
+];
+
+function setStage(state, stage, extra = {}) {
+  const cur = state.progress.current;
+  if (!cur) return;
+  Object.assign(cur, extra);
+  if (cur.stage === stage) return;
+  const now = new Date();
+  cur.stages = [...(cur.stages || []).map((s) => (s.endedAt ? s : { ...s, endedAt: now })), { stage, startedAt: now }];
+  cur.stage = stage;
+}
+
+/** The task's stage history, closed at `now` (kept on the task when it ends). */
+const closedStages = (cur, now) => (cur?.stages || []).map((s) => (s.endedAt ? s : { ...s, endedAt: now }));
+
+function trackStage(state, line, bar) {
+  const cur = state.progress.current;
+  if (!cur) return;
+  if (bar) {
+    // the model calls are finished when their bar completes (not the cache check before it)
+    if (cur.stage === 'requests' && bar.done === bar.total && !/cached/i.test(bar.label)) setStage(state, 'scoring');
+    return;
+  }
+  const cached = /Cached requests: (\d+), Requests remaining: (\d+)/.exec(line);
+  if (cached) {
+    Object.assign(cur, { cached: Number(cached[1]), toRequest: Number(cached[2]) });
+    if (Number(cached[2]) === 0) setStage(state, 'scoring');
+    return;
+  }
+  for (const [re, stage] of STAGE_LINES) {
+    const m = re.exec(line);
+    if (m) { setStage(state, stage, stage === 'requests' ? { requestKind: m[1], requests: null } : {}); return; }
+  }
+}
+
 function applyCounters(state, e) {
   if (typeof e.n_tasks === 'number') state.progress.nTasks = e.n_tasks;
   if (typeof e.n_done === 'number') state.progress.nDone = e.n_done;
@@ -202,14 +245,23 @@ function handleEvent(state, e) {
     case 'task_start': {
       const t = findTask(state, e.task);
       if (t) Object.assign(t, { status: 'running', startedAt: now, nDocs: e.n_docs ?? t.nDocs, error: undefined });
-      state.progress.current = { task: e.task, entry: e.entry, index: e.index, nDocs: e.n_docs, startedAt: now, requests: null };
+      state.progress.current = { task: e.task, entry: e.entry, index: e.index, nDocs: e.n_docs, startedAt: now, requests: null,
+        stage: 'load', stages: [{ stage: 'load', startedAt: now }] };
       break;
     }
     case 'task_done':
     case 'task_skip': {
       const t = findTask(state, e.task);
-      if (t) Object.assign(t, { status: e.status || 'done', finishedAt: t.finishedAt || now, skipped: e.event === 'task_skip' });
-      if (state.progress.current?.task === e.task) state.progress.current = null;
+      const cur = state.progress.current?.task === e.task ? state.progress.current : null;
+      // code tasks: generation is done, the sandbox now runs the programs; the task stays "current" until scored
+      if (cur && e.event === 'task_done' && e.status === 'awaiting_sandbox') {
+        if (t) Object.assign(t, { status: 'awaiting_sandbox' });
+        setStage(state, 'sandbox', { requests: null });
+        break;
+      }
+      if (t) Object.assign(t, { status: e.status || 'done', finishedAt: now, skipped: e.event === 'task_skip',
+        ...(cur ? { stages: closedStages(cur, now) } : {}) });
+      if (cur) state.progress.current = null;
       // Code (EXEC) tasks report `awaiting_sandbox` first; their result.json and samples.jsonl are
       // rewritten by the sandbox scoring, which then reports `done`. Import only final files.
       // Skipped tasks (resume) are picked up by the final import.
@@ -218,7 +270,8 @@ function handleEvent(state, e) {
     }
     case 'task_failed': {
       const t = findTask(state, e.task);
-      if (t) Object.assign(t, { status: 'failed', finishedAt: now, error: e.error });
+      const cur = state.progress.current?.task === e.task ? state.progress.current : null;
+      if (t) Object.assign(t, { status: 'failed', finishedAt: now, error: e.error, ...(cur ? { stages: closedStages(cur, now) } : {}) });
       if (state.progress.current?.task === e.task) state.progress.current = null;
       state.lastError = `task ${e.task} failed: ${e.error}`;
       break;
@@ -245,7 +298,8 @@ function handleLine(state, line, cr) {
   const bar = parseTqdm(line);
   if (bar) {
     if (state.progress.current) {
-      state.progress.current.requests = bar;
+      state.progress.current.requests = { ...bar, stage: state.progress.current.stage };
+      trackStage(state, line, bar);
       const nowMs = Date.now();
       if (nowMs - state.lastBarEmit > 700) {
         state.lastBarEmit = nowMs;
@@ -262,6 +316,13 @@ function handleLine(state, line, cr) {
     return;
   }
   if (cr && !line.trim()) return;
+  const stageBefore = state.progress.current?.stage;
+  trackStage(state, line, null);
+  if (state.progress.current && state.progress.current.stage !== stageBefore) {
+    emitEvaluation(state.id, 'evaluation:update', { _id: state.id, status: 'running', progress: state.progress,
+      modelName: state.modelName, suiteName: state.suiteName, jobId: state.jobId });
+    scheduleSave(state);
+  }
   const err = parseErrorLine(line);
   if (err) state.lastError = err;
   if (/^\w*(Error|Exception)\b.*:/.test(line.trim())) state.lastTraceback = line.trim();

@@ -12,6 +12,7 @@ const taskProgressSchema = new Schema({
   finishedAt: Date,
   error: String,
   skipped: Boolean, // finished in an earlier attempt (resume)
+  stages: { type: Mixed, default: undefined }, // [{stage, startedAt, endedAt}]: load, prompts, requests, scoring, sandbox
 }, { _id: false });
 
 const evaluationSchema = new Schema({
@@ -46,7 +47,7 @@ const evaluationSchema = new Schema({
     nTasks: { type: Number, default: 0 },
     nDone: { type: Number, default: 0 },
     nFailed: { type: Number, default: 0 },
-    current: { type: Mixed, default: null }, // {task, entry, index, nDocs, startedAt, requests: {label, done, total}}
+    current: { type: Mixed, default: null }, // {task, entry, index, nDocs, startedAt, stage, stages, cached, toRequest, requests: {label, done, total, eta, rate}}
     remaining: { type: [String], default: [] },
     tasks: { type: [taskProgressSchema], default: [] },
     lastEventAt: Date,
