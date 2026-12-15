@@ -59,6 +59,7 @@ const MENU = [
     { key: '/reference/compare', icon: <FundOutlined />, label: tk('Compare with mine') },
     { key: '/reference/sources', icon: <LinkOutlined />, label: tk('Sources') },
   ] },
+  { type: 'divider' },
   { key: '/settings', icon: <ControlOutlined />, label: tk('Settings'), admin: true },
   { key: '/system', icon: <SettingOutlined />, label: tk('System') },
 ];
@@ -118,7 +119,7 @@ function Shell({ mode, setMode }) {
   const [passwordOpen, setPasswordOpen] = useState(false);
   const items = useMemo(() => {
     const visible = (i) => !i.admin || isAdmin;
-    const link = (i) => (i.children ? { ...i, label: t(i.label), children: i.children.filter(visible).map(link) }
+    const link = (i) => (i.type === 'divider' ? i : i.children ?{ ...i, label: t(i.label), children: i.children.filter(visible).map(link) }
       : i.type ? { ...i, label: t(i.label) } : { key: i.key, icon: i.icon, label: <Link to={i.key}>{t(i.label)}</Link> });
     return MENU.filter(visible).map(link);
   }, [isAdmin, t]);
