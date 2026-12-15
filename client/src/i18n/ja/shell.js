@@ -21,6 +21,7 @@ export default {
   'Published scores': '公開スコア',
   'Compare with mine': '自分の評価と比較',
   Sources: '出典',
+  Manage: '管理',
   System: 'システム',
 
   // header

@@ -59,9 +59,10 @@ const MENU = [
     { key: '/reference/compare', icon: <FundOutlined />, label: tk('Compare with mine') },
     { key: '/reference/sources', icon: <LinkOutlined />, label: tk('Sources') },
   ] },
-  { type: 'divider' },
-  { key: '/settings', icon: <ControlOutlined />, label: tk('Settings'), admin: true },
-  { key: '/system', icon: <SettingOutlined />, label: tk('System') },
+  { type: 'group', label: tk('Manage'), children: [
+    { key: '/settings', icon: <ControlOutlined />, label: tk('Settings'), admin: true },
+    { key: '/system', icon: <SettingOutlined />, label: tk('System') },
+  ] },
 ];
 
 /** Old links (/analysis/reference?evaluation=…) → Reference → Compare with mine. */
@@ -119,7 +120,7 @@ function Shell({ mode, setMode }) {
   const [passwordOpen, setPasswordOpen] = useState(false);
   const items = useMemo(() => {
     const visible = (i) => !i.admin || isAdmin;
-    const link = (i) => (i.type === 'divider' ? i : i.children ?{ ...i, label: t(i.label), children: i.children.filter(visible).map(link) }
+    const link = (i) => (i.children ? { ...i, label: t(i.label), children: i.children.filter(visible).map(link) }
       : i.type ? { ...i, label: t(i.label) } : { key: i.key, icon: i.icon, label: <Link to={i.key}>{t(i.label)}</Link> });
     return MENU.filter(visible).map(link);
   }, [isAdmin, t]);
@@ -219,8 +220,6 @@ function ThemedApp({ mode, setMode, tokens }) {
       algorithm: mode === 'dark' ? antTheme.darkAlgorithm : antTheme.defaultAlgorithm,
       token: { colorPrimary: tokens.series[0], borderRadius: 8,
         fontFamily: lang === 'ja' ? 'system-ui, -apple-system, "Segoe UI", "Hiragino Sans", "Yu Gothic UI", Meiryo, sans-serif' : 'system-ui, -apple-system, "Segoe UI", sans-serif' },
-      // the dark algorithm's split color (12% white) makes the sidebar divider all but invisible
-      components: mode === 'dark' ? { Menu: { colorSplit: tokens.axis } } : undefined,
     }}>
       <AntApp>
         <AuthProvider>
