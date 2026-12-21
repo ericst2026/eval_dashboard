@@ -147,14 +147,16 @@ function GenerationTab({ data, onSaved }) {
         {t('Settings that this task needs whatever model runs it: e.g. a large max_gen_toks for competition maths or long chain-of-thought answers, stop sequences (until) for a format, or the sampling its authors prescribe. New evaluations put them into every suite entry of this task.')}
       </Typography.Paragraph>
       <Alert type="info" showIcon message={t('Order in which generation settings apply (later wins)')}
-        description={<ol style={{ margin: 0, paddingLeft: 18 }}>
-          <li>{t('the task YAML of lm-eval / evalkit (generation_kwargs)')}</li>
-          <li>{t('the model profile: max_gen_toks, then gen_kwargs')}</li>
-          <li>{t('the suite defaults (defaults.gen_kwargs)')}</li>
-          <li><b>{t('these task settings')}</b></li>
-          <li>{t("the suite entry's own gen_kwargs")}</li>
-          <li>{t("the model profile's task_gen_kwargs (old profiles only)")}</li>
-        </ol>} />
+        description={<>
+          <ol style={{ margin: 0, paddingLeft: 18 }}>
+            <li>{t("lm-eval's defaults (greedy, 256 tokens, stop at the few-shot delimiter), when the task YAML sets nothing")}</li>
+            <li>{t('the task YAML of lm-eval / evalkit (generation_kwargs)')}</li>
+            <li>{t("the model profile's gen_kwargs (a task designed to sample keeps its own sampling keys)")}</li>
+            <li>{t('the suite entry: suite defaults, then')} <b>{t('these task settings')}</b>{t(", then the entry's own gen_kwargs")}</li>
+            <li>{t("the model profile's task_gen_kwargs (old profiles only)")}</li>
+          </ol>
+          <div style={{ marginTop: 6 }}>{t("The model profile's max_gen_toks is used only when none of these sets a token limit. The evaluation itself adds no generation settings (only the sampling seed).")}</div>
+        </>} />
       <JsonInput rows={6} value={value} onChange={setValue} placeholder='{"max_gen_toks": 32768}' />
       {data.info?.recommended && <Typography.Text type="secondary" style={{ fontSize: 12 }}>{t('Official / model cards')}: <SettingText value={data.info.recommended} /></Typography.Text>}
       {editable ? (

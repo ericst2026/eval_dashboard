@@ -53,3 +53,7 @@ body { background: var(--page-bg); font-family: system-ui, -apple-system, "Segoe
 /* Markdown reports: tables fit the card (no horizontal scrolling) */
 .markdown .md-table { width: 100%; table-layout: auto; word-break: break-word; }
 .markdown .md-hr { border: 0; border-top: 1px solid var(--ant-color-border, #e5e5e5); margin: 18px 0; }
+/* Leaderboard: domain group rows, summary rows pinned on top */
+.ant-table-row.group-row > td { background: var(--ant-color-fill-tertiary, rgba(0,0,0,0.04)); padding-top: 4px !important; padding-bottom: 4px !important; }
+.ant-table-summary .summary-row > td { background: var(--ant-color-fill-quaternary, rgba(0,0,0,0.02)); }
+.ant-table-summary .summary-row:last-child > td { border-bottom: 2px solid var(--ant-color-border, #d9d9d9); }

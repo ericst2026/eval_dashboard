@@ -15,6 +15,7 @@ import SamplesTab from './evaluation/SamplesTab.jsx';
 import BreakdownTab from './evaluation/BreakdownTab.jsx';
 import PerformanceTab from './evaluation/PerformanceTab.jsx';
 import LogTab from './evaluation/LogTab.jsx';
+import EvaluationReportPanel from '../components/EvaluationReportPanel.jsx';
 
 function ConfigTab({ ev }) {
   const { t } = useI18n();
@@ -123,6 +124,7 @@ export default function EvaluationDetail() {
         { key: 'samples', label: t('Samples'), children: <SamplesTab ev={ev} tasks={tasks} initialTask={params.get('task')} /> },
         { key: 'breakdown', label: t('Breakdown'), children: <BreakdownTab ev={ev} tasks={tasks} /> },
         { key: 'performance', label: t('Performance'), children: <PerformanceTab tasks={tasks} /> },
+        ...(can('analysis') && results.data?.entries?.length ? [{ key: 'report', label: t('Analysis report'), children: <EvaluationReportPanel ev={ev} /> }] : []),
         { key: 'log', label: running ? <Space size={4}>{t('Log')} <Tag color="processing" style={{ marginInlineEnd: 0 }}>{t('live')}</Tag></Space> : t('Log'), children: <LogTab id={id} running={running} /> },
         { key: 'config', label: t('Configuration'), children: <ConfigTab ev={ev} /> },
       ]} destroyInactiveTabPane />

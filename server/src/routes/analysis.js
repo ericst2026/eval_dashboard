@@ -85,6 +85,35 @@ router.post('/ai', analysis, ah(async (req, res) => {
     language: ['en', 'ja'].includes(language) ? language : 'en', user: req.user, evaluationScope: evaluationFilter(req.user) }));
 }));
 
+/* ---------------------------------------- analysis report of one evaluation */
+/**
+ * POST {evaluation, language, teacher: bool, perTask}: internal analysis (levels per benchmark and domain,
+ * weakest subjects, setup problems, what to train) and, with teacher, failure labels + narrative by the
+ * analysis LLM (services/evaluationReport.js). GET ?evaluation=: earlier reports, newest first.
+ */
+router.post('/evaluation-report', analysis, ah(async (req, res) => {
+  const { evaluation, language = 'en', teacher = false, perTask = 6 } = req.body || {};
+  if (!evaluation) throw httpError(400, 'evaluation is required');
+  const { Evaluation } = await import('../models/index.js');
+  const ev = await Evaluation.findOne({ $and: [evaluationFilter(req.user), { _id: evaluation }] }, { _id: 1 }).lean();
+  if (!ev) throw httpError(404, 'evaluation not found');
+  const { buildEvaluationReport } = await import('../services/evaluationReport.js');
+  res.json(await buildEvaluationReport({ evaluationId: ev._id, language: ['en', 'ja'].includes(language) ? language : 'en',
+    teacher: teacher === true, perTask: Number(perTask) || 6, user: req.user }));
+}));
+router.get('/evaluation-report', analysis, ah(async (req, res) => {
+  const { Evaluation } = await import('../models/index.js');
+  const ev = await Evaluation.findOne({ $and: [evaluationFilter(req.user), { _id: String(req.query.evaluation || '') }] }, { _id: 1 }).lean();
+  if (!ev) throw httpError(404, 'evaluation not found');
+  res.json(await Insight.find({ scope: 'evaluation-report', key: String(ev._id) }).sort({ createdAt: -1 }).limit(20).lean());
+}));
+/** Reference levels per benchmark (references/standards/llm-thresholds.json). */
+router.get('/standards', ah(async (_req, res) => {
+  const { loadStandards } = await import('../services/evaluationReport.js');
+  const s = loadStandards();
+  res.json(s ? { meta: s.meta, domains: s.domains, benchmarks: s.benchmarks, sources: s.sources } : null);
+}));
+
 /* ------------------------------------------------- training report (Model progress) */
 router.post('/training-report', analysis, ah(async (req, res) => {
   const { model, suite, language = 'en', useLlm = true } = req.body || {};

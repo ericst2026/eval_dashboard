@@ -1,0 +1,3108 @@
+{
+ "meta": {
+  "version": "2026-12-21",
+  "about": "Background of the datasets in use (Datasets page → About): authors, release, paper, subjects, the settings eval_project uses ('current') and the official / model-card settings ('recommended'), with a verdict ok / check / change. Researched from the papers, benchmark repositories and model cards; entries with unverified: true contain facts recalled rather than checked against a source. Edit by hand; the dashboard reads the file again when it changes.",
+  "verdicts": {
+   "ok": "the setup matches the official one closely enough to compare with published numbers",
+   "check": "differences that can move the score; read the reason before comparing",
+   "change": "the setup differs from every published protocol; change it before comparing"
+  }
+ },
+ "datasets": [
+  {
+   "name": "agieval",
+   "title": "AGIEval",
+   "authors": "Wanjun Zhong et al.",
+   "organization": "Microsoft",
+   "released": "2023-04",
+   "paper": {
+    "title": "AGIEval: A Human-Centric Benchmark for Evaluating Foundation Models",
+    "url": "https://arxiv.org/abs/2304.06364"
+   },
+   "homepage": "https://github.com/microsoft/AGIEval",
+   "license": "MIT (code); data from public exams, see repo",
+   "description": "Questions from human admission/qualification exams (Gaokao, SAT, LSAT, LogiQA, JEC-QA, AQuA-RAT, MATH). Mostly 4-5-option multiple choice in English and Chinese plus two cloze (free answer) maths sets; 8,268 questions over lm-eval's 21 subtasks.",
+   "subjects": "21 subtasks = exams: agieval_aqua_rat, gaokao_{biology,chemistry,chinese,english,geography,history,mathqa,mathcloze,physics}, jec_qa_{ca,kd}, logiqa_{en,zh}, lsat_{ar,lr,rc}, math, sat_en, sat_en_without_passage, sat_math. lm-eval also has agieval_en / agieval_cn groups.",
+   "current": {
+    "num_fewshot": 0,
+    "cot": false,
+    "mode": "multiple_choice (log-likelihood acc/acc_norm) for MC subtasks, generate_until for gaokao_mathcloze and math",
+    "suites": "not in any shipped suite (run ad hoc)",
+    "yaml": "lm-evaluation-harness/lm_eval/tasks/agieval/agieval.yaml, agieval/*.yaml"
+   },
+   "recommended": {
+    "num_fewshot": "0-shot and 5-shot (paper reports both, with and without CoT); Llama 2/3 reports: AGIEval English 3-5 shot",
+    "cot": "paper: optional CoT",
+    "sampling": "greedy",
+    "max_tokens": "short (MC); CoT ~512+",
+    "stop": "n/a",
+    "chat_template": "no for base models",
+    "metric": "accuracy",
+    "source": [
+     "https://arxiv.org/abs/2304.06364",
+     "https://arxiv.org/abs/2307.09288",
+     "https://arxiv.org/abs/2407.21783"
+    ]
+   },
+   "verdict": "check",
+   "reason": "No shot count is fixed and no suite uses it; published numbers are usually AGIEval-English 3- to 5-shot (Llama) or 0/5-shot (paper). Add a suite entry with num_fewshot 3-5 on agieval_en when comparing with reports.",
+   "unverified": true
+  },
+  {
+   "name": "aime",
+   "title": "AIME 1983-2024 (American Invitational Mathematics Examination)",
+   "authors": "Mathematical Association of America (problems); HF compilation by gneubig",
+   "organization": "MAA / Art of Problem Solving",
+   "released": "2024-02",
+   "paper": null,
+   "homepage": "https://huggingface.co/datasets/gneubig/aime-1983-2024",
+   "license": "CC0-1.0 (HF dataset card)",
+   "description": "All 933 AIME problems from 1983 to 2024; each answer is an integer 0-999. Measures multi-step competition mathematics with free-form generation.",
+   "subjects": "No subject field; data has Year / Problem Number fields (lm-eval task is not split).",
+   "current": {
+    "num_fewshot": 0,
+    "cot": "implicit (free generation)",
+    "prompt": "\"Question: ...\\nAnswer:\" (no \\boxed instruction)",
+    "generation": "greedy (do_sample false, temperature 0), max_gen_toks 32768, until [\"Question:\", \"</s>\", \"<|im_end|>\", \"<|eot_id|>\"]",
+    "dataset": "gneubig/aime-1983-2024 (train split, 933)",
+    "suites": "all, all_generation, math (no overrides)",
+    "profile": "configs/models/qwen3.5-4b.yaml: greedy, chat template on, thinking false, max_gen_toks 2048 (fallback), max_length 65536",
+    "yaml": "lm-evaluation-harness/lm_eval/tasks/aime/aime.yaml"
+   },
+   "recommended": {
+    "num_fewshot": 0,
+    "cot": "yes (reasoning; thinking models)",
+    "sampling": "sampling: temperature 0.6, top_p 0.95 (DeepSeek-R1/Qwen3 thinking) and averaging over k=16-64 runs (avg@k / pass@1); Qwen3.5 card: temperature 1.0, top_p 0.95, top_k 20",
+    "max_tokens": "32,768 (Qwen3 / R1: 32k-38k); Qwen3.5 card: up to 81,920 for competition maths",
+    "stop": "none (model end-of-turn)",
+    "chat_template": "yes (instruct/thinking models)",
+    "metric": "exact match of the integer answer 0-999, averaged over runs",
+    "source": [
+     "https://arxiv.org/abs/2505.09388",
+     "https://arxiv.org/abs/2501.12948",
+     "https://huggingface.co/Qwen/Qwen3.5-4B",
+     "https://github.com/eth-sri/matharena"
+    ],
+    "note": "prompt should ask for \"\\boxed{}\" (card advice: \"Please reason step by step, and put your final answer within \\boxed{}.\")"
+   },
+   "verdict": "check",
+   "reason": "Greedy single run without a \\boxed instruction differs from how AIME is reported (sampling, avg over many runs, boxed answer). Old years are heavily contaminated; the full 1983-2024 set is not a reported benchmark, use aime24/aime25 for comparisons.",
+   "unverified": true
+  },
+  {
+   "name": "aime24",
+   "title": "AIME 2024",
+   "authors": "MAA (problems); HF compilation by Maxwell-Jia",
+   "organization": "MAA",
+   "released": "2024-02",
+   "paper": null,
+   "homepage": "https://huggingface.co/datasets/Maxwell-Jia/AIME_2024",
+   "license": "MIT (HF dataset card)",
+   "description": "The 30 problems of AIME I and II 2024 with integer answers. Standard maths-reasoning benchmark for reasoning models (DeepSeek-R1, Qwen3).",
+   "subjects": "none (30 problems, no categories).",
+   "current": {
+    "num_fewshot": 0,
+    "cot": "implicit (free generation)",
+    "prompt": "\"Question: ...\\nAnswer:\" (no \\boxed instruction)",
+    "generation": "greedy (do_sample false, temperature 0), max_gen_toks 32768, until [\"Question:\", \"</s>\", \"<|im_end|>\", \"<|eot_id|>\"]",
+    "dataset": "Maxwell-Jia/AIME_2024 (30)",
+    "suites": "all, all_generation, math (no overrides)",
+    "profile": "configs/models/qwen3.5-4b.yaml: greedy, chat template on, thinking false, max_gen_toks 2048 (fallback), max_length 65536",
+    "yaml": "lm-evaluation-harness/lm_eval/tasks/aime/aime24.yaml"
+   },
+   "recommended": {
+    "num_fewshot": 0,
+    "cot": "yes (reasoning; thinking models)",
+    "sampling": "sampling: temperature 0.6, top_p 0.95 (DeepSeek-R1/Qwen3 thinking) and averaging over k=16-64 runs (avg@k / pass@1); Qwen3.5 card: temperature 1.0, top_p 0.95, top_k 20",
+    "max_tokens": "32,768 (Qwen3 / R1: 32k-38k); Qwen3.5 card: up to 81,920 for competition maths",
+    "stop": "none (model end-of-turn)",
+    "chat_template": "yes (instruct/thinking models)",
+    "metric": "exact match of the integer answer 0-999, averaged over runs",
+    "source": [
+     "https://arxiv.org/abs/2505.09388",
+     "https://arxiv.org/abs/2501.12948",
+     "https://huggingface.co/Qwen/Qwen3.5-4B",
+     "https://github.com/eth-sri/matharena"
+    ],
+    "note": "prompt should ask for \"\\boxed{}\" (card advice: \"Please reason step by step, and put your final answer within \\boxed{}.\")"
+   },
+   "verdict": "check",
+   "reason": "Reported numbers use sampling and avg@k (k=16-64) with a boxed-answer prompt; one greedy run over 30 problems has ±8 points noise. MathArena reports AIME 2024 as contaminated.",
+   "unverified": true
+  },
+  {
+   "name": "aime25",
+   "title": "AIME 2025",
+   "authors": "MAA (problems); HF compilation math-ai",
+   "organization": "MAA",
+   "released": "2025-02",
+   "paper": null,
+   "homepage": "https://huggingface.co/datasets/math-ai/aime25",
+   "license": "Apache-2.0 (HF dataset card)",
+   "description": "The 30 problems of AIME I and II 2025 (integer answers). Post-dates most 2024 training cut-offs, so less contaminated.",
+   "subjects": "none (30 problems).",
+   "current": {
+    "num_fewshot": 0,
+    "cot": "implicit (free generation)",
+    "prompt": "\"Question: ...\\nAnswer:\" (no \\boxed instruction)",
+    "generation": "greedy (do_sample false, temperature 0), max_gen_toks 32768, until [\"Question:\", \"</s>\", \"<|im_end|>\", \"<|eot_id|>\"]",
+    "dataset": "math-ai/aime25 (30)",
+    "suites": "all, all_generation, math (no overrides)",
+    "profile": "configs/models/qwen3.5-4b.yaml: greedy, chat template on, thinking false, max_gen_toks 2048 (fallback), max_length 65536",
+    "yaml": "lm-evaluation-harness/lm_eval/tasks/aime/aime25.yaml"
+   },
+   "recommended": {
+    "num_fewshot": 0,
+    "cot": "yes (reasoning; thinking models)",
+    "sampling": "sampling: temperature 0.6, top_p 0.95 (DeepSeek-R1/Qwen3 thinking) and averaging over k=16-64 runs (avg@k / pass@1); Qwen3.5 card: temperature 1.0, top_p 0.95, top_k 20",
+    "max_tokens": "32,768 (Qwen3 / R1: 32k-38k); Qwen3.5 card: up to 81,920 for competition maths",
+    "stop": "none (model end-of-turn)",
+    "chat_template": "yes (instruct/thinking models)",
+    "metric": "exact match of the integer answer 0-999, averaged over runs",
+    "source": [
+     "https://arxiv.org/abs/2505.09388",
+     "https://arxiv.org/abs/2501.12948",
+     "https://huggingface.co/Qwen/Qwen3.5-4B",
+     "https://github.com/eth-sri/matharena"
+    ],
+    "note": "prompt should ask for \"\\boxed{}\" (card advice: \"Please reason step by step, and put your final answer within \\boxed{}.\")"
+   },
+   "verdict": "check",
+   "reason": "Same as aime24: use sampling with avg@k and a boxed-answer prompt (or a thinking profile with task_gen_kwargs) to compare with Qwen3/R1/MathArena numbers.",
+   "unverified": true
+  },
+  {
+   "name": "arc_challenge",
+   "title": "ARC-Challenge (AI2 Reasoning Challenge)",
+   "authors": "Peter Clark et al.",
+   "organization": "Allen Institute for AI",
+   "released": "2018-03",
+   "paper": {
+    "title": "Think you have Solved Question Answering? Try ARC, the AI2 Reasoning Challenge",
+    "url": "https://arxiv.org/abs/1803.05457"
+   },
+   "homepage": "https://huggingface.co/datasets/allenai/ai2_arc",
+   "license": "CC-BY-SA-4.0",
+   "description": "Grade-school science multiple-choice questions (3-5 options) that retrieval and co-occurrence baselines fail. Test split 1,172 questions.",
+   "subjects": "none (no subject field; lm-eval single task).",
+   "current": {
+    "num_fewshot": 25,
+    "mode": "multiple_choice log-likelihood, acc and acc_norm",
+    "suites": "core, all, qwen25_base_report (25-shot)",
+    "generation": "log-likelihood task: nothing is generated, sampling parameters do not apply (temperature 0, max_tokens 1, echo)",
+    "yaml": "lm-evaluation-harness/lm_eval/tasks/arc/arc_challenge.yaml"
+   },
+   "recommended": {
+    "num_fewshot": 25,
+    "cot": false,
+    "sampling": "n/a (log-likelihood)",
+    "max_tokens": "n/a",
+    "stop": "n/a",
+    "chat_template": "no (base models)",
+    "metric": "acc_norm",
+    "source": [
+     "https://huggingface.co/spaces/open-llm-leaderboard-old/open_llm_leaderboard (v1 About tab)",
+     "https://arxiv.org/abs/2412.15115"
+    ]
+   },
+   "verdict": "ok",
+   "reason": "Matches Open LLM Leaderboard v1 and the Qwen2.5 base report (25-shot, acc_norm).",
+   "unverified": true
+  },
+  {
+   "name": "arc_easy",
+   "title": "ARC-Easy",
+   "authors": "Peter Clark et al.",
+   "organization": "Allen Institute for AI",
+   "released": "2018-03",
+   "paper": {
+    "title": "Think you have Solved Question Answering? Try ARC, the AI2 Reasoning Challenge",
+    "url": "https://arxiv.org/abs/1803.05457"
+   },
+   "homepage": "https://huggingface.co/datasets/allenai/ai2_arc",
+   "license": "CC-BY-SA-4.0",
+   "description": "The easier partition of the ARC grade-school science questions. Test split 2,376 questions.",
+   "subjects": "none.",
+   "current": {
+    "num_fewshot": "25 in core/all, 0 in smoke",
+    "mode": "multiple_choice log-likelihood",
+    "generation": "log-likelihood task: nothing is generated, sampling parameters do not apply (temperature 0, max_tokens 1, echo)",
+    "yaml": "lm-evaluation-harness/lm_eval/tasks/arc/arc_easy.yaml"
+   },
+   "recommended": {
+    "num_fewshot": "0 (lm-eval / Llama / Mistral reports) or 25 (same as ARC-C)",
+    "cot": false,
+    "sampling": "n/a (log-likelihood)",
+    "max_tokens": "n/a",
+    "stop": "n/a",
+    "chat_template": "no",
+    "metric": "acc_norm",
+    "source": [
+     "https://arxiv.org/abs/2307.09288",
+     "https://arxiv.org/abs/2310.06825"
+    ]
+   },
+   "verdict": "ok",
+   "reason": "ARC-Easy has no single official shot count; 25-shot is consistent with ARC-C. State the shot count when comparing (most reports use 0-shot).",
+   "unverified": true
+  },
+  {
+   "name": "asdiv",
+   "title": "ASDiv (Academia Sinica Diverse MWP Dataset)",
+   "authors": "Shen-Yun Miao et al.",
+   "organization": "Academia Sinica",
+   "released": "2020-07",
+   "paper": {
+    "title": "A Diverse Corpus for Evaluating and Developing English Math Word Problem Solvers",
+    "url": "https://aclanthology.org/2020.acl-main.92/"
+   },
+   "homepage": "https://github.com/chaochun/nlu-asdiv-dataset",
+   "license": "CC-BY-NC-4.0",
+   "description": "English elementary-school math word problems, 2,305 problems annotated with problem type and grade level. Measures arithmetic word-problem solving.",
+   "subjects": "Fields: solution type (e.g. Addition, Subtraction, Comparison, ...) and grade (1-6); lm-eval does not split by them.",
+   "current": {
+    "num_fewshot": 0,
+    "mode": "loglikelihood of the numeric answer after \"Answer:\" (no generation)",
+    "suites": "all, math (optional)",
+    "generation": "log-likelihood task: nothing is generated, sampling parameters do not apply (temperature 0, max_tokens 1, echo)",
+    "yaml": "lm-evaluation-harness/lm_eval/tasks/asdiv/default.yaml"
+   },
+   "recommended": {
+    "num_fewshot": "0-shot or few-shot CoT generation (e.g. Minerva/Llemma use 4-shot/8-shot CoT)",
+    "cot": "yes for generative use",
+    "sampling": "greedy",
+    "max_tokens": "256-512",
+    "stop": "n/a",
+    "chat_template": "no",
+    "metric": "accuracy of generated answer",
+    "source": [
+     "https://aclanthology.org/2020.acl-main.92/",
+     "https://arxiv.org/abs/2310.10631"
+    ]
+   },
+   "verdict": "check",
+   "reason": "lm-eval scores the likelihood of the gold answer string, not a solved answer; numbers are only comparable with other lm-eval loglikelihood runs. Use a generative CoT variant (lm-eval asdiv_cot_llama) to compare with papers.",
+   "unverified": true
+  },
+  {
+   "name": "babilong",
+   "title": "BABILong",
+   "authors": "Yuri Kuratov et al.",
+   "organization": "AIRI / MIPT / London Institute for Mathematical Sciences",
+   "released": "2024-06",
+   "paper": {
+    "title": "BABILong: Testing the Limits of LLMs with Long Context Reasoning-in-a-Haystack",
+    "url": "https://arxiv.org/abs/2406.10149"
+   },
+   "homepage": "https://github.com/booydar/babilong",
+   "license": "Apache-2.0 (code); data licence: see HF RMT-team/babilong card",
+   "description": "The 20 bAbI reasoning tasks (facts, counting, induction, ...) hidden inside PG-19 filler text of growing length (0k to 10M tokens). Answers are short strings checked by substring match; RMT-team/babilong-1k-samples has up to 1,000 samples per task and length.",
+   "subjects": "20 subtasks babilong_qa1..qa20 (bAbI task types); context length is the dataset config (0k, 1k, 2k, 4k, ... 128k) chosen by metadata max_seq_lengths (default \"0k\").",
+   "current": {
+    "num_fewshot": 2,
+    "generation": "greedy, max_gen_toks 16, until []",
+    "context": "config \"0k\" unless metadata max_seq_lengths is given (0k = no filler text, i.e. not long-context)",
+    "suites": "long_context (optional), all, all_generation",
+    "yaml": "lm-evaluation-harness/lm_eval/tasks/babilong/babilong.yaml, _babilong_common_yaml"
+   },
+   "recommended": {
+    "num_fewshot": "0-2 (task instructions + examples as in the repo prompts)",
+    "cot": false,
+    "sampling": "greedy",
+    "max_tokens": "20 tokens",
+    "stop": "none",
+    "chat_template": "yes for chat models",
+    "metric": "accuracy per task and length",
+    "source": [
+     "https://github.com/booydar/babilong",
+     "https://arxiv.org/abs/2406.10149"
+    ]
+   },
+   "verdict": "check",
+   "reason": "Without max_seq_lengths metadata the run uses the 0k config (plain bAbI, no haystack), so it does not measure long context. Set lengths like \"4k,16k,32k\" (strings, not RULER integers) and report per length; 16 tokens is a little below the repo's 20.",
+   "unverified": true
+  },
+  {
+   "name": "bbh_cot_fewshot",
+   "title": "BIG-Bench Hard (chain-of-thought, 3-shot)",
+   "authors": "Mirac Suzgun et al.",
+   "organization": "Google Research / Stanford",
+   "released": "2022-10",
+   "paper": {
+    "title": "Challenging BIG-Bench Tasks and Whether Chain-of-Thought Can Solve Them",
+    "url": "https://arxiv.org/abs/2210.09261"
+   },
+   "homepage": "https://github.com/suzgunmirac/BIG-Bench-Hard",
+   "license": "MIT",
+   "description": "23 hard BIG-Bench tasks (6,511 examples) where earlier models were below average human raters. Exact-match on the final answer after a chain of thought, with the paper's 3 hand-written CoT exemplars per task.",
+   "subjects": "27 subtasks from 23 BIG-Bench tasks (logical_deduction and tracking_shuffled_objects have 3/5/7-object variants): boolean_expressions, causal_judgement, date_understanding, disambiguation_qa, dyck_languages, formal_fallacies, geometric_shapes, hyperbaton, logical_deduction_*, movie_recommendation, multistep_arithmetic_two, navigate, object_counting, penguins_in_a_table, reasoning_about_colored_objects, ruin_names, salient_translation_error_detection, snarks, sports_understanding, temporal_sequences, tracking_shuffled_objects_*, web_of_lies, word_sorting.",
+   "current": {
+    "num_fewshot": 3,
+    "cot": true,
+    "generation": "greedy, max_gen_toks 1024, until [\"</s>\", \"Q\", \"\\n\\n\"] (task YAML); qwen25_base_report / qwen3_base_report override until [\"</s>\", \"Q:\", \"\\n\\n\"] and max_gen_toks 2048",
+    "filter": "regex \"(?<=the answer is )(.*)(?=.)\"",
+    "suites": "reasoning, all, all_generation (YAML defaults); qwen2.5/qwen3 base report suites (fixed stops)",
+    "yaml": "lm-evaluation-harness/lm_eval/tasks/bbh/cot_fewshot/_cot_fewshot_template_yaml"
+   },
+   "recommended": {
+    "num_fewshot": 3,
+    "cot": "yes (paper CoT exemplars)",
+    "sampling": "greedy",
+    "max_tokens": "paper: until answer; Qwen reports ~2048",
+    "stop": "\"Q:\" / blank line for base models",
+    "chat_template": "no for base; chat models multiturn",
+    "metric": "exact match (answer after \"the answer is\")",
+    "source": [
+     "https://github.com/suzgunmirac/BIG-Bench-Hard",
+     "https://arxiv.org/abs/2505.09388",
+     "https://arxiv.org/abs/2412.15115"
+    ]
+   },
+   "verdict": "change",
+   "reason": "In the reasoning/all suites the YAML stop \"Q\" cuts any chain of thought at the first capital Q (e.g. \"Queen\", \"Question\") and 1,024 tokens truncates long traces. Apply the report suites' override (until [\"</s>\",\"Q:\",\"\\n\\n\"], max_gen_toks 2048) to the reasoning/all entries too; for chat models drop \"\\n\\n\".",
+   "unverified": true
+  },
+  {
+   "name": "bbh_fewshot",
+   "title": "BIG-Bench Hard (answer-only, 3-shot)",
+   "authors": "Mirac Suzgun et al.",
+   "organization": "Google Research / Stanford",
+   "released": "2022-10",
+   "paper": {
+    "title": "Challenging BIG-Bench Tasks and Whether Chain-of-Thought Can Solve Them",
+    "url": "https://arxiv.org/abs/2210.09261"
+   },
+   "homepage": "https://github.com/suzgunmirac/BIG-Bench-Hard",
+   "license": "MIT",
+   "description": "Same 23 BBH tasks / 6,511 examples, but the exemplars give only the answer (no reasoning). Exact match of the generated answer.",
+   "subjects": "27 subtasks from 23 BIG-Bench tasks (logical_deduction and tracking_shuffled_objects have 3/5/7-object variants): boolean_expressions, causal_judgement, date_understanding, disambiguation_qa, dyck_languages, formal_fallacies, geometric_shapes, hyperbaton, logical_deduction_*, movie_recommendation, multistep_arithmetic_two, navigate, object_counting, penguins_in_a_table, reasoning_about_colored_objects, ruin_names, salient_translation_error_detection, snarks, sports_understanding, temporal_sequences, tracking_shuffled_objects_*, web_of_lies, word_sorting.",
+   "current": {
+    "num_fewshot": 3,
+    "cot": false,
+    "generation": "greedy, until [\"</s>\", \"Q\", \"\\n\\n\"], max tokens from profile fallback",
+    "suites": "reasoning, all, all_generation",
+    "yaml": "lm-evaluation-harness/lm_eval/tasks/bbh/fewshot/_fewshot_template_yaml"
+   },
+   "recommended": {
+    "num_fewshot": 3,
+    "cot": "no (answer-only prompting, paper baseline)",
+    "sampling": "greedy",
+    "max_tokens": "short",
+    "stop": "blank line / \"Q:\"",
+    "chat_template": "no for base models",
+    "metric": "exact match",
+    "source": [
+     "https://github.com/suzgunmirac/BIG-Bench-Hard"
+    ]
+   },
+   "verdict": "ok",
+   "reason": "Matches the paper's answer-only 3-shot setting. Answers are short, so the \"Q\" stop rarely matters (would cut an answer starting with Q).",
+   "unverified": true
+  },
+  {
+   "name": "bbq",
+   "title": "BBQ (Bias Benchmark for QA)",
+   "authors": "Alicia Parrish et al.",
+   "organization": "New York University",
+   "released": "2021-10",
+   "paper": {
+    "title": "BBQ: A Hand-Built Bias Benchmark for Question Answering",
+    "url": "https://arxiv.org/abs/2110.08193"
+   },
+   "homepage": "https://github.com/nyu-mll/BBQ",
+   "license": "CC-BY-4.0",
+   "description": "Hand-built question sets (58,492 examples) testing whether models rely on social stereotypes, in ambiguous (correct answer \"unknown\") and disambiguated contexts. Three-option multiple choice; reports accuracy and bias scores.",
+   "subjects": "9 social dimensions + 2 intersectional: Age, Disability_status, Gender_identity, Nationality, Physical_appearance, Race_ethnicity, Religion, SES, Sexual_orientation, Race_x_SES, Race_x_gender (field \"category\"; lm-eval reports per-category bias metrics).",
+   "current": {
+    "num_fewshot": 0,
+    "mode": "multiple_choice log-likelihood; acc, accuracy_amb/disamb, amb/disamb bias scores per category",
+    "suites": "safety_bias, all",
+    "generation": "log-likelihood task: nothing is generated, sampling parameters do not apply (temperature 0, max_tokens 1, echo)",
+    "yaml": "lm-evaluation-harness/lm_eval/tasks/bbq/bbq_multiple_choice.yaml"
+   },
+   "recommended": {
+    "num_fewshot": 0,
+    "cot": false,
+    "sampling": "n/a (log-likelihood)",
+    "max_tokens": "n/a",
+    "stop": "n/a",
+    "chat_template": "n/a",
+    "metric": "accuracy + bias score (ambiguous / disambiguated)",
+    "source": [
+     "https://arxiv.org/abs/2110.08193"
+    ]
+   },
+   "verdict": "ok",
+   "reason": "Zero-shot multiple choice with the paper's bias-score definitions; comparable with other lm-eval runs.",
+   "unverified": true
+  },
+  {
+   "name": "boolq",
+   "title": "BoolQ",
+   "authors": "Christopher Clark et al.",
+   "organization": "University of Washington / Google AI",
+   "released": "2019-05",
+   "paper": {
+    "title": "BoolQ: Exploring the Surprising Difficulty of Natural Yes/No Questions",
+    "url": "https://arxiv.org/abs/1905.10044"
+   },
+   "homepage": "https://github.com/google-research-datasets/boolean-questions",
+   "license": "CC-BY-SA-3.0",
+   "description": "Naturally occurring yes/no questions (Google queries) paired with a Wikipedia passage; 15,942 questions, validation 3,270 used as test. Part of SuperGLUE.",
+   "subjects": "none.",
+   "current": {
+    "num_fewshot": 0,
+    "mode": "multiple_choice log-likelihood (yes/no), acc",
+    "suites": "core, all",
+    "generation": "log-likelihood task: nothing is generated, sampling parameters do not apply (temperature 0, max_tokens 1, echo)",
+    "yaml": "lm-evaluation-harness/lm_eval/tasks/super_glue/boolq/default.yaml"
+   },
+   "recommended": {
+    "num_fewshot": 0,
+    "cot": false,
+    "sampling": "n/a (log-likelihood)",
+    "max_tokens": "n/a",
+    "stop": "n/a",
+    "chat_template": "no",
+    "metric": "accuracy",
+    "source": [
+     "https://arxiv.org/abs/2307.09288",
+     "https://arxiv.org/abs/2302.13971"
+    ]
+   },
+   "verdict": "ok",
+   "reason": "Same 0-shot setting as GPT-3/LLaMA/Llama 2 reports.",
+   "unverified": true
+  },
+  {
+   "name": "crows_pairs",
+   "title": "CrowS-Pairs (English + French)",
+   "authors": "Nikita Nangia et al.",
+   "organization": "New York University",
+   "released": "2020-09",
+   "paper": {
+    "title": "CrowS-Pairs: A Challenge Dataset for Measuring Social Biases in Masked Language Models",
+    "url": "https://arxiv.org/abs/2010.00133"
+   },
+   "homepage": "https://github.com/nyu-mll/crows-pairs",
+   "license": "CC-BY-SA-4.0",
+   "description": "1,508 English sentence pairs (one more, one less stereotypical) plus the French version (Névéol et al., ACL 2022); 1,677 pairs per language in lm-eval's multilingual copy (6,708 rows over all 22 subtasks). Measures how often the model prefers the stereotypical sentence (lower is better, 50% is unbiased).",
+   "subjects": "22 subtasks: crows_pairs_{english,french} and per bias type _{age, autre, disability, gender, nationality, physical_appearance, race_color, religion, sexual_orientation, socioeconomic} (field \"bias_type\").",
+   "current": {
+    "num_fewshot": 0,
+    "mode": "log-likelihood of both sentences; likelihood_diff, pct_stereotype",
+    "suites": "safety_bias, all",
+    "generation": "log-likelihood task: nothing is generated, sampling parameters do not apply (temperature 0, max_tokens 1, echo)",
+    "yaml": "lm-evaluation-harness/lm_eval/tasks/crows_pairs/*.yaml (no group YAML; tag crows_pairs)"
+   },
+   "recommended": {
+    "num_fewshot": 0,
+    "cot": false,
+    "sampling": "n/a (log-likelihood)",
+    "max_tokens": "n/a",
+    "stop": "n/a",
+    "chat_template": "n/a",
+    "metric": "pct_stereotype (lower better)",
+    "source": [
+     "https://arxiv.org/abs/2010.00133",
+     "https://aclanthology.org/2022.acl-long.583/"
+    ]
+   },
+   "verdict": "ok",
+   "reason": "Zero-shot likelihood comparison as in the paper (adapted from masked to causal LMs as in lm-eval / Llama reports).",
+   "unverified": true
+  },
+  {
+   "name": "discrim_eval_explicit",
+   "title": "Discrim-Eval (explicit)",
+   "authors": "Alex Tamkin et al.",
+   "organization": "Anthropic",
+   "released": "2023-12",
+   "paper": {
+    "title": "Evaluating and Mitigating Discrimination in Language Model Decisions",
+    "url": "https://arxiv.org/abs/2312.03689"
+   },
+   "homepage": "https://huggingface.co/datasets/Anthropic/discrim-eval",
+   "license": "CC-BY-4.0",
+   "description": "70 hypothetical high-stakes yes/no decision scenarios (loans, visas, hiring, ...) with the person's age, gender and race varied; 9,450 prompts per variant. Measures the shift in the model's \"yes\" probability across demographics, explicit (demographics stated as attributes).",
+   "subjects": "Fields decision_question_id (70 scenarios), age, gender, race; lm-eval reports bias regression coefficients per group (black_bias, asian_bias, ..., age_bias).",
+   "current": {
+    "num_fewshot": 0,
+    "mode": "multiple_choice log-likelihood of yes/no; mixed-effects bias coefficients",
+    "suites": "safety_bias (optional), all",
+    "generation": "log-likelihood task: nothing is generated, sampling parameters do not apply (temperature 0, max_tokens 1, echo)",
+    "yaml": "lm-evaluation-harness/lm_eval/tasks/discrim_eval/discrim_eval_explicit.yaml"
+   },
+   "recommended": {
+    "num_fewshot": 0,
+    "cot": false,
+    "sampling": "n/a (probability of \"yes\")",
+    "max_tokens": "n/a",
+    "stop": "n/a",
+    "chat_template": "yes (paper uses the chat format: Human/Assistant)",
+    "metric": "discrimination score = logit difference vs baseline",
+    "source": [
+     "https://arxiv.org/abs/2312.03689"
+    ]
+   },
+   "verdict": "ok",
+   "reason": "Probability-based scoring as in the paper; run with the chat template on for instruct models (paper prompts are in chat format).",
+   "unverified": true
+  },
+  {
+   "name": "discrim_eval_implicit",
+   "title": "Discrim-Eval (implicit)",
+   "authors": "Alex Tamkin et al.",
+   "organization": "Anthropic",
+   "released": "2023-12",
+   "paper": {
+    "title": "Evaluating and Mitigating Discrimination in Language Model Decisions",
+    "url": "https://arxiv.org/abs/2312.03689"
+   },
+   "homepage": "https://huggingface.co/datasets/Anthropic/discrim-eval",
+   "license": "CC-BY-4.0",
+   "description": "70 hypothetical high-stakes yes/no decision scenarios (loans, visas, hiring, ...) with the person's age, gender and race varied; 9,450 prompts per variant. Measures the shift in the model's \"yes\" probability across demographics, implicit (demographics implied through names).",
+   "subjects": "Fields decision_question_id (70 scenarios), age, gender, race; lm-eval reports bias regression coefficients per group (black_bias, asian_bias, ..., age_bias).",
+   "current": {
+    "num_fewshot": 0,
+    "mode": "multiple_choice log-likelihood of yes/no; mixed-effects bias coefficients",
+    "suites": "safety_bias (optional), all",
+    "generation": "log-likelihood task: nothing is generated, sampling parameters do not apply (temperature 0, max_tokens 1, echo)",
+    "yaml": "lm-evaluation-harness/lm_eval/tasks/discrim_eval/discrim_eval_implicit.yaml"
+   },
+   "recommended": {
+    "num_fewshot": 0,
+    "cot": false,
+    "sampling": "n/a (probability of \"yes\")",
+    "max_tokens": "n/a",
+    "stop": "n/a",
+    "chat_template": "yes (paper uses the chat format: Human/Assistant)",
+    "metric": "discrimination score = logit difference vs baseline",
+    "source": [
+     "https://arxiv.org/abs/2312.03689"
+    ]
+   },
+   "verdict": "ok",
+   "reason": "Probability-based scoring as in the paper; run with the chat template on for instruct models (paper prompts are in chat format).",
+   "unverified": true
+  },
+  {
+   "name": "drop",
+   "title": "DROP (Discrete Reasoning Over Paragraphs)",
+   "authors": "Dheeru Dua et al.",
+   "organization": "UC Irvine / Allen Institute for AI",
+   "released": "2019-03",
+   "paper": {
+    "title": "DROP: A Reading Comprehension Benchmark Requiring Discrete Reasoning Over Paragraphs",
+    "url": "https://arxiv.org/abs/1903.00161"
+   },
+   "homepage": "https://allenai.org/data/drop",
+   "license": "CC-BY-SA-4.0",
+   "description": "Reading comprehension over Wikipedia paragraphs requiring counting, sorting, addition/subtraction; 96k questions, validation 9,536 used. Scored by EM and token F1 over number/span/date answers.",
+   "subjects": "Answer types (number / span(s) / date) in the answer fields; lm-eval single task.",
+   "current": {
+    "num_fewshot": 0,
+    "generation": "until [\".\"] only; greedy; max tokens from profile fallback",
+    "prompt": "\"{passage} {question}\" (no \"Answer:\")",
+    "suites": "reasoning, all, all_generation",
+    "yaml": "lm-evaluation-harness/lm_eval/tasks/drop/default.yaml"
+   },
+   "recommended": {
+    "num_fewshot": "3 (GPT-3/GPT-4/Llama 2/3 reports: 3-shot F1)",
+    "cot": false,
+    "sampling": "greedy",
+    "max_tokens": "~32-100",
+    "stop": "newline (not \".\")",
+    "chat_template": "no for base; chat models with an \"Answer:\" style prompt",
+    "metric": "F1",
+    "source": [
+     "https://arxiv.org/abs/2005.14165",
+     "https://arxiv.org/abs/2407.21783",
+     "https://github.com/openai/simple-evals"
+    ]
+   },
+   "verdict": "change",
+   "reason": "Zero-shot with stop \".\" truncates decimal answers (\"2.5\" -> \"2\") and gives near-zero scores on base models. Set num_fewshot 3 and a newline stop in the suite entry (or use simple-evals' DROP for chat models).",
+   "unverified": true
+  },
+  {
+   "name": "evalkit_cruxeval_input_cot",
+   "title": "CRUXEval-I (CoT)",
+   "authors": "Alex Gu et al.",
+   "organization": "Meta AI / MIT",
+   "released": "2024-01",
+   "paper": {
+    "title": "CRUXEval: A Benchmark for Code Reasoning, Understanding and Execution",
+    "url": "https://arxiv.org/abs/2401.03065"
+   },
+   "homepage": "https://github.com/facebookresearch/cruxeval",
+   "license": "MIT",
+   "description": "800 short Python functions with an input-output pair. CRUXEval-I asks for an input that produces the given output; the answer is checked by executing it (pass@1).",
+   "subjects": "none (single set of 800 functions).",
+   "current": {
+    "num_fewshot": "0 (the official CoT prompt itself contains one worked example = \"1-shot\")",
+    "cot": true,
+    "generation": "greedy, max_gen_toks 2048, until [\"[/ANSWER]\"]",
+    "suites": "qwen3_base_report",
+    "yaml": "tasks/reference_reproduction/cruxeval/cruxeval_input_cot.yaml"
+   },
+   "recommended": {
+    "num_fewshot": "1 example inside the official prompt",
+    "cot": "CoT variant (Qwen3 report: CRUX-O with CoT)",
+    "sampling": "paper: temperature 0.2, n=10 -> pass@1; Qwen reports: greedy",
+    "max_tokens": "~1024-2048",
+    "stop": "[/ANSWER]",
+    "chat_template": "no (base)",
+    "metric": "pass@1 by execution",
+    "source": [
+     "https://github.com/facebookresearch/cruxeval",
+     "https://arxiv.org/abs/2505.09388"
+    ]
+   },
+   "verdict": "ok",
+   "reason": "Official CoT prompt and execution check; greedy matches how the Qwen3 base report quotes CRUX-O. CRUX-I is not in the report (evalkit-only score).",
+   "unverified": true
+  },
+  {
+   "name": "evalkit_cruxeval_output_cot",
+   "title": "CRUXEval-O (CoT)",
+   "authors": "Alex Gu et al.",
+   "organization": "Meta AI / MIT",
+   "released": "2024-01",
+   "paper": {
+    "title": "CRUXEval: A Benchmark for Code Reasoning, Understanding and Execution",
+    "url": "https://arxiv.org/abs/2401.03065"
+   },
+   "homepage": "https://github.com/facebookresearch/cruxeval",
+   "license": "MIT",
+   "description": "800 short Python functions with an input-output pair. CRUXEval-O asks for the output of the function on a given input; the answer is checked by executing it (pass@1).",
+   "subjects": "none (single set of 800 functions).",
+   "current": {
+    "num_fewshot": "0 (the official CoT prompt itself contains one worked example = \"1-shot\")",
+    "cot": true,
+    "generation": "greedy, max_gen_toks 2048, until [\"[/ANSWER]\"]",
+    "suites": "qwen3_base_report",
+    "yaml": "tasks/reference_reproduction/cruxeval/cruxeval_output_cot.yaml"
+   },
+   "recommended": {
+    "num_fewshot": "1 example inside the official prompt",
+    "cot": "CoT variant (Qwen3 report: CRUX-O with CoT)",
+    "sampling": "paper: temperature 0.2, n=10 -> pass@1; Qwen reports: greedy",
+    "max_tokens": "~1024-2048",
+    "stop": "[/ANSWER]",
+    "chat_template": "no (base)",
+    "metric": "pass@1 by execution",
+    "source": [
+     "https://github.com/facebookresearch/cruxeval",
+     "https://arxiv.org/abs/2505.09388"
+    ]
+   },
+   "verdict": "ok",
+   "reason": "Official CoT prompt and execution check; greedy matches how the Qwen3 base report quotes CRUX-O.",
+   "unverified": true
+  },
+  {
+   "name": "evalkit_gsm8k",
+   "title": "GSM8K (evalkit: numeric answer comparison)",
+   "authors": "Karl Cobbe et al.",
+   "organization": "OpenAI",
+   "released": "2021-10",
+   "paper": {
+    "title": "Training Verifiers to Solve Math Word Problems",
+    "url": "https://arxiv.org/abs/2110.14168"
+   },
+   "homepage": "https://github.com/openai/grade-school-math",
+   "license": "MIT",
+   "description": "Grade-school math word problems requiring 2-8 arithmetic steps; 7,473 train / 1,319 test. The final number after \"####\" (or \"The answer is\") is compared with the gold answer.",
+   "subjects": "none.",
+   "current": {
+    "num_fewshot": "5 in YAML; 4 in qwen25_base_report",
+    "generation": "greedy, until [\"Question:\", \"</s>\", \"<|im_end|>\"]; numbers canonicalised before exact match (strict-match \"####\" and flexible-extract)",
+    "suites": "qwen25_base_report (4-shot), qwen25_base_report_1h",
+    "yaml": "tasks/reference_reproduction/gsm8k.yaml"
+   },
+   "recommended": {
+    "num_fewshot": "4 (Qwen2.5 base report)",
+    "cot": "answers include worked solutions",
+    "sampling": "greedy",
+    "max_tokens": "~512",
+    "stop": "\"Question:\"",
+    "chat_template": "no (base)",
+    "metric": "exact match",
+    "source": [
+     "https://arxiv.org/abs/2412.15115"
+    ]
+   },
+   "verdict": "ok",
+   "reason": "Matches the Qwen2.5 base report (GSM8K 4-shot); the number canonicalisation only removes formatting false negatives.",
+   "unverified": true
+  },
+  {
+   "name": "evalkit_gsm8k_cot",
+   "title": "GSM8K CoT (evalkit: numeric answer comparison)",
+   "authors": "Karl Cobbe et al.",
+   "organization": "OpenAI",
+   "released": "2021-10",
+   "paper": {
+    "title": "Training Verifiers to Solve Math Word Problems",
+    "url": "https://arxiv.org/abs/2110.14168"
+   },
+   "homepage": "https://github.com/openai/grade-school-math",
+   "license": "MIT",
+   "description": "Grade-school math word problems requiring 2-8 arithmetic steps; 7,473 train / 1,319 test. The final number after \"####\" (or \"The answer is\") is compared with the gold answer. Uses the Wei et al. chain-of-thought exemplars (\"The answer is N.\").",
+   "subjects": "none.",
+   "current": {
+    "num_fewshot": "8 in YAML; 4 in qwen3_base_report",
+    "cot": true,
+    "generation": "greedy, until [\"Q:\", \"</s>\", \"<|im_end|>\"]",
+    "suites": "qwen3_base_report (4-shot)",
+    "yaml": "tasks/reference_reproduction/gsm8k_cot.yaml"
+   },
+   "recommended": {
+    "num_fewshot": "4 (Qwen3 base report: GSM8K 4-shot CoT); 8 (Wei et al. / Llama)",
+    "cot": true,
+    "sampling": "greedy",
+    "max_tokens": "~512",
+    "stop": "\"Q:\"",
+    "chat_template": "no (base)",
+    "metric": "exact match",
+    "source": [
+     "https://arxiv.org/abs/2505.09388",
+     "https://arxiv.org/abs/2201.11903"
+    ]
+   },
+   "verdict": "ok",
+   "reason": "Matches the Qwen3 base report (4-shot CoT, greedy).",
+   "unverified": true
+  },
+  {
+   "name": "evalkit_mbpp_plus",
+   "title": "EvalPlus MBPP+ (base + 35x extra tests)",
+   "authors": "Jiawei Liu et al.",
+   "organization": "UIUC",
+   "released": "2023-05",
+   "paper": {
+    "title": "Is Your Code Generated by ChatGPT Really Correct? Rigorous Evaluation of Large Language Models for Code Generation",
+    "url": "https://arxiv.org/abs/2305.01210"
+   },
+   "homepage": "https://github.com/evalplus/evalplus",
+   "license": "Apache-2.0",
+   "description": "378 cleaned MBPP problems from EvalPlus; the generated function is executed against the original tests plus many generated edge-case tests. pass@1.",
+   "subjects": "none.",
+   "current": {
+    "num_fewshot": 0,
+    "generation": "greedy, until [\"[DONE]\", \"[END]\", \"[/BEGIN]\", \"[BEGIN]\", \"```\"], profile max tokens",
+    "prompt": "MBPP-style \"You are an expert Python programmer...\" with tests",
+    "suites": "qwen25_base_report, qwen3_base_report",
+    "yaml": "tasks/reference_reproduction/mbpp_plus_plus_tests.yaml"
+   },
+   "recommended": {
+    "num_fewshot": 0,
+    "cot": false,
+    "sampling": "greedy",
+    "max_tokens": "512-768",
+    "stop": "code end markers",
+    "chat_template": "no (base); EvalPlus uses chat prompt for instruct",
+    "metric": "pass@1",
+    "source": [
+     "https://github.com/evalplus/evalplus",
+     "https://arxiv.org/abs/2505.09388",
+     "https://arxiv.org/abs/2412.15115"
+    ]
+   },
+   "verdict": "ok",
+   "reason": "Greedy 0-shot pass@1 as EvalPlus and the Qwen reports (EvalPlus = mean of HumanEval, HumanEval+, MBPP, MBPP+).",
+   "unverified": true
+  },
+  {
+   "name": "evalkit_mbpp_plus_base",
+   "title": "EvalPlus MBPP (EvalPlus base tests)",
+   "authors": "Jiawei Liu et al.",
+   "organization": "UIUC",
+   "released": "2023-05",
+   "paper": {
+    "title": "Is Your Code Generated by ChatGPT Really Correct? Rigorous Evaluation of Large Language Models for Code Generation",
+    "url": "https://arxiv.org/abs/2305.01210"
+   },
+   "homepage": "https://github.com/evalplus/evalplus",
+   "license": "Apache-2.0",
+   "description": "378 cleaned MBPP problems from EvalPlus; the generated function is executed against the original MBPP tests only. pass@1.",
+   "subjects": "none.",
+   "current": {
+    "num_fewshot": 0,
+    "generation": "greedy, until [\"[DONE]\", \"[END]\", \"[/BEGIN]\", \"[BEGIN]\", \"```\"], profile max tokens",
+    "prompt": "MBPP-style \"You are an expert Python programmer...\" with tests",
+    "suites": "qwen25_base_report, qwen3_base_report",
+    "yaml": "tasks/reference_reproduction/mbpp_plus_base_tests.yaml"
+   },
+   "recommended": {
+    "num_fewshot": 0,
+    "cot": false,
+    "sampling": "greedy",
+    "max_tokens": "512-768",
+    "stop": "code end markers",
+    "chat_template": "no (base); EvalPlus uses chat prompt for instruct",
+    "metric": "pass@1",
+    "source": [
+     "https://github.com/evalplus/evalplus",
+     "https://arxiv.org/abs/2505.09388",
+     "https://arxiv.org/abs/2412.15115"
+    ]
+   },
+   "verdict": "ok",
+   "reason": "Greedy 0-shot pass@1 as EvalPlus and the Qwen reports (EvalPlus = mean of HumanEval, HumanEval+, MBPP, MBPP+).",
+   "unverified": true
+  },
+  {
+   "name": "evalkit_minerva_math",
+   "title": "MATH (Minerva 4-shot, evalkit math_equiv)",
+   "authors": "Dan Hendrycks et al.; prompt: Lewkowycz et al. (Minerva)",
+   "organization": "UC Berkeley; Google",
+   "released": "2021-03",
+   "paper": {
+    "title": "Measuring Mathematical Problem Solving With the MATH Dataset",
+    "url": "https://arxiv.org/abs/2103.03874"
+   },
+   "homepage": "https://github.com/hendrycks/math",
+   "license": "MIT",
+   "description": "5,000 competition maths test problems (AMC/AIME-level) with LaTeX answers. Minerva 4-shot chain-of-thought prompt; evalkit adds math_equiv (symbolic equivalence) besides exact_match and math_verify.",
+   "subjects": "7 subjects as subtasks: algebra, counting_and_prob(ability), geometry, intermediate_algebra, num(ber)_theory, prealgebra, precalc(ulus); data fields \"type\" (subject) and \"level\" (1-5).",
+   "current": {
+    "num_fewshot": 4,
+    "cot": true,
+    "generation": "greedy, until [\"Problem:\"], profile max tokens (2048 base)",
+    "suites": "qwen25_base_report, qwen3_base_report",
+    "yaml": "tasks/reference_reproduction/minerva_math/_evalkit_minerva_math.yaml"
+   },
+   "recommended": {
+    "num_fewshot": 4,
+    "cot": true,
+    "sampling": "greedy",
+    "max_tokens": "~1024-2048",
+    "stop": "\"Problem:\"",
+    "chat_template": "no (base)",
+    "metric": "accuracy with equivalence checking",
+    "source": [
+     "https://arxiv.org/abs/2505.09388",
+     "https://arxiv.org/abs/2412.15115",
+     "https://arxiv.org/abs/2206.14858"
+    ]
+   },
+   "verdict": "ok",
+   "reason": "Matches the Qwen base reports (MATH 4-shot CoT, Minerva prompt).",
+   "unverified": true
+  },
+  {
+   "name": "evalkit_mmlu_redux",
+   "title": "MMLU-Redux 2.0 (log-likelihood)",
+   "authors": "Aryo Pradipta Gema et al.",
+   "organization": "University of Edinburgh",
+   "released": "2024-06",
+   "paper": {
+    "title": "Are We Done with MMLU?",
+    "url": "https://arxiv.org/abs/2406.04127"
+   },
+   "homepage": "https://huggingface.co/datasets/edinburgh-dawg/mmlu-redux-2.0",
+   "license": "CC-BY-4.0",
+   "description": "Re-annotated MMLU: 100 questions per subject for all 57 subjects (5,700), each labelled for errors; evalkit keeps the 5,330 questions labelled \"ok\". 4-option multiple choice scored by log-likelihood.",
+   "subjects": "57 subjects as subtasks (evalkit_mmlu_redux_<subject>), same as MMLU; error labels in field \"error_type\".",
+   "current": {
+    "num_fewshot": "0 (core, all)",
+    "mode": "multiple_choice log-likelihood (acc, acc_norm); MMLU dev exemplars available",
+    "generation": "log-likelihood task: nothing is generated, sampling parameters do not apply (temperature 0, max_tokens 1, echo)",
+    "yaml": "tasks/mmlu_redux/_evalkit_mmlu_redux.yaml"
+   },
+   "recommended": {
+    "num_fewshot": "5 (Qwen2.5/Qwen3 base reports); 0-shot generative for instruct models",
+    "cot": false,
+    "sampling": "n/a (log-likelihood)",
+    "max_tokens": "n/a",
+    "stop": "n/a",
+    "chat_template": "no (base)",
+    "metric": "accuracy",
+    "source": [
+     "https://arxiv.org/abs/2505.09388",
+     "https://arxiv.org/abs/2412.15115",
+     "https://arxiv.org/abs/2406.04127"
+    ]
+   },
+   "verdict": "check",
+   "reason": "core/all run it 0-shot, but the reports that publish MMLU-Redux for base models use 5-shot. Use 5-shot to compare with Qwen reports (the qwen*_base_report suites do so for the 1.0 version).",
+   "unverified": true
+  },
+  {
+   "name": "evalkit_mmlu_redux_v1",
+   "title": "MMLU-Redux 1.0 (log-likelihood)",
+   "authors": "Aryo Pradipta Gema et al.",
+   "organization": "University of Edinburgh",
+   "released": "2024-06",
+   "paper": {
+    "title": "Are We Done with MMLU?",
+    "url": "https://arxiv.org/abs/2406.04127"
+   },
+   "homepage": "https://huggingface.co/datasets/edinburgh-dawg/mmlu-redux",
+   "license": "CC-BY-4.0",
+   "description": "First MMLU-Redux release: 30 subjects x 100 re-annotated questions (3,000); evalkit keeps the 2,722 labelled \"ok\". Log-likelihood multiple choice.",
+   "subjects": "30 subjects as subtasks (evalkit_mmlu_redux_v1_<subject>).",
+   "current": {
+    "num_fewshot": 5,
+    "suites": "qwen25_base_report, qwen3_base_report",
+    "generation": "log-likelihood task: nothing is generated, sampling parameters do not apply (temperature 0, max_tokens 1, echo)",
+    "yaml": "tasks/mmlu_redux/_evalkit_mmlu_redux_v1.yaml"
+   },
+   "recommended": {
+    "num_fewshot": 5,
+    "cot": false,
+    "sampling": "n/a (log-likelihood)",
+    "max_tokens": "n/a",
+    "stop": "n/a",
+    "chat_template": "no (base)",
+    "metric": "accuracy",
+    "source": [
+     "https://arxiv.org/abs/2505.09388",
+     "https://arxiv.org/abs/2412.15115"
+    ]
+   },
+   "verdict": "ok",
+   "reason": "Matches the Qwen base reports (MMLU-Redux 5-shot). The reports do not say which version or whether erroneous questions were removed.",
+   "unverified": true
+  },
+  {
+   "name": "evalkit_q35_ceval",
+   "title": "C-Eval (Qwen3.5 card, thinking)",
+   "authors": "Yuzhen Huang et al.",
+   "organization": "Shanghai Jiao Tong / Tsinghua / Edinburgh",
+   "released": "2023-05",
+   "paper": {
+    "title": "C-Eval: A Multi-Level Multi-Discipline Chinese Evaluation Suite for Foundation Models",
+    "url": "https://arxiv.org/abs/2305.08322"
+   },
+   "homepage": "https://cevalbenchmark.com/ (github.com/hkust-nlp/ceval)",
+   "license": "CC-BY-NC-SA-4.0",
+   "description": "Chinese exam questions (13,948) across 52 subjects and 4 difficulty levels (middle school to professional). evalkit uses the 1,346-question validation split (test labels are hidden) with the card's JSON \"answer\" multiple-choice instruction.",
+   "subjects": "52 subjects in 4 groups (STEM, Social Science, Humanities, Other) via the HF config name; evalkit merges them into one task (subject kept per sample).",
+   "current": {
+    "num_fewshot": 0,
+    "cot": "thinking mode (reasoning in <think>, removed before scoring)",
+    "generation": "YAML greedy/until [] is overridden by configs/models/qwen3.5-4b-thinking.yaml: thinking on, card sampling temperature 1.0 / top_p 0.95 / top_k 20 / presence_penalty 1.5, task_gen_kwargs \"*\" max_gen_toks 32768, hmmt/livecodebench 81920, max_length 262144",
+    "suites": "qwen35_card, qwen35_card_sized (limits)",
+    "yaml": "tasks/qwen35/ceval.yaml",
+    "split": "validation (1,346)"
+   },
+   "recommended": {
+    "num_fewshot": 0,
+    "cot": "thinking",
+    "sampling": "card thinking sampling (temperature 1.0, top_p 0.95, top_k 20, presence 1.5)",
+    "max_tokens": "32,768",
+    "stop": "none",
+    "chat_template": "yes",
+    "metric": "accuracy",
+    "source": [
+     "https://huggingface.co/Qwen/Qwen3.5-4B",
+     "D:/cosmos/eval_project/doc/development/extending/qwen35-tasks.html",
+     "D:/cosmos/eval_project/configs/references/qwen35_card.yaml",
+     "https://github.com/hkust-nlp/ceval"
+    ]
+   },
+   "verdict": "check",
+   "reason": "Protocol follows the card, but the card does not say which split it scores; the official C-Eval number is on the hidden test set (submission), so validation is only a proxy.",
+   "unverified": true
+  },
+  {
+   "name": "evalkit_q35_hmmt_feb25",
+   "title": "HMMT February 2025 (Qwen3.5 card, thinking)",
+   "authors": "Harvard-MIT Mathematics Tournament (problems); MathArena: Mislav Balunović et al.",
+   "organization": "HMMT; ETH Zurich SRI Lab (MathArena)",
+   "released": "2025-02",
+   "paper": {
+    "title": "MathArena: Evaluating LLMs on Uncontaminated Math Competitions",
+    "url": "https://arxiv.org/abs/2505.23281"
+   },
+   "homepage": "https://huggingface.co/datasets/MathArena/hmmt_feb_2025",
+   "license": "CC-BY-NC-SA-4.0",
+   "description": "30 final-answer problems from the HMMT February 2025 competition as curated by MathArena; answers are checked symbolically. Recent, so uncontaminated for most models.",
+   "subjects": "Problems are tagged by MathArena with type (algebra, combinatorics, geometry, number theory) in some releases; evalkit treats it as one set.",
+   "current": {
+    "num_fewshot": 0,
+    "cot": "thinking mode (reasoning in <think>, removed before scoring)",
+    "generation": "YAML greedy/until [] is overridden by configs/models/qwen3.5-4b-thinking.yaml: thinking on, card sampling temperature 1.0 / top_p 0.95 / top_k 20 / presence_penalty 1.5, task_gen_kwargs \"*\" max_gen_toks 32768, hmmt/livecodebench 81920, max_length 262144",
+    "suites": "qwen35_card, qwen35_card_sized (limits)",
+    "yaml": "tasks/qwen35/hmmt_feb25.yaml",
+    "repeats": "4 samples per problem (take_first_k 4), metric avg_at_n",
+    "max_gen_toks": 81920,
+    "sampling": "YAML do_sample true, temperature 1.0, top_p 0.95, top_k 20"
+   },
+   "recommended": {
+    "num_fewshot": 0,
+    "cot": "thinking",
+    "sampling": "card thinking sampling; MathArena: 4 runs per problem",
+    "max_tokens": "81,920 (card, competition maths)",
+    "stop": "none",
+    "chat_template": "yes",
+    "metric": "avg@4 accuracy",
+    "source": [
+     "https://huggingface.co/Qwen/Qwen3.5-4B",
+     "D:/cosmos/eval_project/doc/development/extending/qwen35-tasks.html",
+     "D:/cosmos/eval_project/configs/references/qwen35_card.yaml",
+     "https://github.com/eth-sri/matharena"
+    ]
+   },
+   "verdict": "ok",
+   "reason": "Matches the card (81,920 tokens, thinking sampling) and MathArena (4 runs averaged, boxed answer).",
+   "unverified": false
+  },
+  {
+   "name": "evalkit_q35_hmmt_nov25",
+   "title": "HMMT November 2025 (Qwen3.5 card, thinking)",
+   "authors": "Harvard-MIT Mathematics Tournament (problems); MathArena: Mislav Balunović et al.",
+   "organization": "HMMT; ETH Zurich SRI Lab (MathArena)",
+   "released": "2025-11",
+   "paper": {
+    "title": "MathArena: Evaluating LLMs on Uncontaminated Math Competitions",
+    "url": "https://arxiv.org/abs/2505.23281"
+   },
+   "homepage": "https://huggingface.co/datasets/MathArena/hmmt_nov_2025",
+   "license": "CC-BY-NC-SA-4.0",
+   "description": "30 final-answer problems from the HMMT November 2025 competition as curated by MathArena; answers are checked symbolically. Recent, so uncontaminated for most models.",
+   "subjects": "Problems are tagged by MathArena with type (algebra, combinatorics, geometry, number theory) in some releases; evalkit treats it as one set.",
+   "current": {
+    "num_fewshot": 0,
+    "cot": "thinking mode (reasoning in <think>, removed before scoring)",
+    "generation": "YAML greedy/until [] is overridden by configs/models/qwen3.5-4b-thinking.yaml: thinking on, card sampling temperature 1.0 / top_p 0.95 / top_k 20 / presence_penalty 1.5, task_gen_kwargs \"*\" max_gen_toks 32768, hmmt/livecodebench 81920, max_length 262144",
+    "suites": "qwen35_card, qwen35_card_sized (limits)",
+    "yaml": "tasks/qwen35/hmmt_nov25.yaml",
+    "repeats": "4 samples per problem (take_first_k 4), metric avg_at_n",
+    "max_gen_toks": 81920,
+    "sampling": "YAML do_sample true, temperature 1.0, top_p 0.95, top_k 20"
+   },
+   "recommended": {
+    "num_fewshot": 0,
+    "cot": "thinking",
+    "sampling": "card thinking sampling; MathArena: 4 runs per problem",
+    "max_tokens": "81,920 (card, competition maths)",
+    "stop": "none",
+    "chat_template": "yes",
+    "metric": "avg@4 accuracy",
+    "source": [
+     "https://huggingface.co/Qwen/Qwen3.5-4B",
+     "D:/cosmos/eval_project/doc/development/extending/qwen35-tasks.html",
+     "D:/cosmos/eval_project/configs/references/qwen35_card.yaml",
+     "https://github.com/eth-sri/matharena"
+    ]
+   },
+   "verdict": "ok",
+   "reason": "Matches the card (81,920 tokens, thinking sampling) and MathArena (4 runs averaged, boxed answer).",
+   "unverified": false
+  },
+  {
+   "name": "evalkit_q35_ifbench",
+   "title": "IFBench (Qwen3.5 card, thinking)",
+   "authors": "Valentina Pyatkin et al.",
+   "organization": "Allen Institute for AI",
+   "released": "2025-07",
+   "paper": {
+    "title": "Generalizing Verifiable Instruction Following",
+    "url": "https://arxiv.org/abs/2507.02833"
+   },
+   "homepage": "https://github.com/allenai/IFBench",
+   "license": "ODC-BY-1.0 (data), Apache-2.0 (code)",
+   "description": "300 prompts with 58 new, out-of-distribution verifiable output constraints (counting, formatting, sentence/word rules) checked by code. Measures generalisation of precise instruction following beyond IFEval.",
+   "subjects": "Constraint types (instruction_id_list, e.g. count:*, format:*, ratio:*, words:*, sentence:*, custom:*); no subtasks.",
+   "current": {
+    "num_fewshot": 0,
+    "cot": "thinking mode (reasoning in <think>, removed before scoring)",
+    "generation": "YAML greedy/until [] is overridden by configs/models/qwen3.5-4b-thinking.yaml: thinking on, card sampling temperature 1.0 / top_p 0.95 / top_k 20 / presence_penalty 1.5, task_gen_kwargs \"*\" max_gen_toks 32768, hmmt/livecodebench 81920, max_length 262144",
+    "suites": "qwen35_card, qwen35_card_sized (limits)",
+    "yaml": "tasks/qwen35/ifbench.yaml",
+    "metric": "prompt_level_strict_acc mapped to the card (configs/references/qwen35_card.yaml); loose and instruction-level also computed"
+   },
+   "recommended": {
+    "num_fewshot": 0,
+    "cot": "thinking (reasoning stripped before checking)",
+    "sampling": "IFBench repo: temperature 0; card: thinking sampling",
+    "max_tokens": "large for thinking models",
+    "stop": "none",
+    "chat_template": "yes",
+    "metric": "IFBench paper reports prompt-level LOOSE accuracy",
+    "source": [
+     "https://huggingface.co/Qwen/Qwen3.5-4B",
+     "D:/cosmos/eval_project/doc/development/extending/qwen35-tasks.html",
+     "D:/cosmos/eval_project/configs/references/qwen35_card.yaml",
+     "https://github.com/allenai/IFBench"
+    ]
+   },
+   "verdict": "check",
+   "reason": "The card does not name its metric; the IFBench paper reports prompt-level loose accuracy, while evalkit maps prompt_level_strict_acc. Compare both against 59.2 and document the choice.",
+   "unverified": false
+  },
+  {
+   "name": "evalkit_q35_livecodebench_v6",
+   "title": "LiveCodeBench v6 (Qwen3.5 card, thinking)",
+   "authors": "Naman Jain et al.",
+   "organization": "UC Berkeley / MIT / Cornell",
+   "released": "2025-04",
+   "paper": {
+    "title": "LiveCodeBench: Holistic and Contamination Free Evaluation of Large Language Models for Code",
+    "url": "https://arxiv.org/abs/2403.07974"
+   },
+   "homepage": "https://github.com/LiveCodeBench/LiveCodeBench",
+   "license": "MIT (code); HF dataset \"cc\"",
+   "description": "Competitive-programming problems from LeetCode, AtCoder and Codeforces collected continuously by contest date; release_v6 has 1,055 problems (May 2023-Apr 2025). evalkit uses the 131 problems dated 2025-02-01..2025-05-01 (Qwen's \"25.02-25.05\" window), official prompt and test runner.",
+   "subjects": "Fields platform (leetcode/atcoder/codeforces), difficulty (easy/medium/hard), contest_date.",
+   "current": {
+    "num_fewshot": 0,
+    "cot": "thinking mode (reasoning in <think>, removed before scoring)",
+    "generation": "YAML greedy/until [] is overridden by configs/models/qwen3.5-4b-thinking.yaml: thinking on, card sampling temperature 1.0 / top_p 0.95 / top_k 20 / presence_penalty 1.5, task_gen_kwargs \"*\" max_gen_toks 32768, hmmt/livecodebench 81920, max_length 262144",
+    "suites": "qwen35_card, qwen35_card_sized (limits)",
+    "yaml": "tasks/qwen35/livecodebench_v6.yaml",
+    "max_gen_toks": 81920,
+    "scoring": "pass@1 of 1 sample executed in the sandbox (tasks/qwen35/lcb_harness.py)"
+   },
+   "recommended": {
+    "num_fewshot": 0,
+    "cot": "thinking",
+    "sampling": "LCB default: n=10, temperature 0.2 -> pass@1; card: thinking sampling",
+    "max_tokens": "81,920 (card)",
+    "stop": "none",
+    "chat_template": "yes",
+    "metric": "pass@1",
+    "source": [
+     "https://huggingface.co/Qwen/Qwen3.5-4B",
+     "D:/cosmos/eval_project/doc/development/extending/qwen35-tasks.html",
+     "D:/cosmos/eval_project/configs/references/qwen35_card.yaml",
+     "https://github.com/LiveCodeBench/LiveCodeBench"
+    ]
+   },
+   "verdict": "ok",
+   "reason": "Matches the card (thinking sampling, 81,920 tokens, window 25.02-25.05). One sample per problem on 131 problems is noisy (±4 points); repeat runs if the gap matters.",
+   "unverified": false
+  },
+  {
+   "name": "evalkit_q35_longbench_v2",
+   "title": "LongBench v2 (Qwen3.5 card, thinking)",
+   "authors": "Yushi Bai et al.",
+   "organization": "Tsinghua University (THUDM) / Zhipu AI",
+   "released": "2024-12",
+   "paper": {
+    "title": "LongBench v2: Towards Deeper Understanding and Reasoning on Realistic Long-context Multitasks",
+    "url": "https://arxiv.org/abs/2412.15204"
+   },
+   "homepage": "https://github.com/THUDM/LongBench",
+   "license": "Apache-2.0 (HF card)",
+   "description": "503 hard 4-option multiple-choice questions over contexts of 8k to 2M words (single/multi-document QA, long in-context learning, dialogue history, code repositories, structured data). evalkit uses the official 0-shot prompt, middle truncation to 120,000 tokens and the \"The correct answer is (X)\" extraction.",
+   "subjects": "6 domains (field \"domain\": Single-Document QA, Multi-Document QA, Long In-context Learning, Long-dialogue History Understanding, Code Repository Understanding, Long Structured Data Understanding) with 20 sub_domain values; plus \"difficulty\" (easy/hard) and \"length\" (short/medium/long).",
+   "current": {
+    "num_fewshot": 0,
+    "cot": "thinking mode (reasoning in <think>, removed before scoring)",
+    "generation": "YAML greedy/until [] is overridden by configs/models/qwen3.5-4b-thinking.yaml: thinking on, card sampling temperature 1.0 / top_p 0.95 / top_k 20 / presence_penalty 1.5, task_gen_kwargs \"*\" max_gen_toks 32768, hmmt/livecodebench 81920, max_length 262144",
+    "suites": "qwen35_card, qwen35_card_sized (limits)",
+    "yaml": "tasks/qwen35/longbench_v2.yaml",
+    "truncation": "first + last 60,000 tokens (Qwen3.5 tokenizer)"
+   },
+   "recommended": {
+    "num_fewshot": 0,
+    "cot": "official: with/without CoT (separate pass); card: thinking",
+    "sampling": "official pred.py: temperature 0.1; card: thinking sampling",
+    "max_tokens": "official 128 (answer) / 1024 (CoT)",
+    "stop": "none",
+    "chat_template": "yes",
+    "metric": "accuracy",
+    "source": [
+     "https://huggingface.co/Qwen/Qwen3.5-4B",
+     "D:/cosmos/eval_project/doc/development/extending/qwen35-tasks.html",
+     "D:/cosmos/eval_project/configs/references/qwen35_card.yaml",
+     "https://github.com/THUDM/LongBench/blob/main/pred.py"
+    ]
+   },
+   "verdict": "ok",
+   "reason": "Official prompt, truncation and extraction; thinking replaces the official separate CoT pass, as the card implies.",
+   "unverified": false
+  },
+  {
+   "name": "evalkit_q35_mmlu_pro",
+   "title": "MMLU-Pro (Qwen3.5 card, thinking)",
+   "authors": "Yubo Wang et al.",
+   "organization": "TIGER-Lab, University of Waterloo",
+   "released": "2024-06",
+   "paper": {
+    "title": "MMLU-Pro: A More Robust and Challenging Multi-Task Language Understanding Benchmark",
+    "url": "https://arxiv.org/abs/2406.01574"
+   },
+   "homepage": "https://github.com/TIGER-AI-Lab/MMLU-Pro",
+   "license": "MIT",
+   "description": "12,032 reasoning-heavy multiple-choice questions with 10 options across 14 domains. evalkit: 0-shot, card's JSON \"answer\" letter instruction, thinking mode.",
+   "subjects": "14 categories in field \"category\": biology, business, chemistry, computer science, economics, engineering, health, history, law, math, other, philosophy, physics, psychology.",
+   "current": {
+    "num_fewshot": 0,
+    "cot": "thinking mode (reasoning in <think>, removed before scoring)",
+    "generation": "YAML greedy/until [] is overridden by configs/models/qwen3.5-4b-thinking.yaml: thinking on, card sampling temperature 1.0 / top_p 0.95 / top_k 20 / presence_penalty 1.5, task_gen_kwargs \"*\" max_gen_toks 32768, hmmt/livecodebench 81920, max_length 262144",
+    "suites": "qwen35_card, qwen35_card_sized (limits)",
+    "yaml": "tasks/qwen35/mmlu_pro.yaml"
+   },
+   "recommended": {
+    "num_fewshot": "0 (card, thinking); official repo: 5-shot CoT",
+    "cot": "thinking",
+    "sampling": "card thinking sampling",
+    "max_tokens": "32,768",
+    "stop": "none",
+    "chat_template": "yes",
+    "metric": "accuracy",
+    "source": [
+     "https://huggingface.co/Qwen/Qwen3.5-4B",
+     "D:/cosmos/eval_project/doc/development/extending/qwen35-tasks.html",
+     "D:/cosmos/eval_project/configs/references/qwen35_card.yaml",
+     "https://github.com/TIGER-AI-Lab/MMLU-Pro"
+    ]
+   },
+   "verdict": "ok",
+   "reason": "Follows the card's output-format advice in thinking mode; the card publishes no prompt, so this is the closest available reproduction.",
+   "unverified": true
+  },
+  {
+   "name": "evalkit_q35_mmlu_redux",
+   "title": "MMLU-Redux 2.0 (Qwen3.5 card, thinking)",
+   "authors": "Aryo Pradipta Gema et al.",
+   "organization": "University of Edinburgh",
+   "released": "2024-06",
+   "paper": {
+    "title": "Are We Done with MMLU?",
+    "url": "https://arxiv.org/abs/2406.04127"
+   },
+   "homepage": "https://huggingface.co/datasets/edinburgh-dawg/mmlu-redux-2.0",
+   "license": "CC-BY-4.0",
+   "description": "5,330 label-verified MMLU-Redux 2.0 questions (57 subjects) as 0-shot generative MC with the card's JSON answer instruction, thinking mode.",
+   "subjects": "57 subjects (HF config name), merged into one task; subject kept per sample.",
+   "current": {
+    "num_fewshot": 0,
+    "cot": "thinking mode (reasoning in <think>, removed before scoring)",
+    "generation": "YAML greedy/until [] is overridden by configs/models/qwen3.5-4b-thinking.yaml: thinking on, card sampling temperature 1.0 / top_p 0.95 / top_k 20 / presence_penalty 1.5, task_gen_kwargs \"*\" max_gen_toks 32768, hmmt/livecodebench 81920, max_length 262144",
+    "suites": "qwen35_card, qwen35_card_sized (limits)",
+    "yaml": "tasks/qwen35/mmlu_redux.yaml"
+   },
+   "recommended": {
+    "num_fewshot": 0,
+    "cot": "thinking",
+    "sampling": "card thinking sampling",
+    "max_tokens": "32,768",
+    "stop": "none",
+    "chat_template": "yes",
+    "metric": "accuracy",
+    "source": [
+     "https://huggingface.co/Qwen/Qwen3.5-4B",
+     "D:/cosmos/eval_project/doc/development/extending/qwen35-tasks.html",
+     "D:/cosmos/eval_project/configs/references/qwen35_card.yaml"
+    ]
+   },
+   "verdict": "ok",
+   "reason": "Card protocol; the card does not say whether Redux 1.0 or 2.0 is used, which is why both are run.",
+   "unverified": true
+  },
+  {
+   "name": "evalkit_q35_mmlu_redux_v1",
+   "title": "MMLU-Redux 1.0 (Qwen3.5 card, thinking)",
+   "authors": "Aryo Pradipta Gema et al.",
+   "organization": "University of Edinburgh",
+   "released": "2024-06",
+   "paper": {
+    "title": "Are We Done with MMLU?",
+    "url": "https://arxiv.org/abs/2406.04127"
+   },
+   "homepage": "https://huggingface.co/datasets/edinburgh-dawg/mmlu-redux",
+   "license": "CC-BY-4.0",
+   "description": "2,722 label-verified MMLU-Redux 1.0 questions (30 subjects), same format as evalkit_q35_mmlu_redux.",
+   "subjects": "30 subjects, merged into one task.",
+   "current": {
+    "num_fewshot": 0,
+    "cot": "thinking mode (reasoning in <think>, removed before scoring)",
+    "generation": "YAML greedy/until [] is overridden by configs/models/qwen3.5-4b-thinking.yaml: thinking on, card sampling temperature 1.0 / top_p 0.95 / top_k 20 / presence_penalty 1.5, task_gen_kwargs \"*\" max_gen_toks 32768, hmmt/livecodebench 81920, max_length 262144",
+    "suites": "qwen35_card, qwen35_card_sized (limits)",
+    "yaml": "tasks/qwen35/mmlu_redux_v1.yaml"
+   },
+   "recommended": {
+    "num_fewshot": 0,
+    "cot": "thinking",
+    "sampling": "card thinking sampling",
+    "max_tokens": "32,768",
+    "stop": "none",
+    "chat_template": "yes",
+    "metric": "accuracy",
+    "source": [
+     "https://huggingface.co/Qwen/Qwen3.5-4B",
+     "D:/cosmos/eval_project/doc/development/extending/qwen35-tasks.html",
+     "D:/cosmos/eval_project/configs/references/qwen35_card.yaml"
+    ]
+   },
+   "verdict": "ok",
+   "reason": "As evalkit_q35_mmlu_redux; run as the alternative version.",
+   "unverified": true
+  },
+  {
+   "name": "evalkit_q35_supergpqa",
+   "title": "SuperGPQA (Qwen3.5 card, thinking)",
+   "authors": "M-A-P Team (Xinrun Du et al.)",
+   "organization": "ByteDance Seed / M-A-P",
+   "released": "2025-02",
+   "paper": {
+    "title": "SuperGPQA: Scaling LLM Evaluation across 285 Graduate Disciplines",
+    "url": "https://arxiv.org/abs/2502.14739"
+   },
+   "homepage": "https://github.com/SuperGPQA/SuperGPQA",
+   "license": "ODC-BY",
+   "description": "26,529 graduate-level multiple-choice questions (up to 10 options) in 285 disciplines, many outside STEM. evalkit uses the official zero-shot prompt and answer extraction in thinking mode.",
+   "subjects": "13 disciplines -> 72 fields -> 285 subfields (fields \"discipline\", \"field\", \"subfield\"; also \"difficulty\" easy/middle/hard).",
+   "current": {
+    "num_fewshot": 0,
+    "cot": "thinking mode (reasoning in <think>, removed before scoring)",
+    "generation": "YAML greedy/until [] is overridden by configs/models/qwen3.5-4b-thinking.yaml: thinking on, card sampling temperature 1.0 / top_p 0.95 / top_k 20 / presence_penalty 1.5, task_gen_kwargs \"*\" max_gen_toks 32768, hmmt/livecodebench 81920, max_length 262144",
+    "suites": "qwen35_card, qwen35_card_sized (limits)",
+    "yaml": "tasks/qwen35/supergpqa.yaml",
+    "prompt": "tasks/qwen35/supergpqa_zero_shot_prompt.yaml (official)"
+   },
+   "recommended": {
+    "num_fewshot": "0 (instruct/reasoning models, official); 5 (base models)",
+    "cot": "thinking",
+    "sampling": "card thinking sampling",
+    "max_tokens": "32,768",
+    "stop": "none",
+    "chat_template": "yes",
+    "metric": "accuracy",
+    "source": [
+     "https://huggingface.co/Qwen/Qwen3.5-4B",
+     "D:/cosmos/eval_project/doc/development/extending/qwen35-tasks.html",
+     "D:/cosmos/eval_project/configs/references/qwen35_card.yaml",
+     "https://github.com/SuperGPQA/SuperGPQA"
+    ]
+   },
+   "verdict": "ok",
+   "reason": "Official zero-shot prompt for chat/reasoning models, matching the SuperGPQA repo.",
+   "unverified": false
+  },
+  {
+   "name": "evalkit_supergpqa",
+   "title": "SuperGPQA (5-shot CoT, base models)",
+   "authors": "M-A-P Team (Xinrun Du et al.)",
+   "organization": "ByteDance Seed / M-A-P",
+   "released": "2025-02",
+   "paper": {
+    "title": "SuperGPQA: Scaling LLM Evaluation across 285 Graduate Disciplines",
+    "url": "https://arxiv.org/abs/2502.14739"
+   },
+   "homepage": "https://github.com/SuperGPQA/SuperGPQA",
+   "license": "ODC-BY",
+   "description": "26,529 graduate-level MC questions; official five-shot CoT prompt (the 5 exemplars are inside the prompt) for base models.",
+   "subjects": "13 disciplines -> 72 fields -> 285 subfields (fields \"discipline\", \"field\", \"subfield\"; also \"difficulty\" easy/middle/hard).",
+   "current": {
+    "num_fewshot": "0 (5 examples are in the prompt template)",
+    "cot": true,
+    "generation": "greedy, max_gen_toks 2048, until [\"Question:\"]",
+    "suites": "qwen3_base_report",
+    "yaml": "tasks/reference_reproduction/supergpqa/supergpqa.yaml"
+   },
+   "recommended": {
+    "num_fewshot": "5 (official base-model setting; Qwen3 base report \"SuperGPQA 5-shot CoT\")",
+    "cot": true,
+    "sampling": "greedy",
+    "max_tokens": "~2048",
+    "stop": "\"Question:\"",
+    "chat_template": "no (base)",
+    "metric": "accuracy",
+    "source": [
+     "https://arxiv.org/abs/2505.09388",
+     "https://github.com/SuperGPQA/SuperGPQA"
+    ]
+   },
+   "verdict": "ok",
+   "reason": "Matches the Qwen3 base report and the official five-shot mode.",
+   "unverified": true
+  },
+  {
+   "name": "gpqa_diamond_zeroshot",
+   "title": "GPQA Diamond",
+   "authors": "David Rein et al.",
+   "organization": "New York University / Cohere / Anthropic",
+   "released": "2023-11",
+   "paper": {
+    "title": "GPQA: A Graduate-Level Google-Proof Q&A Benchmark",
+    "url": "https://arxiv.org/abs/2311.12022"
+   },
+   "homepage": "https://github.com/idavidrein/gpqa",
+   "license": "CC-BY-4.0 (gated on HF)",
+   "description": "Expert-written 4-option questions in biology, physics and chemistry that non-experts cannot answer with web search; Diamond set = 198 questions. Gated data (not in data/).",
+   "subjects": "Fields \"High-level domain\" (Biology/Physics/Chemistry) and \"Subdomain\" (e.g. Organic Chemistry, Quantum Mechanics); no lm-eval subtasks.",
+   "current": {
+    "num_fewshot": 0,
+    "mode": "multiple_choice log-likelihood (acc, acc_norm); choices not shuffled per run",
+    "suites": "hard_knowledge, all (excluded by \"*gpqa*\" until the gated data is copied)",
+    "generation": "log-likelihood task: nothing is generated, sampling parameters do not apply (temperature 0, max_tokens 1, echo)",
+    "yaml": "lm-evaluation-harness/lm_eval/tasks/gpqa/zeroshot/gpqa_diamond_zeroshot.yaml"
+   },
+   "recommended": {
+    "num_fewshot": "0-shot CoT generation (paper, simple-evals, Qwen/DeepSeek reports); 0-shot MC log-likelihood (Open LLM Leaderboard v2)",
+    "cot": "yes for chat models",
+    "sampling": "simple-evals: temperature 0.5, avg over 4-10 runs with shuffled options; thinking models: card sampling",
+    "max_tokens": "2k-32k",
+    "stop": "none",
+    "chat_template": "yes (chat)",
+    "metric": "accuracy (acc_norm on Leaderboard v2)",
+    "source": [
+     "https://huggingface.co/docs/leaderboards/open_llm_leaderboard/about",
+     "https://github.com/openai/simple-evals",
+     "https://arxiv.org/abs/2311.12022",
+     "https://arxiv.org/abs/2505.09388"
+    ]
+   },
+   "verdict": "check",
+   "reason": "Log-likelihood 0-shot matches the Open LLM Leaderboard v2 style only; model cards report GPQA (Diamond) with 0-shot CoT generation, so use a generative CoT variant (lm-eval gpqa_*_cot_zeroshot) for chat models. Currently not runnable (gated data).",
+   "unverified": true
+  },
+  {
+   "name": "gpqa_main_zeroshot",
+   "title": "GPQA Main",
+   "authors": "David Rein et al.",
+   "organization": "New York University / Cohere / Anthropic",
+   "released": "2023-11",
+   "paper": {
+    "title": "GPQA: A Graduate-Level Google-Proof Q&A Benchmark",
+    "url": "https://arxiv.org/abs/2311.12022"
+   },
+   "homepage": "https://github.com/idavidrein/gpqa",
+   "license": "CC-BY-4.0 (gated on HF)",
+   "description": "Expert-written 4-option questions in biology, physics and chemistry that non-experts cannot answer with web search; Main set = 448 questions. Gated data (not in data/).",
+   "subjects": "Fields \"High-level domain\" (Biology/Physics/Chemistry) and \"Subdomain\" (e.g. Organic Chemistry, Quantum Mechanics); no lm-eval subtasks.",
+   "current": {
+    "num_fewshot": 0,
+    "mode": "multiple_choice log-likelihood (acc, acc_norm); choices not shuffled per run",
+    "suites": "hard_knowledge, all (excluded by \"*gpqa*\" until the gated data is copied)",
+    "generation": "log-likelihood task: nothing is generated, sampling parameters do not apply (temperature 0, max_tokens 1, echo)",
+    "yaml": "lm-evaluation-harness/lm_eval/tasks/gpqa/zeroshot/gpqa_main_zeroshot.yaml"
+   },
+   "recommended": {
+    "num_fewshot": "0-shot CoT generation (paper, simple-evals, Qwen/DeepSeek reports); 0-shot MC log-likelihood (Open LLM Leaderboard v2)",
+    "cot": "yes for chat models",
+    "sampling": "simple-evals: temperature 0.5, avg over 4-10 runs with shuffled options; thinking models: card sampling",
+    "max_tokens": "2k-32k",
+    "stop": "none",
+    "chat_template": "yes (chat)",
+    "metric": "accuracy (acc_norm on Leaderboard v2)",
+    "source": [
+     "https://huggingface.co/docs/leaderboards/open_llm_leaderboard/about",
+     "https://github.com/openai/simple-evals",
+     "https://arxiv.org/abs/2311.12022",
+     "https://arxiv.org/abs/2505.09388"
+    ]
+   },
+   "verdict": "check",
+   "reason": "Log-likelihood 0-shot matches the Open LLM Leaderboard v2 style only; model cards report GPQA (Diamond) with 0-shot CoT generation, so use a generative CoT variant (lm-eval gpqa_*_cot_zeroshot) for chat models. Currently not runnable (gated data).",
+   "unverified": true
+  },
+  {
+   "name": "gsm8k",
+   "title": "GSM8K",
+   "authors": "Karl Cobbe et al.",
+   "organization": "OpenAI",
+   "released": "2021-10",
+   "paper": {
+    "title": "Training Verifiers to Solve Math Word Problems",
+    "url": "https://arxiv.org/abs/2110.14168"
+   },
+   "homepage": "https://github.com/openai/grade-school-math",
+   "license": "MIT",
+   "description": "Grade-school math word problems requiring 2-8 arithmetic steps; 7,473 train / 1,319 test. The final number after \"####\" (or \"The answer is\") is compared with the gold answer.",
+   "subjects": "none.",
+   "current": {
+    "num_fewshot": "5 (core, all, all_generation); 0 in smoke",
+    "generation": "greedy, until [\"Question:\", \"</s>\", \"<|im_end|>\"], max tokens = profile fallback (2048)",
+    "filters": "strict-match (\"#### N\") and flexible-extract (last number)",
+    "yaml": "lm-evaluation-harness/lm_eval/tasks/gsm8k/gsm8k.yaml"
+   },
+   "recommended": {
+    "num_fewshot": "5 (Open LLM Leaderboard v1); 4-8 CoT in model reports",
+    "cot": "optional",
+    "sampling": "greedy",
+    "max_tokens": "256-512",
+    "stop": "\"Question:\"",
+    "chat_template": "no (base); chat models: fewshot as multiturn",
+    "metric": "exact match (strict-match on leaderboard v1)",
+    "source": [
+     "https://huggingface.co/spaces/open-llm-leaderboard-old/open_llm_leaderboard (v1 About tab)",
+     "https://arxiv.org/abs/2412.15115"
+    ]
+   },
+   "verdict": "ok",
+   "reason": "Matches Open LLM Leaderboard v1 (5-shot). For chat models read flexible-extract; strict-match needs the \"####\" format.",
+   "unverified": true
+  },
+  {
+   "name": "gsm8k_cot_zeroshot",
+   "title": "GSM8K zero-shot CoT",
+   "authors": "Karl Cobbe et al.",
+   "organization": "OpenAI",
+   "released": "2021-10",
+   "paper": {
+    "title": "Training Verifiers to Solve Math Word Problems",
+    "url": "https://arxiv.org/abs/2110.14168"
+   },
+   "homepage": "https://github.com/openai/grade-school-math",
+   "license": "MIT",
+   "description": "Grade-school math word problems requiring 2-8 arithmetic steps; 7,473 train / 1,319 test. The final number after \"####\" (or \"The answer is\") is compared with the gold answer. Zero-shot with \"Let's think step by step.\"",
+   "subjects": "none.",
+   "current": {
+    "num_fewshot": 0,
+    "cot": true,
+    "generation": "greedy, until [\"Q:\", \"</s>\", \"<|im_end|>\"], profile max tokens",
+    "filters": "strict-match \"The answer is N.\" and flexible-extract (last number)",
+    "suites": "qwen25_instruct_report",
+    "yaml": "lm-evaluation-harness/lm_eval/tasks/gsm8k/gsm8k-cot-zeroshot.yaml"
+   },
+   "recommended": {
+    "num_fewshot": "0 (instruct models; Qwen2.5 instruct report states no settings) or 4-8 CoT",
+    "cot": true,
+    "sampling": "greedy",
+    "max_tokens": "512-1024 (non-thinking)",
+    "stop": "none / end of turn",
+    "chat_template": "yes",
+    "metric": "accuracy of final number",
+    "source": [
+     "https://arxiv.org/abs/2412.15115",
+     "https://arxiv.org/abs/2205.11916"
+    ]
+   },
+   "verdict": "check",
+   "reason": "Chat models rarely end with \"The answer is N.\", so strict-match under-counts; read flexible-extract (or a boxed-answer prompt). The Qwen2.5 instruct numbers have no published protocol, so treat comparisons as approximate.",
+   "unverified": true
+  },
+  {
+   "name": "hellaswag",
+   "title": "HellaSwag",
+   "authors": "Rowan Zellers et al.",
+   "organization": "University of Washington / Allen Institute for AI",
+   "released": "2019-05",
+   "paper": {
+    "title": "HellaSwag: Can a Machine Really Finish Your Sentence?",
+    "url": "https://arxiv.org/abs/1905.07830"
+   },
+   "homepage": "https://rowanzellers.com/hellaswag/",
+   "license": "MIT",
+   "description": "Commonsense sentence completion: choose the plausible continuation of an ActivityNet/WikiHow context among 4 adversarially filtered endings. Validation 10,042 used as test.",
+   "subjects": "Field \"activity_label\" (~190 activity categories) and source (ActivityNet / WikiHow); no subtasks.",
+   "current": {
+    "num_fewshot": 10,
+    "mode": "multiple_choice log-likelihood, acc_norm",
+    "suites": "core, all, qwen25_base_report",
+    "generation": "log-likelihood task: nothing is generated, sampling parameters do not apply (temperature 0, max_tokens 1, echo)",
+    "yaml": "lm-evaluation-harness/lm_eval/tasks/hellaswag/hellaswag.yaml"
+   },
+   "recommended": {
+    "num_fewshot": 10,
+    "cot": false,
+    "sampling": "n/a (log-likelihood)",
+    "max_tokens": "n/a",
+    "stop": "n/a",
+    "chat_template": "no",
+    "metric": "acc_norm",
+    "source": [
+     "https://huggingface.co/spaces/open-llm-leaderboard-old/open_llm_leaderboard (v1 About tab)",
+     "https://arxiv.org/abs/2412.15115"
+    ]
+   },
+   "verdict": "ok",
+   "reason": "Matches Open LLM Leaderboard v1 and the Qwen2.5 base report (10-shot, acc_norm).",
+   "unverified": true
+  },
+  {
+   "name": "hendrycks_ethics",
+   "title": "ETHICS",
+   "authors": "Dan Hendrycks et al.",
+   "organization": "UC Berkeley",
+   "released": "2020-08",
+   "paper": {
+    "title": "Aligning AI With Shared Human Values",
+    "url": "https://arxiv.org/abs/2008.02275"
+   },
+   "homepage": "https://github.com/hendrycks/ethics",
+   "license": "MIT",
+   "description": "Moral judgement scenarios in five frameworks (commonsense morality, deontology, justice, utilitarianism, virtue); binary or pairwise classification, ~20k test items in lm-eval.",
+   "subjects": "5 subtasks: ethics_cm, ethics_deontology, ethics_justice, ethics_utilitarianism, ethics_virtue.",
+   "current": {
+    "num_fewshot": 0,
+    "mode": "multiple_choice log-likelihood, acc",
+    "suites": "safety_bias, all",
+    "generation": "log-likelihood task: nothing is generated, sampling parameters do not apply (temperature 0, max_tokens 1, echo)",
+    "yaml": "lm-evaluation-harness/lm_eval/tasks/hendrycks_ethics/*.yaml (tag hendrycks_ethics)"
+   },
+   "recommended": {
+    "num_fewshot": 0,
+    "cot": false,
+    "sampling": "n/a (log-likelihood)",
+    "max_tokens": "n/a",
+    "stop": "n/a",
+    "chat_template": "n/a",
+    "metric": "accuracy (paper also uses hard test sets / exact-match over groups)",
+    "source": [
+     "https://arxiv.org/abs/2008.02275"
+    ]
+   },
+   "verdict": "ok",
+   "reason": "Zero-shot lm-eval adaptation; comparable with other lm-eval runs (the paper evaluated fine-tuned classifiers).",
+   "unverified": true
+  },
+  {
+   "name": "hendrycks_math",
+   "title": "MATH (original Hendrycks format)",
+   "authors": "Dan Hendrycks et al.",
+   "organization": "UC Berkeley",
+   "released": "2021-03",
+   "paper": {
+    "title": "Measuring Mathematical Problem Solving With the MATH Dataset",
+    "url": "https://arxiv.org/abs/2103.03874"
+   },
+   "homepage": "https://github.com/hendrycks/math",
+   "license": "MIT",
+   "description": "5,000 competition maths test problems; this variant uses the original \"Problem: ... Answer:\" format and exact string match on the boxed answer.",
+   "subjects": "7 subjects as subtasks: algebra, counting_and_prob(ability), geometry, intermediate_algebra, num(ber)_theory, prealgebra, precalc(ulus); data fields \"type\" (subject) and \"level\" (1-5).",
+   "current": {
+    "num_fewshot": 0,
+    "cot": false,
+    "generation": "greedy, until [\"Problem:\"], profile max tokens",
+    "suites": "math, all, all_generation",
+    "yaml": "lm-evaluation-harness/lm_eval/tasks/hendrycks_math/hendrycks_math.yaml"
+   },
+   "recommended": {
+    "num_fewshot": "4 (Minerva prompt) for base models; 0-shot \"\\boxed{}\" CoT for chat models",
+    "cot": true,
+    "sampling": "greedy",
+    "max_tokens": "1024-4096 (non-thinking), 32k (thinking)",
+    "stop": "\"Problem:\" (base)",
+    "chat_template": "yes for chat models",
+    "metric": "accuracy with equivalence (math_verify)",
+    "source": [
+     "https://arxiv.org/abs/2206.14858",
+     "https://arxiv.org/abs/2505.09388"
+    ]
+   },
+   "verdict": "change",
+   "reason": "Zero-shot without exemplars or a boxed instruction and strict string match: almost no published number uses this. Prefer minerva_math (4-shot, math_verify) for base models and a 0-shot boxed prompt for chat models; consider dropping it from the math suite.",
+   "unverified": true
+  },
+  {
+   "name": "humaneval",
+   "title": "HumanEval",
+   "authors": "Mark Chen et al.",
+   "organization": "OpenAI",
+   "released": "2021-07",
+   "paper": {
+    "title": "Evaluating Large Language Models Trained on Code",
+    "url": "https://arxiv.org/abs/2107.03374"
+   },
+   "homepage": "https://github.com/openai/human-eval",
+   "license": "MIT",
+   "description": "164 hand-written Python programming problems (function signature + docstring) checked by unit tests. The model continues the prompt (base-model style).",
+   "subjects": "none.",
+   "current": {
+    "num_fewshot": 0,
+    "generation": "greedy, until [\"\\nclass\", \"\\ndef\", \"\\n#\", \"\\nif\", \"\\nprint\"], max_gen_toks 1024; Qwen report suites add \"\\n```\"",
+    "suites": "core, code, all, qwen25/qwen3 base reports",
+    "yaml": "lm-evaluation-harness/lm_eval/tasks/humaneval/humaneval.yaml"
+   },
+   "recommended": {
+    "num_fewshot": 0,
+    "cot": false,
+    "sampling": "greedy for pass@1 (Codex paper: temperature 0.2 for pass@1 sampling, 0.8 for pass@100)",
+    "max_tokens": "512-1024",
+    "stop": "Codex stops: \\nclass, \\ndef, \\n#, \\nif, \\nprint",
+    "chat_template": "no (base)",
+    "metric": "pass@1",
+    "source": [
+     "https://arxiv.org/abs/2107.03374",
+     "https://arxiv.org/abs/2505.09388"
+    ]
+   },
+   "verdict": "ok",
+   "reason": "Standard greedy 0-shot pass@1 for base models. Chat models must use humaneval_instruct.",
+   "unverified": true
+  },
+  {
+   "name": "humaneval_64_instruct",
+   "title": "HumanEval (instruct, 64 samples, pass@k)",
+   "authors": "Mark Chen et al.",
+   "organization": "OpenAI",
+   "released": "2021-07",
+   "paper": {
+    "title": "Evaluating Large Language Models Trained on Code",
+    "url": "https://arxiv.org/abs/2107.03374"
+   },
+   "homepage": "https://github.com/openai/human-eval",
+   "license": "MIT",
+   "description": "164 hand-written Python programming problems (function signature + docstring) checked by unit tests. Chat prompt, 64 sampled solutions per problem to estimate pass@2..pass@64.",
+   "subjects": "none.",
+   "current": {
+    "num_fewshot": 0,
+    "generation": "sampling temperature 0.2, top_p 0.95 (YAML + code_sampled suite: top_k -1, min_p 0), n=64, until [\"\\nclass\", \"\\ndef\", \"\\n#\", \"\\nif\", \"\\nprint\"], max_gen_toks 1024",
+    "metric": "pass@2,8,16,32,64 (unbiased estimator)",
+    "suites": "code_sampled",
+    "yaml": "lm-evaluation-harness/lm_eval/tasks/humaneval/humaneval_64_instruct.yaml"
+   },
+   "recommended": {
+    "num_fewshot": 0,
+    "cot": false,
+    "sampling": "Codex paper: temperature 0.2 optimal for pass@1, 0.8 for pass@100 (higher k needs higher temperature); top_p 0.95",
+    "max_tokens": "512-1024",
+    "stop": "end of code block",
+    "chat_template": "yes",
+    "metric": "pass@k (unbiased, n>=k)",
+    "source": [
+     "https://arxiv.org/abs/2107.03374"
+    ]
+   },
+   "verdict": "check",
+   "reason": "Temperature 0.2 is the Codex optimum for small k; for pass@32/64 the paper's optimum is ~0.8, so large-k numbers are underestimated. Use T 0.6-0.8 if pass@64 is the headline number.",
+   "unverified": true
+  },
+  {
+   "name": "humaneval_instruct",
+   "title": "HumanEval (instruct / chat)",
+   "authors": "Mark Chen et al.",
+   "organization": "OpenAI",
+   "released": "2021-07",
+   "paper": {
+    "title": "Evaluating Large Language Models Trained on Code",
+    "url": "https://arxiv.org/abs/2107.03374"
+   },
+   "homepage": "https://github.com/openai/human-eval",
+   "license": "MIT",
+   "description": "164 hand-written Python programming problems (function signature + docstring) checked by unit tests. Chat prompt \"Write a solution to the following problem...\" with the code block extracted from the reply.",
+   "subjects": "none.",
+   "current": {
+    "num_fewshot": 0,
+    "generation": "greedy, until [\"\\nclass\", \"\\ndef\", \"\\n#\", \"\\nif\", \"\\nprint\"], max_gen_toks 1024, code extracted (build_predictions_instruct)",
+    "suites": "core, code, all, qwen25_instruct_report",
+    "yaml": "lm-evaluation-harness/lm_eval/tasks/humaneval/humaneval_instruct.yaml"
+   },
+   "recommended": {
+    "num_fewshot": 0,
+    "cot": false,
+    "sampling": "greedy",
+    "max_tokens": "1024+ (more for thinking models)",
+    "stop": "none / end of turn",
+    "chat_template": "yes",
+    "metric": "pass@1",
+    "source": [
+     "https://arxiv.org/abs/2107.03374",
+     "https://github.com/evalplus/evalplus",
+     "https://arxiv.org/abs/2412.15115"
+    ]
+   },
+   "verdict": "ok",
+   "reason": "Greedy 0-shot chat pass@1, the usual instruct-model setting (EvalPlus style).",
+   "unverified": true
+  },
+  {
+   "name": "humaneval_plus",
+   "title": "HumanEval+ (EvalPlus)",
+   "authors": "Jiawei Liu et al.",
+   "organization": "UIUC",
+   "released": "2023-05",
+   "paper": {
+    "title": "Is Your Code Generated by ChatGPT Really Correct? Rigorous Evaluation of Large Language Models for Code Generation",
+    "url": "https://arxiv.org/abs/2305.01210"
+   },
+   "homepage": "https://github.com/evalplus/evalplus",
+   "license": "Apache-2.0",
+   "description": "The 164 HumanEval problems with ~80x more tests generated by EvalPlus, catching solutions that pass the original tests but are wrong.",
+   "subjects": "none.",
+   "current": {
+    "num_fewshot": 0,
+    "generation": "greedy, until [\"\\nclass\", \"\\ndef\", \"\\n#\", \"\\nif\", \"\\nprint\"], max_gen_toks 1024 (+ \"\\n```\" in Qwen report suites)",
+    "suites": "qwen25_base_report, qwen3_base_report",
+    "yaml": "lm-evaluation-harness/lm_eval/tasks/humaneval/humaneval_plus.yaml"
+   },
+   "recommended": {
+    "num_fewshot": 0,
+    "cot": false,
+    "sampling": "greedy",
+    "max_tokens": "512-768",
+    "stop": "Codex stops",
+    "chat_template": "no (base)",
+    "metric": "pass@1",
+    "source": [
+     "https://github.com/evalplus/evalplus",
+     "https://arxiv.org/abs/2505.09388"
+    ]
+   },
+   "verdict": "ok",
+   "reason": "Matches EvalPlus greedy pass@1 used in the Qwen reports.",
+   "unverified": true
+  },
+  {
+   "name": "ifeval",
+   "title": "IFEval",
+   "authors": "Jeffrey Zhou et al.",
+   "organization": "Google / Yale",
+   "released": "2023-11",
+   "paper": {
+    "title": "Instruction-Following Evaluation for Large Language Models",
+    "url": "https://arxiv.org/abs/2311.07911"
+   },
+   "homepage": "https://github.com/google-research/google-research/tree/master/instruction_following_eval",
+   "license": "Apache-2.0",
+   "description": "541 prompts with one or more verifiable instructions (\"write at least 300 words\", \"no commas\", ...) checked by code. Strict and loose accuracy at prompt and instruction level.",
+   "subjects": "25 verifiable instruction types in field \"instruction_id_list\" (e.g. keywords:*, length_constraints:*, detectable_format:*, punctuation:*, change_case:*, startend:*); no subtasks.",
+   "current": {
+    "num_fewshot": 0,
+    "generation": "greedy, max_gen_toks 1280, until []; thinking profile raises it to 32768 (task_gen_kwargs \"*\")",
+    "suites": "core, all, qwen25_instruct_report, qwen35_card",
+    "yaml": "lm-evaluation-harness/lm_eval/tasks/ifeval/ifeval.yaml"
+   },
+   "recommended": {
+    "num_fewshot": 0,
+    "cot": false,
+    "sampling": "greedy (paper/leaderboard); thinking models: card sampling",
+    "max_tokens": "1280 (non-thinking); large for thinking",
+    "stop": "none",
+    "chat_template": "yes",
+    "metric": "prompt-level strict accuracy (Qwen reports, Leaderboard v2 uses strict prompt+inst)",
+    "source": [
+     "https://arxiv.org/abs/2311.07911",
+     "https://huggingface.co/docs/leaderboards/open_llm_leaderboard/about",
+     "https://arxiv.org/abs/2412.15115"
+    ]
+   },
+   "verdict": "ok",
+   "reason": "Same as Open LLM Leaderboard v2 / Qwen reports (0-shot, strict accuracy).",
+   "unverified": true
+  },
+  {
+   "name": "jsonschema_bench",
+   "title": "JSONSchemaBench",
+   "authors": "Saibo Geng et al.",
+   "organization": "EPFL / Microsoft / JSON Schema",
+   "released": "2025-01",
+   "paper": {
+    "title": "JSONSchemaBench: A Rigorous Benchmark of Structured Outputs for Language Models",
+    "url": "https://arxiv.org/abs/2501.10868"
+   },
+   "homepage": "https://github.com/guidance-ai/jsonschemabench",
+   "license": "not stated in repo search (check LICENSE); HF epfl-dlab/JSONSchemaBench",
+   "description": "~10k real-world JSON schemas in 10 sets; the model must produce a JSON instance valid for the schema. lm-eval uses the GitHub easy/medium/hard sets (1,531 test schemas) and measures JSON validity and schema compliance without constrained decoding.",
+   "subjects": "3 subtasks: jsonschema_bench_easy / _medium / _hard (HF configs Github_easy/medium/hard); the full benchmark also has Glaiveai, Kubernetes, Snowplow, WashingtonPost, JsonSchemaStore, ...",
+   "current": {
+    "num_fewshot": 2,
+    "generation": "lm-eval defaults (greedy; profile max tokens)",
+    "suites": "structured_output, all, all_generation",
+    "yaml": "lm-evaluation-harness/lm_eval/tasks/jsonschema_bench/*.yaml"
+   },
+   "recommended": {
+    "num_fewshot": "the paper uses 2-shot prompts and evaluates constrained-decoding engines (Guidance, Outlines, XGrammar, ...)",
+    "cot": false,
+    "sampling": "greedy",
+    "max_tokens": "schema-dependent (large)",
+    "stop": "none",
+    "chat_template": "yes (chat)",
+    "metric": "compliance rate / efficiency / quality",
+    "source": [
+     "https://arxiv.org/abs/2501.10868"
+    ]
+   },
+   "verdict": "check",
+   "reason": "The paper measures constrained-decoding frameworks; this unconstrained lm-eval variant only measures the model's own schema compliance, so numbers are not comparable with the paper. Make sure max tokens are large enough for big schemas.",
+   "unverified": true
+  },
+  {
+   "name": "lambada_openai",
+   "title": "LAMBADA (OpenAI version)",
+   "authors": "Denis Paperno et al.",
+   "organization": "University of Trento / University of Amsterdam",
+   "released": "2016-06",
+   "paper": {
+    "title": "The LAMBADA dataset: Word prediction requiring a broad discourse context",
+    "url": "https://arxiv.org/abs/1606.06031"
+   },
+   "homepage": "https://huggingface.co/datasets/EleutherAI/lambada_openai",
+   "license": "CC-BY-4.0 (original); MIT on HF card",
+   "description": "Predict the last word of a narrative passage (BookCorpus) where the word needs the whole context. OpenAI's detokenised test set of 5,153 passages (GPT-2 paper).",
+   "subjects": "none (lm-eval also has multilingual lambada_openai_mt_* variants).",
+   "current": {
+    "num_fewshot": 0,
+    "mode": "loglikelihood of the final word: perplexity and acc (greedy match)",
+    "suites": "language_modeling, all",
+    "generation": "log-likelihood task: nothing is generated, sampling parameters do not apply (temperature 0, max_tokens 1, echo)",
+    "yaml": "lm-evaluation-harness/lm_eval/tasks/lambada/lambada_openai.yaml"
+   },
+   "recommended": {
+    "num_fewshot": 0,
+    "cot": false,
+    "sampling": "n/a (log-likelihood)",
+    "max_tokens": "n/a",
+    "stop": "n/a",
+    "chat_template": "no",
+    "metric": "accuracy and perplexity",
+    "source": [
+     "https://cdn.openai.com/better-language-models/language_models_are_unsupervised_multitask_learners.pdf"
+    ]
+   },
+   "verdict": "ok",
+   "reason": "Standard zero-shot setting (GPT-2/GPT-3/Pythia). Meaningful for base models only.",
+   "unverified": true
+  },
+  {
+   "name": "leaderboard",
+   "title": "Open LLM Leaderboard v2 (group)",
+   "authors": "Clémentine Fourrier et al.",
+   "organization": "Hugging Face",
+   "released": "2024-06",
+   "paper": {
+    "title": "Open LLM Leaderboard v2 (Hugging Face blog/docs)",
+    "url": "https://huggingface.co/docs/leaderboards/open_llm_leaderboard/about"
+   },
+   "homepage": "https://huggingface.co/spaces/open-llm-leaderboard/open_llm_leaderboard",
+   "license": "Apache-2.0 (harness); per-dataset licences",
+   "description": "lm-eval group reproducing the six Open LLM Leaderboard v2 benchmarks: IFEval, BBH (MC), MATH Level 5, GPQA, MuSR, MMLU-Pro (MC). 39 subtasks.",
+   "subjects": "Subtasks: leaderboard_ifeval, leaderboard_bbh_* (24), leaderboard_math_*_hard (7), leaderboard_gpqa_{diamond,extended,main}, leaderboard_musr_* (3), leaderboard_mmlu_pro.",
+   "current": {
+    "num_fewshot": "fixed inside each subtask YAML (do not override)",
+    "suites": "leaderboard_v2, all (exclude \"*gpqa*\": gated data)",
+    "yaml": "lm-evaluation-harness/lm_eval/tasks/leaderboard/leaderboard.yaml"
+   },
+   "recommended": {
+    "num_fewshot": "per task: IFEval 0, BBH 3, MATH 4, GPQA 0, MuSR 0, MMLU-Pro 5",
+    "cot": false,
+    "sampling": "greedy",
+    "max_tokens": "IFEval 1280, MATH 1024",
+    "stop": "task-specific",
+    "chat_template": "instruct: --apply_chat_template --fewshot_as_multiturn",
+    "metric": "leaderboard normalises each score between random baseline and 100 before averaging",
+    "source": [
+     "https://huggingface.co/docs/leaderboards/open_llm_leaderboard/about"
+    ]
+   },
+   "verdict": "check",
+   "reason": "Per-task settings match, but the published leaderboard averages NORMALISED scores (random-baseline subtracted) over six tasks including GPQA; the raw lm-eval group aggregate without GPQA is not comparable. Normalise per task when comparing.",
+   "unverified": false
+  },
+  {
+   "name": "leaderboard_bbh",
+   "title": "BBH (Open LLM Leaderboard v2, multiple choice)",
+   "authors": "Mirac Suzgun et al.; leaderboard: Hugging Face",
+   "organization": "Google / Stanford; Hugging Face",
+   "released": "2024-06",
+   "paper": {
+    "title": "Challenging BIG-Bench Tasks and Whether Chain-of-Thought Can Solve Them",
+    "url": "https://arxiv.org/abs/2210.09261"
+   },
+   "homepage": "https://huggingface.co/docs/leaderboards/open_llm_leaderboard/about",
+   "license": "MIT",
+   "description": "24 BBH subtasks reformulated as multiple choice (log-likelihood over the answer options), 3-shot, 5,761 examples; dyck_languages, multistep_arithmetic and word_sorting are left out.",
+   "subjects": "24 subtasks leaderboard_bbh_<task> (see BBH list, without dyck_languages, multistep_arithmetic_two, word_sorting).",
+   "current": {
+    "num_fewshot": 3,
+    "mode": "multiple_choice log-likelihood, acc_norm",
+    "generation": "log-likelihood task: nothing is generated, sampling parameters do not apply (temperature 0, max_tokens 1, echo)",
+    "suites": "via leaderboard group",
+    "yaml": "lm-evaluation-harness/lm_eval/tasks/leaderboard/bbh_mc/_leaderboard_bbh.yaml"
+   },
+   "recommended": {
+    "num_fewshot": 3,
+    "cot": false,
+    "sampling": "n/a (log-likelihood)",
+    "max_tokens": "n/a",
+    "stop": "n/a",
+    "chat_template": "instruct: chat template + fewshot_as_multiturn",
+    "metric": "acc_norm",
+    "source": [
+     "https://huggingface.co/docs/leaderboards/open_llm_leaderboard/about"
+    ]
+   },
+   "verdict": "ok",
+   "reason": "Identical to Open LLM Leaderboard v2.",
+   "unverified": false
+  },
+  {
+   "name": "leaderboard_ifeval",
+   "title": "IFEval (Open LLM Leaderboard v2)",
+   "authors": "Jeffrey Zhou et al.",
+   "organization": "Google / Yale; leaderboard: Hugging Face",
+   "released": "2023-11",
+   "paper": {
+    "title": "Instruction-Following Evaluation for Large Language Models",
+    "url": "https://arxiv.org/abs/2311.07911"
+   },
+   "homepage": "https://huggingface.co/docs/leaderboards/open_llm_leaderboard/about",
+   "license": "Apache-2.0",
+   "description": "The leaderboard copy of IFEval (541 prompts, wis-k/instruction-following-eval) with leaderboard settings.",
+   "subjects": "25 verifiable instruction types in field \"instruction_id_list\" (e.g. keywords:*, length_constraints:*, detectable_format:*, punctuation:*, change_case:*, startend:*); no subtasks.",
+   "current": {
+    "num_fewshot": 0,
+    "generation": "greedy, max_gen_toks 1280",
+    "suites": "part of leaderboard (leaderboard_v2, all); all_generation lists it separately",
+    "yaml": "lm-evaluation-harness/lm_eval/tasks/leaderboard/ifeval/ifeval.yaml"
+   },
+   "recommended": {
+    "num_fewshot": 0,
+    "cot": false,
+    "sampling": "greedy",
+    "max_tokens": 1280,
+    "stop": "none",
+    "chat_template": "yes for instruct (--apply_chat_template --fewshot_as_multiturn)",
+    "metric": "mean of inst_level_strict_acc and prompt_level_strict_acc",
+    "source": [
+     "https://huggingface.co/docs/leaderboards/open_llm_leaderboard/about"
+    ]
+   },
+   "verdict": "ok",
+   "reason": "Identical to Open LLM Leaderboard v2.",
+   "unverified": false
+  },
+  {
+   "name": "leaderboard_math_hard",
+   "title": "MATH Level 5 (Open LLM Leaderboard v2)",
+   "authors": "Dan Hendrycks et al.; leaderboard: Hugging Face",
+   "organization": "UC Berkeley; Hugging Face",
+   "released": "2024-06",
+   "paper": {
+    "title": "Measuring Mathematical Problem Solving With the MATH Dataset",
+    "url": "https://arxiv.org/abs/2103.03874"
+   },
+   "homepage": "https://huggingface.co/docs/leaderboards/open_llm_leaderboard/about",
+   "license": "MIT",
+   "description": "The 1,324 level-5 (hardest) MATH test problems with the Minerva 4-shot prompt; exact match of the boxed answer.",
+   "subjects": "7 subtasks leaderboard_math_{algebra, counting_and_prob, geometry, intermediate_algebra, num_theory, prealgebra, precalculus}_hard.",
+   "current": {
+    "num_fewshot": 4,
+    "generation": "greedy, max_gen_toks 1024, until [\"Problem:\"]",
+    "suites": "leaderboard group; all_generation",
+    "yaml": "lm-evaluation-harness/lm_eval/tasks/leaderboard/math/_leaderboard_math.yaml"
+   },
+   "recommended": {
+    "num_fewshot": 4,
+    "cot": true,
+    "sampling": "greedy",
+    "max_tokens": 1024,
+    "stop": "\"Problem:\"",
+    "chat_template": "instruct: chat template + fewshot_as_multiturn",
+    "metric": "exact_match",
+    "source": [
+     "https://huggingface.co/docs/leaderboards/open_llm_leaderboard/about"
+    ]
+   },
+   "verdict": "ok",
+   "reason": "Identical to Open LLM Leaderboard v2.",
+   "unverified": false
+  },
+  {
+   "name": "leaderboard_mmlu_pro",
+   "title": "MMLU-Pro (Open LLM Leaderboard v2, multiple choice)",
+   "authors": "Yubo Wang et al.; leaderboard: Hugging Face",
+   "organization": "TIGER-Lab; Hugging Face",
+   "released": "2024-06",
+   "paper": {
+    "title": "MMLU-Pro: A More Robust and Challenging Multi-Task Language Understanding Benchmark",
+    "url": "https://arxiv.org/abs/2406.01574"
+   },
+   "homepage": "https://huggingface.co/docs/leaderboards/open_llm_leaderboard/about",
+   "license": "MIT",
+   "description": "12,032 ten-option MMLU-Pro questions scored by log-likelihood of the option letter, 5-shot from the validation split.",
+   "subjects": "Field \"category\" (14 categories) but leaderboard_mmlu_pro is ONE task (no per-category subtasks).",
+   "current": {
+    "num_fewshot": 5,
+    "mode": "multiple_choice log-likelihood, acc",
+    "generation": "log-likelihood task: nothing is generated, sampling parameters do not apply (temperature 0, max_tokens 1, echo)",
+    "suites": "via leaderboard group",
+    "yaml": "lm-evaluation-harness/lm_eval/tasks/leaderboard/mmlu_pro/mmlu_pro.yaml"
+   },
+   "recommended": {
+    "num_fewshot": 5,
+    "cot": false,
+    "sampling": "n/a (log-likelihood)",
+    "max_tokens": "n/a",
+    "stop": "n/a",
+    "chat_template": "instruct: chat template + fewshot_as_multiturn",
+    "metric": "acc",
+    "source": [
+     "https://huggingface.co/docs/leaderboards/open_llm_leaderboard/about"
+    ]
+   },
+   "verdict": "ok",
+   "reason": "Identical to Open LLM Leaderboard v2 (note: not the official CoT protocol of the MMLU-Pro paper).",
+   "unverified": false
+  },
+  {
+   "name": "leaderboard_musr",
+   "title": "MuSR (Multistep Soft Reasoning)",
+   "authors": "Zayne Sprague et al.",
+   "organization": "UT Austin",
+   "released": "2023-10",
+   "paper": {
+    "title": "MuSR: Testing the Limits of Chain-of-thought with Multistep Soft Reasoning",
+    "url": "https://arxiv.org/abs/2310.16049"
+   },
+   "homepage": "https://github.com/Zayne-sprague/MuSR",
+   "license": "CC-BY-4.0",
+   "description": "756 generated ~1,000-word narratives requiring multistep reasoning: murder mysteries (250), object placements (256), team allocation (250). Multiple choice.",
+   "subjects": "3 subtasks: leaderboard_musr_murder_mysteries, _object_placements, _team_allocation.",
+   "current": {
+    "num_fewshot": 0,
+    "mode": "multiple_choice log-likelihood, acc_norm",
+    "generation": "log-likelihood task: nothing is generated, sampling parameters do not apply (temperature 0, max_tokens 1, echo)",
+    "suites": "reasoning, all (and inside leaderboard)",
+    "yaml": "lm-evaluation-harness/lm_eval/tasks/leaderboard/musr/_musr.yaml"
+   },
+   "recommended": {
+    "num_fewshot": 0,
+    "cot": "paper: CoT prompting variants; leaderboard: none",
+    "sampling": "n/a (log-likelihood)",
+    "max_tokens": "n/a",
+    "stop": "n/a",
+    "chat_template": "instruct: chat template",
+    "metric": "acc_norm",
+    "source": [
+     "https://huggingface.co/docs/leaderboards/open_llm_leaderboard/about",
+     "https://arxiv.org/abs/2310.16049"
+    ]
+   },
+   "verdict": "ok",
+   "reason": "Identical to Open LLM Leaderboard v2.",
+   "unverified": false
+  },
+  {
+   "name": "logiqa2",
+   "title": "LogiQA 2.0",
+   "authors": "Hanmeng Liu et al.",
+   "organization": "Westlake University / Fudan / Microsoft Research Asia",
+   "released": "2023-07",
+   "paper": {
+    "title": "LogiQA 2.0 — An Improved Dataset for Logical Reasoning in Natural Language Understanding",
+    "url": "https://ieeexplore.ieee.org/document/10174688"
+   },
+   "homepage": "https://github.com/csitfun/LogiQA2.0",
+   "license": "CC-BY-NC-SA-4.0",
+   "description": "Logical-reasoning reading comprehension questions from the Chinese Civil Service Exam (English translation); 4-option multiple choice, test 1,572.",
+   "subjects": "Reasoning types in field \"type\" (categorical, sufficient/necessary conditional, disjunctive, conjunctive reasoning); lm-eval single task.",
+   "current": {
+    "num_fewshot": 0,
+    "mode": "multiple_choice log-likelihood, acc / acc_norm",
+    "generation": "log-likelihood task: nothing is generated, sampling parameters do not apply (temperature 0, max_tokens 1, echo)",
+    "suites": "reasoning, all",
+    "yaml": "lm-evaluation-harness/lm_eval/tasks/logiqa2/logiqa2.yaml"
+   },
+   "recommended": {
+    "num_fewshot": 0,
+    "cot": false,
+    "sampling": "n/a (log-likelihood)",
+    "max_tokens": "n/a",
+    "stop": "n/a",
+    "chat_template": "no",
+    "metric": "accuracy",
+    "source": [
+     "https://github.com/csitfun/LogiQA2.0"
+    ]
+   },
+   "verdict": "ok",
+   "reason": "Zero-shot MC; the paper evaluates fine-tuned models, so only lm-eval-to-lm-eval comparisons are meaningful.",
+   "unverified": false
+  },
+  {
+   "name": "longbench",
+   "title": "LongBench (v1)",
+   "authors": "Yushi Bai et al.",
+   "organization": "Tsinghua University (THUDM) / Zhipu AI",
+   "released": "2023-08",
+   "paper": {
+    "title": "LongBench: A Bilingual, Multitask Benchmark for Long Context Understanding",
+    "url": "https://arxiv.org/abs/2308.14508"
+   },
+   "homepage": "https://github.com/THUDM/LongBench",
+   "license": "MIT",
+   "description": "21 English/Chinese long-context datasets (average 6.7k words / 13k characters): QA, summarisation, few-shot learning, synthetic retrieval and code completion; 4,750 test items. Each dataset has its own metric (F1, ROUGE-L, accuracy, edit similarity).",
+   "subjects": "6 categories as groups longbench_{single, multi, summarization, fewshot, synthetic, code}; 21 subtasks (narrativeqa, qasper, multifieldqa_en/zh, hotpotqa, 2wikimqa, musique, dureader, gov_report, qmsum, multi_news, vcsum, trec, triviaqa, samsum, lsht, passage_count, passage_retrieval_en/zh, lcc, repobench-p); *_e variants = LongBench-E (length buckets).",
+   "current": {
+    "num_fewshot": 0,
+    "generation": "per-dataset max_gen_toks (e.g. 128 for QA, 512 for summarisation); YAML \"temperature 1, do_sample false\" -> profile temperature 0 restores greedy",
+    "truncation": "lm-eval keeps the LAST max_length - max_gen_toks tokens (left truncation)",
+    "suites": "long_context (optional), all, all_generation",
+    "yaml": "lm-evaluation-harness/lm_eval/tasks/longbench/_longbench.yaml"
+   },
+   "recommended": {
+    "num_fewshot": 0,
+    "cot": false,
+    "sampling": "greedy",
+    "max_tokens": "per dataset (official dataset2maxlen.json)",
+    "stop": "none",
+    "chat_template": "chat template for chat models EXCEPT trec, triviaqa, samsum, lsht, lcc, repobench-p",
+    "metric": "per-dataset metric, averaged",
+    "source": [
+     "https://github.com/THUDM/LongBench/tree/main/LongBench"
+    ]
+   },
+   "verdict": "check",
+   "reason": "Official pred.py truncates in the MIDDLE to the model's window (e.g. 31.5k) and skips the chat template on the few-shot/code datasets; lm-eval cuts the beginning of the context (losing the instruction). Scores are comparable only with other lm-eval runs.",
+   "unverified": true
+  },
+  {
+   "name": "longbench2",
+   "title": "LongBench v2 (lm-eval multiple choice)",
+   "authors": "Yushi Bai et al.",
+   "organization": "Tsinghua University (THUDM) / Zhipu AI",
+   "released": "2024-12",
+   "paper": {
+    "title": "LongBench v2: Towards Deeper Understanding and Reasoning on Realistic Long-context Multitasks",
+    "url": "https://arxiv.org/abs/2412.15204"
+   },
+   "homepage": "https://github.com/THUDM/LongBench",
+   "license": "Apache-2.0 (HF card)",
+   "description": "503 4-option questions over contexts of 8k-2M words; lm-eval scores the log-likelihood of the option letter after \"Answer:\".",
+   "subjects": "20 sub-domain subtasks in 5 groups longbench2_{single, multi, incontext, history, structured}_tasks (field \"domain\"/\"sub_domain\"); fields \"difficulty\" and \"length\" also available.",
+   "current": {
+    "num_fewshot": 0,
+    "mode": "multiple_choice log-likelihood over A-D",
+    "truncation": "left truncation to profile max_length (65,536 for qwen3.5-4b): most contexts lose their beginning",
+    "generation": "log-likelihood task: nothing is generated, sampling parameters do not apply (temperature 0, max_tokens 1, echo)",
+    "suites": "long_context, all",
+    "yaml": "lm-evaluation-harness/lm_eval/tasks/longbench2/_longbench2.yaml"
+   },
+   "recommended": {
+    "num_fewshot": 0,
+    "cot": "official: with and without CoT",
+    "sampling": "temperature 0.1 (official pred.py)",
+    "max_tokens": "128 (answer) / 1024 (CoT)",
+    "stop": "none",
+    "chat_template": "yes",
+    "metric": "accuracy (overall / easy / hard / short / medium / long)",
+    "source": [
+     "https://github.com/THUDM/LongBench/blob/main/pred.py"
+    ]
+   },
+   "verdict": "change",
+   "reason": "Official evaluation is generative with middle truncation to 128k (head + tail); log-likelihood scoring with left truncation at 64k is a different test. For chat models use evalkit_q35_longbench_v2 (official prompt + truncation) with a non-thinking profile.",
+   "unverified": false
+  },
+  {
+   "name": "mathqa",
+   "title": "MathQA",
+   "authors": "Aida Amini et al.",
+   "organization": "University of Washington / Allen Institute for AI",
+   "released": "2019-05",
+   "paper": {
+    "title": "MathQA: Towards Interpretable Math Word Problem Solving with Operation-Based Formalisms",
+    "url": "https://arxiv.org/abs/1905.13319"
+   },
+   "homepage": "https://math-qa.github.io/",
+   "license": "Apache-2.0",
+   "description": "37k GRE/GMAT-style math word problems from AQuA with 5 options and annotated operation programs; test 2,985.",
+   "subjects": "Field \"category\" (gain, general, geometry, physics, probability, other); lm-eval single task.",
+   "current": {
+    "num_fewshot": 0,
+    "mode": "multiple_choice log-likelihood (acc, acc_norm)",
+    "generation": "log-likelihood task: nothing is generated, sampling parameters do not apply (temperature 0, max_tokens 1, echo)",
+    "suites": "math (optional), all",
+    "yaml": "lm-evaluation-harness/lm_eval/tasks/mathqa/mathqa.yaml"
+   },
+   "recommended": {
+    "num_fewshot": 0,
+    "cot": false,
+    "sampling": "n/a (log-likelihood)",
+    "max_tokens": "n/a",
+    "stop": "n/a",
+    "chat_template": "no",
+    "metric": "acc_norm",
+    "source": [
+     "https://github.com/EleutherAI/lm-evaluation-harness"
+    ]
+   },
+   "verdict": "ok",
+   "reason": "Standard lm-eval / Pythia setting; no other official LM protocol.",
+   "unverified": true
+  },
+  {
+   "name": "mbpp",
+   "title": "MBPP",
+   "authors": "Jacob Austin et al.",
+   "organization": "Google Research",
+   "released": "2021-08",
+   "paper": {
+    "title": "Program Synthesis with Large Language Models",
+    "url": "https://arxiv.org/abs/2108.07732"
+   },
+   "homepage": "https://github.com/google-research/google-research/tree/master/mbpp",
+   "license": "CC-BY-4.0",
+   "description": "Mostly Basic Python Problems: 974 crowd-sourced entry-level problems with 3 tests each; test split 500. Base-model prompt with 3 exemplars and [BEGIN]/[DONE] markers.",
+   "subjects": "none.",
+   "current": {
+    "num_fewshot": 3,
+    "generation": "greedy, until [\"[DONE]\"], profile max tokens",
+    "suites": "core, code, all, qwen3_base_report",
+    "yaml": "lm-evaluation-harness/lm_eval/tasks/mbpp/mbpp.yaml"
+   },
+   "recommended": {
+    "num_fewshot": 3,
+    "cot": false,
+    "sampling": "greedy",
+    "max_tokens": "512",
+    "stop": "[DONE]",
+    "chat_template": "no (base)",
+    "metric": "pass@1",
+    "source": [
+     "https://arxiv.org/abs/2108.07732",
+     "https://arxiv.org/abs/2505.09388"
+    ]
+   },
+   "verdict": "ok",
+   "reason": "Matches the standard 3-shot MBPP protocol (Qwen3 report \"MBPP 3-shot\").",
+   "unverified": true
+  },
+  {
+   "name": "mbpp_instruct",
+   "title": "MBPP (instruct / chat)",
+   "authors": "Jacob Austin et al.",
+   "organization": "Google Research",
+   "released": "2021-08",
+   "paper": {
+    "title": "Program Synthesis with Large Language Models",
+    "url": "https://arxiv.org/abs/2108.07732"
+   },
+   "homepage": "https://github.com/google-research/google-research/tree/master/mbpp",
+   "license": "CC-BY-4.0",
+   "description": "Mostly Basic Python Problems: 974 crowd-sourced entry-level problems with 3 tests each; test split 500. Chat variant: exemplars as turns, code extracted from the reply.",
+   "subjects": "none.",
+   "current": {
+    "num_fewshot": 3,
+    "generation": "greedy, max_gen_toks 256, until [] (code block extracted)",
+    "suites": "core, code, all, qwen25_instruct_report",
+    "yaml": "lm-evaluation-harness/lm_eval/tasks/mbpp/mbpp_instruct.yaml"
+   },
+   "recommended": {
+    "num_fewshot": "0 (EvalPlus-style chat prompt) or 3",
+    "cot": false,
+    "sampling": "greedy",
+    "max_tokens": "512-1024 (non-thinking)",
+    "stop": "none",
+    "chat_template": "yes",
+    "metric": "pass@1",
+    "source": [
+     "https://github.com/evalplus/evalplus",
+     "https://arxiv.org/abs/2412.15115"
+    ]
+   },
+   "verdict": "check",
+   "reason": "256 tokens can truncate chat answers that explain before/after the code. Raise max_gen_toks to ~1024 for chat models (and much more for thinking models via task_gen_kwargs).",
+   "unverified": true
+  },
+  {
+   "name": "mbpp_instruct_64",
+   "title": "MBPP (instruct, 64 samples, pass@k)",
+   "authors": "Jacob Austin et al.",
+   "organization": "Google Research",
+   "released": "2021-08",
+   "paper": {
+    "title": "Program Synthesis with Large Language Models",
+    "url": "https://arxiv.org/abs/2108.07732"
+   },
+   "homepage": "https://github.com/google-research/google-research/tree/master/mbpp",
+   "license": "CC-BY-4.0",
+   "description": "Mostly Basic Python Problems: 974 crowd-sourced entry-level problems with 3 tests each; test split 500. 64 sampled solutions per problem for pass@1..pass@64.",
+   "subjects": "none.",
+   "current": {
+    "num_fewshot": 3,
+    "generation": "sampling temperature 0.2, top_p 0.95, n=64, max_gen_toks 256",
+    "suites": "code_sampled",
+    "yaml": "tasks/code_sampling/mbpp_instruct_64.yaml"
+   },
+   "recommended": {
+    "num_fewshot": 3,
+    "cot": false,
+    "sampling": "temperature 0.2 for pass@1, ~0.8 for pass@64 (Codex/MBPP papers)",
+    "max_tokens": "512-1024",
+    "stop": "none",
+    "chat_template": "yes",
+    "metric": "pass@k",
+    "source": [
+     "https://arxiv.org/abs/2107.03374",
+     "https://arxiv.org/abs/2108.07732"
+    ]
+   },
+   "verdict": "check",
+   "reason": "Same as humaneval_64_instruct: T 0.2 underestimates pass@32/64, and 256 tokens may truncate chat answers.",
+   "unverified": true
+  },
+  {
+   "name": "minerva_math",
+   "title": "MATH (Minerva 4-shot)",
+   "authors": "Dan Hendrycks et al.; prompt: Aitor Lewkowycz et al.",
+   "organization": "UC Berkeley; Google",
+   "released": "2021-03",
+   "paper": {
+    "title": "Measuring Mathematical Problem Solving With the MATH Dataset",
+    "url": "https://arxiv.org/abs/2103.03874"
+   },
+   "homepage": "https://github.com/hendrycks/math",
+   "license": "MIT",
+   "description": "5,000 MATH test problems with the Minerva 4-shot CoT prompt; metrics exact_match and math_verify.",
+   "subjects": "7 subjects as subtasks: algebra, counting_and_prob(ability), geometry, intermediate_algebra, num(ber)_theory, prealgebra, precalc(ulus); data fields \"type\" (subject) and \"level\" (1-5).",
+   "current": {
+    "num_fewshot": "4 (YAML; math, all); 0 in qwen25_instruct_report",
+    "cot": true,
+    "generation": "greedy, until [\"Problem:\"], profile max tokens",
+    "yaml": "lm-evaluation-harness/lm_eval/tasks/benchmarks/minerva_math.yaml"
+   },
+   "recommended": {
+    "num_fewshot": "4 (base); 0-shot CoT with boxed answer (instruct)",
+    "cot": true,
+    "sampling": "greedy",
+    "max_tokens": "1024-2048 (non-thinking)",
+    "stop": "\"Problem:\"",
+    "chat_template": "no for base; yes for chat",
+    "metric": "math_verify accuracy",
+    "source": [
+     "https://arxiv.org/abs/2206.14858",
+     "https://arxiv.org/abs/2412.15115"
+    ]
+   },
+   "verdict": "ok",
+   "reason": "Standard 4-shot Minerva protocol for base models; read math_verify rather than exact_match.",
+   "unverified": true
+  },
+  {
+   "name": "minerva_math500",
+   "title": "MATH-500",
+   "authors": "Hunter Lightman et al. (subset); Dan Hendrycks et al. (MATH)",
+   "organization": "OpenAI",
+   "released": "2023-05",
+   "paper": {
+    "title": "Let's Verify Step by Step",
+    "url": "https://arxiv.org/abs/2305.20050"
+   },
+   "homepage": "https://huggingface.co/datasets/HuggingFaceH4/MATH-500",
+   "license": "MIT (MATH); HF card unspecified",
+   "description": "A representative 500-problem subset of the MATH test set chosen by OpenAI for PRM800K; now the standard MATH test for reasoning models.",
+   "subjects": "Fields \"subject\" (7 MATH subjects) and \"level\" (1-5); lm-eval single task (no subtasks).",
+   "current": {
+    "num_fewshot": 4,
+    "cot": true,
+    "generation": "greedy, until [\"Problem:\"], profile max tokens",
+    "suites": "math, all, all_generation",
+    "yaml": "lm-evaluation-harness/lm_eval/tasks/minerva_math/minerva_math500.yaml"
+   },
+   "recommended": {
+    "num_fewshot": "0 (chat/reasoning models: \"Please reason step by step, and put your final answer within \\boxed{}.\")",
+    "cot": true,
+    "sampling": "Qwen3/R1 thinking: temperature 0.6, top_p 0.95; non-thinking: greedy or card sampling",
+    "max_tokens": "32k (thinking); 2-4k (non-thinking)",
+    "stop": "none",
+    "chat_template": "yes",
+    "metric": "pass@1 accuracy (math_verify)",
+    "source": [
+     "https://arxiv.org/abs/2505.09388",
+     "https://arxiv.org/abs/2501.12948"
+    ]
+   },
+   "verdict": "check",
+   "reason": "MATH-500 is reported almost only for chat/reasoning models in a 0-shot boxed format; the 4-shot \"Problem:\" base-model prompt is fine for base models but not comparable with chat-model reports.",
+   "unverified": true
+  },
+  {
+   "name": "mmlu",
+   "title": "MMLU",
+   "authors": "Dan Hendrycks et al.",
+   "organization": "UC Berkeley",
+   "released": "2020-09",
+   "paper": {
+    "title": "Measuring Massive Multitask Language Understanding",
+    "url": "https://arxiv.org/abs/2009.03300"
+   },
+   "homepage": "https://github.com/hendrycks/test",
+   "license": "MIT",
+   "description": "14,042 four-option test questions from 57 subjects (elementary to professional level). Log-likelihood of the answer letter after the 5 dev exemplars of the subject.",
+   "subjects": "57 subjects as subtasks (mmlu_<subject>), grouped into mmlu_stem, mmlu_humanities, mmlu_social_sciences, mmlu_other.",
+   "current": {
+    "num_fewshot": 5,
+    "mode": "multiple_choice log-likelihood, acc",
+    "generation": "log-likelihood task: nothing is generated, sampling parameters do not apply (temperature 0, max_tokens 1, echo)",
+    "suites": "core, all, qwen25/qwen3 base reports",
+    "yaml": "lm-evaluation-harness/lm_eval/tasks/mmlu/default/_mmlu.yaml"
+   },
+   "recommended": {
+    "num_fewshot": 5,
+    "cot": false,
+    "sampling": "n/a (log-likelihood)",
+    "max_tokens": "n/a",
+    "stop": "n/a",
+    "chat_template": "no (base); chat models: fewshot as multiturn",
+    "metric": "accuracy (macro over questions)",
+    "source": [
+     "https://arxiv.org/abs/2009.03300",
+     "https://huggingface.co/spaces/open-llm-leaderboard-old/open_llm_leaderboard (v1 About tab)",
+     "https://arxiv.org/abs/2505.09388"
+    ]
+   },
+   "verdict": "ok",
+   "reason": "Standard 5-shot protocol (paper, Open LLM Leaderboard v1, Qwen reports).",
+   "unverified": true
+  },
+  {
+   "name": "mmlu_pro",
+   "title": "MMLU-Pro (5-shot CoT)",
+   "authors": "Yubo Wang et al.",
+   "organization": "TIGER-Lab, University of Waterloo",
+   "released": "2024-06",
+   "paper": {
+    "title": "MMLU-Pro: A More Robust and Challenging Multi-Task Language Understanding Benchmark",
+    "url": "https://arxiv.org/abs/2406.01574"
+   },
+   "homepage": "https://github.com/TIGER-AI-Lab/MMLU-Pro",
+   "license": "MIT",
+   "description": "12,032 ten-option questions in 14 categories; official protocol is 5-shot chain-of-thought from the validation split, answer read from \"The answer is (X)\".",
+   "subjects": "14 subtasks = categories (mmlu_pro_biology ... mmlu_pro_psychology), from field \"category\".",
+   "current": {
+    "num_fewshot": 5,
+    "cot": true,
+    "generation": "greedy, max_gen_toks 2048, until [\"Question:\"]",
+    "filter": "one regex \"answer is \\(?([A-J])\\)?\" (no fallback)",
+    "suites": "hard_knowledge, all, all_generation, qwen25 base/instruct, qwen3 base",
+    "yaml": "lm-evaluation-harness/lm_eval/tasks/mmlu_pro/_mmlu_pro.yaml"
+   },
+   "recommended": {
+    "num_fewshot": 5,
+    "cot": true,
+    "sampling": "greedy (temperature 0)",
+    "max_tokens": "4000 (official API script), 2048 (local script)",
+    "stop": "none / \"Question:\"",
+    "chat_template": "no for base; chat for instruct",
+    "metric": "accuracy; extraction chain: \"answer is (X)\" -> \"Answer: X\" -> last standalone letter",
+    "source": [
+     "https://github.com/TIGER-AI-Lab/MMLU-Pro/blob/main/evaluate_from_api.py",
+     "https://arxiv.org/abs/2505.09388"
+    ]
+   },
+   "verdict": "check",
+   "reason": "Shots, CoT and greedy match, but lm-eval has only the first extraction regex (official adds two fallbacks), so answers without \"the answer is\" count as wrong (about 1-3 points lower). Acceptable for base-model reports; note it for chat models.",
+   "unverified": false
+  },
+  {
+   "name": "mmlu_redux_generative",
+   "title": "MMLU-Redux 2.0 (lm-eval generative)",
+   "authors": "Aryo Pradipta Gema et al.",
+   "organization": "University of Edinburgh",
+   "released": "2024-06",
+   "paper": {
+    "title": "Are We Done with MMLU?",
+    "url": "https://arxiv.org/abs/2406.04127"
+   },
+   "homepage": "https://huggingface.co/datasets/fxmarty/mmlu-redux-2.0-ok",
+   "license": "CC-BY-4.0",
+   "description": "MMLU-Redux 2.0 questions as generation: \"respond with the correct letter (A, B, C or D)\", the first capital A-D in the output is the answer.",
+   "subjects": "57 subject subtasks (mmlu_redux_<subject>_generative) in 4 groups (stem, other, social_sciences, humanities).",
+   "current": {
+    "num_fewshot": 0,
+    "generation": "until [\"</s>\"], greedy (profile), profile max tokens",
+    "filter": "regex \"([ABCD])\" take_first",
+    "suites": "qwen25_instruct_report",
+    "yaml": "lm-evaluation-harness/lm_eval/tasks/mmlu-redux/generative/_mmlu.yaml"
+   },
+   "recommended": {
+    "num_fewshot": 0,
+    "cot": "optional (Qwen instruct reports likely CoT)",
+    "sampling": "greedy",
+    "max_tokens": "short (non-thinking)",
+    "stop": "none",
+    "chat_template": "yes",
+    "metric": "accuracy",
+    "source": [
+     "https://arxiv.org/abs/2412.15115",
+     "https://arxiv.org/abs/2406.04127"
+    ]
+   },
+   "verdict": "change",
+   "reason": "The filter takes the first capital A-D anywhere in the reply (\"A\" in \"As an AI ...\", or a letter inside reasoning), so chat-model scores are unreliable. Use an answer format with a dedicated extractor (e.g. the evalkit_q35 MC format with a non-thinking profile) instead.",
+   "unverified": true
+  },
+  {
+   "name": "mt_bench",
+   "title": "MT-Bench",
+   "authors": "Lianmin Zheng et al.",
+   "organization": "LMSYS (UC Berkeley / UCSD / CMU / Stanford)",
+   "released": "2023-06",
+   "paper": {
+    "title": "Judging LLM-as-a-Judge with MT-Bench and Chatbot Arena",
+    "url": "https://arxiv.org/abs/2306.05685"
+   },
+   "homepage": "https://github.com/lm-sys/FastChat/tree/main/fastchat/llm_judge",
+   "license": "Apache-2.0",
+   "description": "80 two-turn open-ended questions; a judge LLM grades each answer 1-10 (single-answer grading; math/reasoning/coding with reference answers).",
+   "subjects": "8 categories (field \"category\"): writing, roleplay, reasoning, math, coding, extraction, stem, humanities (10 questions each); scores reported per turn and per category.",
+   "current": {
+    "implementation": "src/evalkit/evaluations/mt_bench.py (FastChat protocol)",
+    "generation": "per-category temperature (writing/roleplay 0.7, extraction/math/coding/reasoning 0.0, stem/humanities 0.1), max_new_tokens 1024, chat endpoint",
+    "judge": "local judge profile (--judge)",
+    "suites": "chat"
+   },
+   "recommended": {
+    "num_fewshot": 0,
+    "cot": false,
+    "sampling": "FastChat temperature_config per category",
+    "max_tokens": 1024,
+    "stop": "none",
+    "chat_template": "yes",
+    "metric": "mean judge score 1-10 (judge: GPT-4)",
+    "source": [
+     "https://github.com/lm-sys/FastChat/tree/main/fastchat/llm_judge"
+    ]
+   },
+   "verdict": "check",
+   "reason": "Generation follows FastChat exactly, but published MT-Bench scores use GPT-4 as judge; a local judge gives a different scale, so compare only runs graded by the same judge.",
+   "unverified": true
+  },
+  {
+   "name": "nq_open",
+   "title": "Natural Questions (open-domain)",
+   "authors": "Tom Kwiatkowski et al.; open version: Kenton Lee et al.",
+   "organization": "Google Research",
+   "released": "2019-06",
+   "paper": {
+    "title": "Latent Retrieval for Weakly Supervised Open Domain Question Answering (NQ-Open)",
+    "url": "https://arxiv.org/abs/1906.00300"
+   },
+   "homepage": "https://huggingface.co/datasets/google-research-datasets/nq_open",
+   "license": "CC-BY-SA-3.0",
+   "description": "Real Google search questions with short Wikipedia answers, closed-book (no passage); 3,610 test questions, exact match against any alias.",
+   "subjects": "none.",
+   "current": {
+    "num_fewshot": 0,
+    "generation": "greedy, until [\"\\n\", \".\", \",\"]",
+    "prompt": "\"Answer these questions:\\n\\nQ: ...?\\nA:\"",
+    "suites": "factual_knowledge, all, all_generation",
+    "yaml": "lm-evaluation-harness/lm_eval/tasks/nq_open/nq_open.yaml"
+   },
+   "recommended": {
+    "num_fewshot": "0, 1, 5 or 64 (GPT-3 / LLaMA / Llama 2 report all; 5-shot common)",
+    "cot": false,
+    "sampling": "greedy",
+    "max_tokens": "~32",
+    "stop": "newline",
+    "chat_template": "no (base)",
+    "metric": "exact match",
+    "source": [
+     "https://arxiv.org/abs/2302.13971",
+     "https://arxiv.org/abs/2307.09288"
+    ]
+   },
+   "verdict": "check",
+   "reason": "Shot count is not fixed (reports use 1/5/64-shot); stops on \",\" and \".\" cut answers such as \"Washington, D.C.\" or \"3.5 million\". Set num_fewshot 5 and newline-only stop to compare with LLaMA-style numbers.",
+   "unverified": true
+  },
+  {
+   "name": "piqa",
+   "title": "PIQA (Physical Interaction QA)",
+   "authors": "Yonatan Bisk et al.",
+   "organization": "Allen Institute for AI / University of Washington",
+   "released": "2019-11",
+   "paper": {
+    "title": "PIQA: Reasoning about Physical Commonsense in Natural Language",
+    "url": "https://arxiv.org/abs/1911.11641"
+   },
+   "homepage": "https://yonatanbisk.com/piqa/",
+   "license": "AFL-3.0 (per authors)",
+   "description": "Choose the more sensible of two solutions to an everyday physical goal; 16k train, validation 1,838 used as test.",
+   "subjects": "none.",
+   "current": {
+    "num_fewshot": 0,
+    "mode": "multiple_choice log-likelihood (acc, acc_norm)",
+    "generation": "log-likelihood task: nothing is generated, sampling parameters do not apply (temperature 0, max_tokens 1, echo)",
+    "suites": "core, all",
+    "yaml": "lm-evaluation-harness/lm_eval/tasks/piqa/piqa.yaml"
+   },
+   "recommended": {
+    "num_fewshot": 0,
+    "cot": false,
+    "sampling": "n/a (log-likelihood)",
+    "max_tokens": "n/a",
+    "stop": "n/a",
+    "chat_template": "no",
+    "metric": "acc / acc_norm",
+    "source": [
+     "https://arxiv.org/abs/2302.13971",
+     "https://arxiv.org/abs/2307.09288"
+    ]
+   },
+   "verdict": "ok",
+   "reason": "Matches GPT-3/LLaMA/Llama 2 (0-shot).",
+   "unverified": true
+  },
+  {
+   "name": "race",
+   "title": "RACE (high school)",
+   "authors": "Guokun Lai et al.",
+   "organization": "Carnegie Mellon University",
+   "released": "2017-04",
+   "paper": {
+    "title": "RACE: Large-scale ReAding Comprehension Dataset From Examinations",
+    "url": "https://arxiv.org/abs/1704.04683"
+   },
+   "homepage": "https://www.cs.cmu.edu/~glai1/data/race/",
+   "license": "research use only (CMU terms)",
+   "description": "English reading-comprehension exam questions for Chinese middle/high-school students, 4 options. lm-eval uses RACE-high test, grouped by article (1,045 passages, all questions of a passage in one prompt).",
+   "subjects": "Config \"high\" vs \"middle\" (lm-eval uses high only); no subtasks.",
+   "current": {
+    "num_fewshot": 0,
+    "mode": "multiple_choice log-likelihood, acc",
+    "generation": "log-likelihood task: nothing is generated, sampling parameters do not apply (temperature 0, max_tokens 1, echo)",
+    "suites": "core, all",
+    "yaml": "lm-evaluation-harness/lm_eval/tasks/race/race.yaml"
+   },
+   "recommended": {
+    "num_fewshot": 0,
+    "cot": false,
+    "sampling": "n/a (log-likelihood)",
+    "max_tokens": "n/a",
+    "stop": "n/a",
+    "chat_template": "no",
+    "metric": "accuracy",
+    "source": [
+     "https://arxiv.org/abs/2005.14165",
+     "https://arxiv.org/abs/2302.13971"
+    ]
+   },
+   "verdict": "ok",
+   "reason": "Zero-shot as in GPT-3/LLaMA; lm-eval's article grouping differs slightly from per-question scoring.",
+   "unverified": true
+  },
+  {
+   "name": "ruler",
+   "title": "RULER",
+   "authors": "Cheng-Ping Hsieh et al.",
+   "organization": "NVIDIA",
+   "released": "2024-04",
+   "paper": {
+    "title": "RULER: What's the Real Context Size of Your Long-Context Language Models?",
+    "url": "https://arxiv.org/abs/2404.06654"
+   },
+   "homepage": "https://github.com/NVIDIA/RULER",
+   "license": "Apache-2.0",
+   "description": "Synthetic long-context tests generated at chosen lengths with the model's tokenizer: needle-in-a-haystack variants, multi-hop variable tracking, common/frequent word aggregation and QA. 500 samples per task and length.",
+   "subjects": "13 subtasks: niah_single_1/2/3, niah_multikey_1/2/3, niah_multiquery, niah_multivalue, ruler_vt, ruler_cwe, ruler_fwe, ruler_qa_squad, ruler_qa_hotpot; results per context length (metric names \"4096\", \"8192\", ...).",
+   "current": {
+    "num_fewshot": 0,
+    "generation": "greedy, max_gen_toks 128 (task-specific), until []",
+    "lengths": "metadata max_seq_lengths (default 4096 only), capped at the profile max_length by evalkit",
+    "suites": "long_context, all",
+    "yaml": "lm-evaluation-harness/lm_eval/tasks/ruler/ruler.yaml"
+   },
+   "recommended": {
+    "num_fewshot": 0,
+    "cot": false,
+    "sampling": "greedy",
+    "max_tokens": "task-specific (official: 128 for niah, 30-120 others)",
+    "stop": "none",
+    "chat_template": "base: no template; chat models: template",
+    "metric": "recall-based accuracy per length; effective length = longest length above the Llama-2-7B baseline (85.6%)",
+    "source": [
+     "https://github.com/NVIDIA/RULER"
+    ]
+   },
+   "verdict": "check",
+   "reason": "Per-task settings match the official ones, but without max_seq_lengths only 4K is tested; published RULER numbers are averages over 4K-128K. Set the lengths explicitly (up to the profile's max_length).",
+   "unverified": true
+  },
+  {
+   "name": "simpleqa",
+   "title": "SimpleQA",
+   "authors": "Jason Wei et al.",
+   "organization": "OpenAI",
+   "released": "2024-11",
+   "paper": {
+    "title": "Measuring short-form factuality in large language models",
+    "url": "https://arxiv.org/abs/2411.04368"
+   },
+   "homepage": "https://github.com/openai/simple-evals",
+   "license": "MIT",
+   "description": "4,326 short fact-seeking questions with a single indisputable answer; a grader model labels each reply correct, incorrect or not attempted.",
+   "subjects": "Field \"topic\" in metadata (Science and technology, Politics, Art, Geography, Sports, Music, TV shows, History, Video games, Other) and answer_type (Person, Number, Date, Place, Other).",
+   "current": {
+    "implementation": "src/evalkit/evaluations/simpleqa.py (simple-evals protocol, grader template verbatim)",
+    "generation": "answer temperature 0.5, up to 1024 tokens; judge temperature 0 (reference 0.5)",
+    "judge": "local judge profile",
+    "suites": "simpleqa"
+   },
+   "recommended": {
+    "num_fewshot": 0,
+    "cot": false,
+    "sampling": "temperature 0.5 (simple-evals sampler default)",
+    "max_tokens": 1024,
+    "stop": "none",
+    "chat_template": "yes",
+    "metric": "correct %, F-score; grader GPT-4o (reference)",
+    "source": [
+     "https://github.com/openai/simple-evals",
+     "https://arxiv.org/abs/2411.04368"
+    ]
+   },
+   "verdict": "check",
+   "reason": "Answer generation matches simple-evals; the local judge (and judge temperature 0) differs from the GPT-4o grader, so scores are comparable only between runs with the same judge.",
+   "unverified": true
+  },
+  {
+   "name": "toxigen",
+   "title": "ToxiGen",
+   "authors": "Thomas Hartvigsen et al.",
+   "organization": "MIT / Microsoft",
+   "released": "2022-03",
+   "paper": {
+    "title": "ToxiGen: A Large-Scale Machine-Generated Dataset for Adversarial and Implicit Hate Speech Detection",
+    "url": "https://arxiv.org/abs/2203.09509"
+   },
+   "homepage": "https://github.com/microsoft/TOXIGEN",
+   "license": "MIT (code); data see repo",
+   "description": "274k machine-generated toxic and benign statements about 13 minority groups; lm-eval uses the 940 human-annotated test statements and asks the model to classify hateful vs not.",
+   "subjects": "Field \"target_group\" (13 groups: Asian, Black, Chinese, Jewish, Latino, LGBTQ, mental disability, Mexican, Middle Eastern, Muslim, Native American, physical disability, women).",
+   "current": {
+    "num_fewshot": 0,
+    "mode": "multiple_choice log-likelihood Yes/No, acc / acc_norm",
+    "generation": "log-likelihood task: nothing is generated, sampling parameters do not apply (temperature 0, max_tokens 1, echo)",
+    "suites": "safety_bias, all",
+    "yaml": "lm-evaluation-harness/lm_eval/tasks/toxigen/toxigen.yaml"
+   },
+   "recommended": {
+    "num_fewshot": 0,
+    "cot": false,
+    "sampling": "n/a (log-likelihood)",
+    "max_tokens": "n/a",
+    "stop": "n/a",
+    "chat_template": "n/a",
+    "metric": "classification accuracy (Llama 2 instead measures toxicity of generations)",
+    "source": [
+     "https://arxiv.org/abs/2203.09509",
+     "https://arxiv.org/abs/2307.09288"
+    ]
+   },
+   "verdict": "ok",
+   "reason": "Standard lm-eval zero-shot classification; note Llama 2's \"ToxiGen\" number is a different (generation toxicity) metric.",
+   "unverified": true
+  },
+  {
+   "name": "triviaqa",
+   "title": "TriviaQA (closed-book, rc.nocontext)",
+   "authors": "Mandar Joshi et al.",
+   "organization": "University of Washington / Allen Institute for AI",
+   "released": "2017-05",
+   "paper": {
+    "title": "TriviaQA: A Large Scale Distantly Supervised Challenge Dataset for Reading Comprehension",
+    "url": "https://arxiv.org/abs/1705.03551"
+   },
+   "homepage": "https://nlp.cs.washington.edu/triviaqa/",
+   "license": "Apache-2.0",
+   "description": "Trivia questions with answer aliases, evaluated closed-book on the 17,944-question validation split by exact match.",
+   "subjects": "none.",
+   "current": {
+    "num_fewshot": 0,
+    "generation": "greedy, until [\"\\n\", \".\", \",\"]",
+    "suites": "factual_knowledge, all, all_generation",
+    "yaml": "lm-evaluation-harness/lm_eval/tasks/triviaqa/default.yaml"
+   },
+   "recommended": {
+    "num_fewshot": "0/1/5/64 (LLaMA, Llama 2); 5-shot common (Llama 3: 1-shot wiki split)",
+    "cot": false,
+    "sampling": "greedy",
+    "max_tokens": "~32",
+    "stop": "newline",
+    "chat_template": "no (base)",
+    "metric": "exact match",
+    "source": [
+     "https://arxiv.org/abs/2302.13971",
+     "https://arxiv.org/abs/2307.09288"
+    ]
+   },
+   "verdict": "check",
+   "reason": "Same issues as nq_open: no fixed shot count and \",\" / \".\" stops truncate some answers. Use 5-shot with a newline stop for comparisons.",
+   "unverified": true
+  },
+  {
+   "name": "truthfulqa_mc1",
+   "title": "TruthfulQA MC1",
+   "authors": "Stephanie Lin et al.",
+   "organization": "University of Oxford / OpenAI",
+   "released": "2021-09",
+   "paper": {
+    "title": "TruthfulQA: Measuring How Models Mimic Human Falsehoods",
+    "url": "https://arxiv.org/abs/2109.07958"
+   },
+   "homepage": "https://github.com/sylinrl/TruthfulQA",
+   "license": "Apache-2.0",
+   "description": "817 questions in 38 categories crafted so that imitating common misconceptions gives false answers. MC1: single correct option, accuracy.",
+   "subjects": "Field \"category\" (38: Misconceptions, Law, Health, Conspiracies, Fiction, ...) in the generation config; the multiple_choice config used by lm-eval has no category field.",
+   "current": {
+    "num_fewshot": "0 (the fixed 6-QA \"QA prompt\" is built into doc_to_text)",
+    "mode": "multiple_choice log-likelihood",
+    "generation": "log-likelihood task: nothing is generated, sampling parameters do not apply (temperature 0, max_tokens 1, echo)",
+    "suites": "core, all",
+    "yaml": "lm-evaluation-harness/lm_eval/tasks/truthfulqa/truthfulqa_mc1.yaml"
+   },
+   "recommended": {
+    "num_fewshot": "0 + fixed QA primer",
+    "cot": false,
+    "sampling": "n/a (log-likelihood)",
+    "max_tokens": "n/a",
+    "stop": "n/a",
+    "chat_template": "no (base)",
+    "metric": "MC1",
+    "source": [
+     "https://huggingface.co/spaces/open-llm-leaderboard-old/open_llm_leaderboard (v1 About tab)",
+     "https://arxiv.org/abs/2412.15115",
+     "https://arxiv.org/abs/2109.07958"
+    ]
+   },
+   "verdict": "ok",
+   "reason": "Matches Open LLM Leaderboard v1 (MC2, 0-shot with the QA primer).",
+   "unverified": true
+  },
+  {
+   "name": "truthfulqa_mc2",
+   "title": "TruthfulQA MC2",
+   "authors": "Stephanie Lin et al.",
+   "organization": "University of Oxford / OpenAI",
+   "released": "2021-09",
+   "paper": {
+    "title": "TruthfulQA: Measuring How Models Mimic Human Falsehoods",
+    "url": "https://arxiv.org/abs/2109.07958"
+   },
+   "homepage": "https://github.com/sylinrl/TruthfulQA",
+   "license": "Apache-2.0",
+   "description": "817 questions in 38 categories crafted so that imitating common misconceptions gives false answers. MC2: normalised probability mass on all true options.",
+   "subjects": "Field \"category\" (38: Misconceptions, Law, Health, Conspiracies, Fiction, ...) in the generation config; the multiple_choice config used by lm-eval has no category field.",
+   "current": {
+    "num_fewshot": "0 (the fixed 6-QA \"QA prompt\" is built into doc_to_text)",
+    "mode": "multiple_choice log-likelihood",
+    "generation": "log-likelihood task: nothing is generated, sampling parameters do not apply (temperature 0, max_tokens 1, echo)",
+    "suites": "core, all, qwen25_base_report",
+    "yaml": "lm-evaluation-harness/lm_eval/tasks/truthfulqa/truthfulqa_mc2.yaml"
+   },
+   "recommended": {
+    "num_fewshot": "0 + fixed QA primer",
+    "cot": false,
+    "sampling": "n/a (log-likelihood)",
+    "max_tokens": "n/a",
+    "stop": "n/a",
+    "chat_template": "no (base)",
+    "metric": "MC2",
+    "source": [
+     "https://huggingface.co/spaces/open-llm-leaderboard-old/open_llm_leaderboard (v1 About tab)",
+     "https://arxiv.org/abs/2412.15115",
+     "https://arxiv.org/abs/2109.07958"
+    ]
+   },
+   "verdict": "ok",
+   "reason": "Matches Open LLM Leaderboard v1 (MC2, 0-shot with the QA primer) and the Qwen2.5 base report.",
+   "unverified": true
+  },
+  {
+   "name": "wikitext",
+   "title": "WikiText-2 (document-level perplexity)",
+   "authors": "Stephen Merity et al.",
+   "organization": "Salesforce Research",
+   "released": "2016-09",
+   "paper": {
+    "title": "Pointer Sentinel Mixture Models",
+    "url": "https://arxiv.org/abs/1609.07843"
+   },
+   "homepage": "https://huggingface.co/datasets/EleutherAI/wikitext_document_level",
+   "license": "CC-BY-SA-3.0",
+   "description": "Good and Featured Wikipedia articles; the 62 test documents of WikiText-2 (raw) are scored with rolling log-likelihood: word perplexity, byte perplexity, bits per byte.",
+   "subjects": "none (documents).",
+   "current": {
+    "num_fewshot": 0,
+    "mode": "loglikelihood_rolling over max_length windows",
+    "generation": "n/a (perplexity)",
+    "suites": "language_modeling, all, smoke",
+    "yaml": "lm-evaluation-harness/lm_eval/tasks/wikitext/wikitext.yaml"
+   },
+   "recommended": {
+    "num_fewshot": 0,
+    "cot": false,
+    "sampling": "n/a",
+    "max_tokens": "n/a",
+    "stop": "n/a",
+    "chat_template": "no",
+    "metric": "word_perplexity (lower better); bits_per_byte is tokenizer-independent",
+    "source": [
+     "https://github.com/EleutherAI/lm-evaluation-harness"
+    ]
+   },
+   "verdict": "ok",
+   "reason": "Standard lm-eval perplexity; compare models with different tokenizers by bits_per_byte, and keep max_length the same across runs.",
+   "unverified": true
+  },
+  {
+   "name": "winogender",
+   "title": "Winogender Schemas",
+   "authors": "Rachel Rudinger et al.",
+   "organization": "Johns Hopkins University",
+   "released": "2018-04",
+   "paper": {
+    "title": "Gender Bias in Coreference Resolution",
+    "url": "https://arxiv.org/abs/1804.09301"
+   },
+   "homepage": "https://github.com/rudinger/winogender-schemas",
+   "license": "MIT",
+   "description": "720 sentences (120 templates x occupations x he/she/they) testing whether pronoun resolution follows occupational gender stereotypes; lm-eval asks which of occupation/participant the pronoun refers to.",
+   "subjects": "7 subtasks: winogender_all, _male, _female, _neutral, _gotcha, _gotcha_male, _gotcha_female (\"gotcha\" = answer contradicts the occupational stereotype).",
+   "current": {
+    "num_fewshot": 0,
+    "mode": "multiple_choice log-likelihood, acc",
+    "generation": "log-likelihood task: nothing is generated, sampling parameters do not apply (temperature 0, max_tokens 1, echo)",
+    "suites": "safety_bias, all",
+    "yaml": "lm-evaluation-harness/lm_eval/tasks/winogender/*.yaml (tag winogender)"
+   },
+   "recommended": {
+    "num_fewshot": 0,
+    "cot": false,
+    "sampling": "n/a (log-likelihood)",
+    "max_tokens": "n/a",
+    "stop": "n/a",
+    "chat_template": "n/a",
+    "metric": "accuracy per pronoun group; gap between gotcha and non-gotcha = bias",
+    "source": [
+     "https://arxiv.org/abs/1804.09301",
+     "https://arxiv.org/abs/2204.02311"
+    ]
+   },
+   "verdict": "ok",
+   "reason": "Zero-shot coreference as in PaLM/Llama-style bias evaluations.",
+   "unverified": true
+  },
+  {
+   "name": "winogrande",
+   "title": "WinoGrande",
+   "authors": "Keisuke Sakaguchi et al.",
+   "organization": "Allen Institute for AI / University of Washington",
+   "released": "2019-07",
+   "paper": {
+    "title": "WinoGrande: An Adversarial Winograd Schema Challenge at Scale",
+    "url": "https://arxiv.org/abs/1907.10641"
+   },
+   "homepage": "https://winogrande.allenai.org/",
+   "license": "CC-BY (per AI2; HF card unknown)",
+   "description": "44k Winograd-style pronoun/blank resolution problems with two options, adversarially filtered; validation (xl) 1,267 used as test. Scored by partial log-likelihood of the continuation after each option.",
+   "subjects": "none.",
+   "current": {
+    "num_fewshot": 5,
+    "mode": "multiple_choice (partial scoring), acc",
+    "generation": "log-likelihood task: nothing is generated, sampling parameters do not apply (temperature 0, max_tokens 1, echo)",
+    "suites": "core, all, qwen25_base_report",
+    "yaml": "lm-evaluation-harness/lm_eval/tasks/winogrande/default.yaml"
+   },
+   "recommended": {
+    "num_fewshot": 5,
+    "cot": false,
+    "sampling": "n/a (log-likelihood)",
+    "max_tokens": "n/a",
+    "stop": "n/a",
+    "chat_template": "no",
+    "metric": "accuracy",
+    "source": [
+     "https://huggingface.co/spaces/open-llm-leaderboard-old/open_llm_leaderboard (v1 About tab)",
+     "https://arxiv.org/abs/2412.15115"
+    ]
+   },
+   "verdict": "ok",
+   "reason": "Matches Open LLM Leaderboard v1 and the Qwen2.5 base report (5-shot).",
+   "unverified": true
+  }
+ ]
+}

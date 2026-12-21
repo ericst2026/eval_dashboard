@@ -194,6 +194,37 @@ Useful breakpoints:
 | `GET /api/evaluations/:id` | status, progress, error, command, pid, exit code |
 | `.tools\mongodb\bin\mongo.exe eval_dashboard` | MongoDB shell, e.g. `db.evaluations.find({status:'error'}).pretty()` |
 
+### Renaming old job folders
+
+Job folders made before 2026-12-21 are named `<time>_<model>_<suite>`. Two tools rename them to
+`<model>_<suite>_<time>` and update every reference (the folder, `job_id` and paths in its text files,
+the dashboard's `evaluations`, `taskresults` and `entryresults`). Both do a dry run unless given
+`--apply`, skip running jobs and taken names, and are safe to run twice. Stop the dashboard and take a
+backup first (`npm run db:backup` in `server/`, and a copy of the jobs folder).
+
+On the dashboard machine (Node, reads `.env`):
+
+```
+cd server
+npm run jobs:rename                                   # dry run
+node scripts/rename-jobs.mjs --apply                  # runtime/outputs/jobs + MONGO_URI
+node scripts/rename-jobs.mjs --root D:/cosmos/eval_project/outputs/jobs --apply
+```
+
+Offline, or where only Python is installed (`scripts/rename_jobs.py`, standard library only; copy the
+one file):
+
+```
+python rename_jobs.py --root <eval_project>/outputs/jobs                  # dry run
+python rename_jobs.py --root <eval_project>/outputs/jobs --apply --mongosh-script update-db.js
+mongosh "mongodb://127.0.0.1:27017/eval_dashboard" update-db.js           # or the legacy mongo shell
+```
+
+`--apply` also writes `<jobs folder>/../jobs_renamed_<date>.json` (`{"old": "new"}`). If the folders
+were renamed already, update only the database from that record:
+`python rename_jobs.py --from-record outputs/jobs_renamed_2026-12-21.json --mongosh-script update-db.js`
+(or `--mongo-uri <uri with database>` to update directly; needs `pymongo`).
+
 To reproduce a failing run outside the dashboard, copy the command from the evaluation's
 **Configuration** tab and run it in `D:\cosmos\eval_project`.
 

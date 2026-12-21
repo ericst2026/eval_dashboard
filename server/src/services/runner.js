@@ -91,6 +91,19 @@ export function modelSettingChanges(before = {}, after = {}) {
  * that uses it, between the suite's defaults and the suite entry's own gen_kwargs (which win). evalkit
  * replaces the suite defaults' gen_kwargs by an entry's, so the defaults are merged in here.
  */
+/*
+ * Where generation settings come from, later wins (evalkit/generation.py task_overrides + the dashboard):
+ *   1. lm-eval defaults (temperature 0, max_gen_toks 256, until = few-shot delimiter) if the task YAML has none
+ *   2. the task YAML's generation_kwargs
+ *   3. model profile gen_kwargs (tasks designed to sample, YAML do_sample: true, keep their sampling keys
+ *      and every key they set)
+ *   4. suite entry gen_kwargs. The dashboard builds them here as suite defaults.gen_kwargs < the task's own
+ *      settings (Datasets page, Dataset.genKwargs) < the entry's gen_kwargs. Without task settings evalkit's
+ *      rule applies unchanged: an entry with its own gen_kwargs replaces the defaults' gen_kwargs.
+ *   5. model profile task_gen_kwargs (glob on task / entry name; old profiles)
+ *   then: the profile's max_gen_toks only if no layer set a token limit. The evaluation adds none (only
+ *   --sampling-seed). Guidance per setting: docs/USER_GUIDE.md "Generation settings: where each belongs".
+ */
 export async function withTaskSettings(suiteData) {
   const names = suiteData.tasks.map((t) => t.name);
   const docs = await Dataset.find({ name: { $in: names }, genKwargs: { $ne: null } }, { name: 1, genKwargs: 1 }).lean();
