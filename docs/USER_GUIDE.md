@@ -513,6 +513,8 @@ Open an evaluation (click it in the Evaluations list) and stay on the **Progress
 * **Time and counts:** *Datasets finished*, *Failed*, *Started* (clock time), *Elapsed*, and while
   the run is going *Remaining (estimate)* and *Estimated finish* (clock time). When the run is over
   the last two become *Finished* and *Average per dataset*, and *Elapsed* becomes *Duration*.
+  A code dataset counts as finished only after its programs have run in the sandbox. If code
+  execution is turned off, it counts once the run moves on, and stays *awaiting sandbox* (unscored).
   The estimate appears after about 15 seconds of work. It is the average time per document so far,
   times the documents still to do, so it is rough: datasets differ a lot in speed.
 * **Overall progress:** datasets finished out of the total, and documents done out of all documents.

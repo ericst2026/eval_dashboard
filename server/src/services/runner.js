@@ -185,9 +185,17 @@ function trackStage(state, line, bar) {
   }
 }
 
+/**
+ * Finished tasks. evalkit's n_done counts `awaiting_sandbox` as done, but while the sandbox scores a task
+ * that task is still being evaluated. It counts as finished only once the run has moved on (code execution
+ * disabled: it stays unscored for this run).
+ */
+const countFinished = (p) => p.tasks.filter((t) => t.status === 'done' || (t.status === 'awaiting_sandbox' && t.name !== p.current?.task)).length;
+
 function applyCounters(state, e) {
   if (typeof e.n_tasks === 'number') state.progress.nTasks = e.n_tasks;
-  if (typeof e.n_done === 'number') state.progress.nDone = e.n_done;
+  if (state.progress.tasks.length) state.progress.nDone = countFinished(state.progress);
+  else if (typeof e.n_done === 'number') state.progress.nDone = e.n_done;
   if (typeof e.n_failed === 'number') state.progress.nFailed = e.n_failed;
   if (Array.isArray(e.remaining)) state.progress.remaining = e.remaining;
   state.progress.lastEventAt = new Date();

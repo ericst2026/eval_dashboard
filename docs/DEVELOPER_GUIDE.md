@@ -441,7 +441,9 @@ the request type is kept in `requestKind`) → `scoring` (the request bar reache
 `cached` / `toRequest`. `setStage()` closes the previous stage and appends `{stage, startedAt}` to
 `progress.current.stages`; the final `task_done` / `task_failed` copies the closed list to the
 task (`progress.tasks[i].stages`), so finished tasks keep their stage times. A stage change emits
-`evaluation:update` at once; bar updates go through `scheduleSave`. The client (`ProgressTab.jsx`)
+`evaluation:update` at once; bar updates go through `scheduleSave`. `nDone` is not evalkit's `n_done`
+(which counts `awaiting_sandbox` as done): `countFinished()` counts `done` tasks, plus `awaiting_sandbox`
+tasks that are no longer current (code execution disabled, so they stay unscored in this run). The client (`ProgressTab.jsx`)
 computes elapsed time, the remaining-time estimate (time per document since the first task started ×
 documents left, shown after 15 s) and the estimated finish from these timestamps.
 

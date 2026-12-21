@@ -242,3 +242,30 @@ test('live job folders are never read from job.json', async () => {
   await assert.rejects(importJobResults({ _id: 'x' }, dir), /running/);
   registerLiveJobs(() => []);
 });
+
+test('a code task counts as finished only after the sandbox scored it, or once the run moved on', async () => {
+  const { default: Evaluation } = await import('../src/models/Evaluation.js');
+  const original = Evaluation.updateOne;
+  Evaluation.updateOne = async () => ({});
+  try {
+    const { _internal: { handleEvent } } = await import('../src/services/runner.js');
+    const state = { id: 'x', progress: { tasks: [], current: null, nDone: 0, nTasks: 0 }, importChain: Promise.resolve() };
+    const ev = (event, extra = {}) => handleEvent(state, { event, n_tasks: 2, ...extra });
+    ev('plan', { tasks: [{ name: 'humaneval', n_docs: 5 }, { name: 'mbpp', n_docs: 5 }] });
+    ev('task_start', { task: 'humaneval', n_done: 0 });
+    ev('task_done', { task: 'humaneval', status: 'awaiting_sandbox', n_done: 1 });
+    assert.equal(state.progress.nDone, 0, 'being scored in the sandbox: not finished yet');
+    assert.equal(state.progress.current.stage, 'sandbox');
+    ev('task_done', { task: 'humaneval', status: 'done', n_done: 1 });
+    assert.equal(state.progress.nDone, 1);
+    // code execution disabled: the task stays awaiting_sandbox and the next one starts
+    ev('task_start', { task: 'mbpp', n_done: 1 });
+    ev('task_done', { task: 'mbpp', status: 'awaiting_sandbox', n_done: 2 });
+    assert.equal(state.progress.nDone, 1);
+    ev('job_done', { status: 'done', n_done: 2 });
+    assert.equal(state.progress.nDone, 2, 'the run moved on: counted as finished (unscored)');
+    await state.importChain;
+  } finally {
+    Evaluation.updateOne = original;
+  }
+});

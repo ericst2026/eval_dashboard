@@ -1011,7 +1011,8 @@ npm --prefix server start        # API + client/dist + /docs on :4000</code></pr
     <code>load</code> (set by <code>task_start</code>) → <code>prompts</code> ("Building contexts for …") → <code>requests</code> ("Running … requests"; type kept in <code>requestKind</code>) →
     <code>scoring</code> (the request bar reaches its total, or "Requests remaining: 0" when all is cached) → <code>sandbox</code> (the <code>awaiting_sandbox</code> <code>task_done</code>, or "executing N programs … in the sandbox").
     "Cached requests: X, Requests remaining: Y" sets <code>cached</code> / <code>toRequest</code>. <code>setStage()</code> closes the previous stage and appends <code>{stage, startedAt}</code> to <code>progress.current.stages</code>;
-    the final <code>task_done</code> / <code>task_failed</code> copies the closed list to <code>progress.tasks[i].stages</code>. A stage change emits <code>evaluation:update</code> at once.
+    the final <code>task_done</code> / <code>task_failed</code> copies the closed list to <code>progress.tasks[i].stages</code>. A stage change emits <code>evaluation:update</code> at once. <code>nDone</code> is not evalkit's <code>n_done</code> (which counts <code>awaiting_sandbox</code> as done):
+    <code>countFinished()</code> counts <code>done</code> tasks plus <code>awaiting_sandbox</code> tasks that are no longer current (code execution disabled, so unscored in this run).
     <code>ProgressTab.jsx</code> computes elapsed time, the remaining estimate (time per document since the first task started × documents left, shown after 15 s) and the estimated finish.</p>
 
   <h3 id="yaml">Generated YAML</h3>
