@@ -17,8 +17,6 @@
     <a href="user-guide.html">User guide</a>
     <a href="developer-guide.html">Developer guide</a>
     <a href="../papers/index.html">Benchmark papers</a>
-    <a href="../lecture/technical-notes.html">Lecture notes</a>
-    <a href="../lecture/lecture-script.html">Lecture script</a>
   </nav>
   <div class="header-spacer"></div>
   <div class="search" role="search">
@@ -260,115 +258,6 @@
         <span class="more">Open the Developer guide →</span>
       </a>
     </div>
-  </div>
-</section>
-
-<section class="home-section" style="padding-top:8px">
-  <div class="inner">
-    <h2 id="projects-lecture">Lecture v2: eval_project and eval_dashboard</h2>
-    <p>A ~65-minute lecture (56 slides) on the two projects: purpose and scope, structure and components, benchmarks and metrics, the
-      execution workflow, analysis methods, and the state of the art with a table and a chart for each of 15 benchmarks, and the newest benchmarks explained with which of them our system can run. Files live in
-      <code>docs/projects-lecture/</code>; the running server serves them under <code>/projects-lecture/</code>.</p>
-    <div class="grid c3">
-      <a class="card" href="../projects-lecture/eval-projects-lecture-v2.pptx" download>
-        <figure class="shot" style="margin:0 0 10px"><img src="assets/img/lecture2-slide-layers.png" alt="Slide: six layers, two projects" loading="lazy"></figure>
-        <h3 id="card-lecture2-deck">Slide deck (PowerPoint)</h3>
-        <p>56 slides with speaker notes; diagrams, Office equations, native charts and tables.</p>
-        <span class="more">Download the .pptx →</span>
-      </a>
-      <a class="card" href="../projects-lecture/lecture-script.html">
-        <figure class="shot" style="margin:0 0 10px"><img src="assets/img/lecture2-slide-gpqa.png" alt="Slide: GPQA Diamond, published scores" loading="lazy"></figure>
-        <h3 id="card-lecture2-script">Lecture script</h3>
-        <p>For every slide: what to say, planned time and start time (66 minutes in total), and the transition (~7,600 words).</p>
-        <span class="more">Open the script →</span>
-      </a>
-      <div class="card">
-        <h3 id="card-lecture2-parts">Structure</h3>
-        <p><b>1</b> purpose and scope (2–4) · <b>2</b> structure and components (5–9) · <b>3</b> benchmarks and metrics (10–14) ·
-          <b>4</b> execution workflow (15–19) · <b>5</b> analyzing results (20–25) · <b>6</b> state of the art (26–55: classic benchmarks, the 2026 frontier on 29–36, latest benchmarks and what our system can run on 52–55).</p>
-        <p>State-of-the-art data: <code>python docs/projects-lecture/build/sota.py</code> (from <code>references/*.yaml</code> and the EvalPlus
-          cache); deck: <code>build-lecture.js</code> + <code>scripts/office-equations/inject_equations.py</code> (formulas as Office equations); script: <code>build-script.py</code>.</p>
-      </div>
-    </div>
-  </div>
-</section>
-
-<section class="home-section" style="padding-top:8px">
-  <div class="inner">
-    <h2 id="training">Training session: eval_project and eval_dashboard</h2>
-    <p>A ~30-minute hands-on introduction for users and developers (17 slides): what the two projects do, the dashboard workflow from
-      registering a model to comparing with published models, then architecture, extending and running the system. Files live in
-      <code>docs/training/</code>; the running server serves them under <code>/training/</code>.</p>
-    <div class="grid c3">
-      <a class="card" href="../training/eval-training.pptx" download>
-        <figure class="shot" style="margin:0 0 10px"><img src="assets/img/training-slide-split.png" alt="Slide: evalkit measures; the dashboard runs, stores and explains" loading="lazy"></figure>
-        <h3 id="card-training-deck">Slide deck (PowerPoint)</h3>
-        <p>17 slides with speaker notes; fresh screenshots of every step of the workflow.</p>
-        <span class="more">Download the .pptx →</span>
-      </a>
-      <a class="card" href="../training/training-script.html">
-        <figure class="shot" style="margin:0 0 10px"><img src="assets/img/training-slide-step.png" alt="Slide: Step 1, register a model" loading="lazy"></figure>
-        <h3 id="card-training-script">Training script</h3>
-        <p>For every slide: what to say, planned time and start time (28 minutes in total), and the transition to the next slide.</p>
-        <span class="more">Open the script →</span>
-      </a>
-      <div class="card">
-        <h3 id="card-training-parts">Structure</h3>
-        <p><b>Part 1</b> (slides 3–5) two projects, one system · <b>Part 2</b> (6–12) using the dashboard in six steps ·
-          <b>Part 3</b> (13–16) architecture, extending, development workflow, running and backups · wrap-up with three exercises.
-          Users can leave after slide 12.</p>
-        <p>Rebuild: <code>node docs/training/build/build-training.js</code> then <code>python docs/training/build/build-script.py</code>.</p>
-      </div>
-    </div>
-  </div>
-</section>
-
-<section class="home-section" style="padding-top:8px">
-  <div class="inner">
-    <h2 id="lecture">Lecture: Building an LLM evaluation system</h2>
-    <p>A ~43-minute talk (41 slides) on model evaluation, from the fundamentals to this project, with a full spoken script and a detailed
-      technical companion. Files live in <code>docs/lecture/</code>; the running server serves them under <code>/lecture/</code>.</p>
-    <div class="grid c3">
-      <a class="card" href="../lecture/llm-evaluation-lecture.pptx" download>
-        <figure class="shot" style="margin:0 0 10px"><img src="assets/img/lecture-slide-why.png" alt="Slide: why model evaluation is necessary" loading="lazy"></figure>
-        <h3 id="card-lecture-deck">Slide deck (PowerPoint)</h3>
-        <p>41 slides with speaker notes on every slide; diagrams, formulas as Office equations, tables and native charts.</p>
-        <span class="more">Download the .pptx →</span>
-      </a>
-      <a class="card" href="../lecture/lecture-script.html">
-        <figure class="shot" style="margin:0 0 10px"><img src="assets/img/lecture-slide-passk.png" alt="Slide: pass@k worked example" loading="lazy"></figure>
-        <h3 id="card-lecture-script">Lecture script</h3>
-        <p>For every slide: what to say, planned time and start time, and the transition to the next slide (~4,800 words).</p>
-        <span class="more">Open the script →</span>
-      </a>
-      <a class="card" href="../lecture/technical-notes.html">
-        <figure class="shot" style="margin:0 0 10px"><img src="assets/img/lecture-slide-gpqa.png" alt="Slide: GPQA Diamond results of the latest models" loading="lazy"></figure>
-        <h3 id="card-lecture-notes">Technical notes</h3>
-        <p>One section per slide with the technical detail behind it, every challenge met in eval_project / eval_dashboard and how it was
-          solved (file paths, formulas, numbers); appendices with formulas, glossary and an index of 97 development issues.</p>
-        <span class="more">Open the technical notes →</span>
-      </a>
-    </div>
-    <div class="table-wrap" style="margin-top:16px"><table>
-      <tr><th>Part</th><th>Slides</th><th>Content</th></tr>
-      <tr><td>1 · Overview of model evaluation</td><td>2–7</td><td>Why evaluation is necessary (the decisions it drives, real bugs it caught); ten technical challenges, each with its solution
-        and how evalkit / eval_dashboard solve it; concepts and methods (base vs instruct, shots, CoT, log-likelihood vs generation scoring, LLM judges, pairwise
-        comparison, partial seeded runs).</td></tr>
-      <tr><td>2 · Metrics and benchmarks</td><td>8–17</td><td>Every metric with a worked numeric example: accuracy / acc_norm, perplexity / bits-per-byte, exact match
-        (strict vs flexible extraction) and F1, unbiased pass@k, win rate and Elo / Bradley–Terry, judge scores, standard error and Wilson intervals, paired McNemar
-        test and Holm correction; benchmarks grouped by the metric they use, with the settings of our suites.</td></tr>
-      <tr><td>3 · eval_project and eval_dashboard</td><td>18–26</td><td>System architecture and the role of each component; what is distinctive compared with
-        lm-evaluation-harness, OpenCompass, HELM, lighteval and others; step-by-step use with screenshots (setup, models, suites, runs, live progress, compare,
-        model progress and training report, published-model comparison, importing jobs).</td></tr>
-      <tr><td>4 · Trends and state of the art</td><td>27–40</td><td>How evaluation evolved (from GLUE to saturation, contamination, harder sets, arenas and
-        agentic benchmarks); the latest models' published results by benchmark — MMLU-Pro, GPQA Diamond, AIME 2025, LiveCodeBench, SWE-bench Verified, Humanity's
-        Last Exam — as tables and bar charts, each with its source and setting (numbers from the dashboard's stored published scores); the 2026 frontier (Claude Fable 5.2 and Opus 5.5, GPT-6 Astra, Gemini 4 Argon and Hydrogen) from the vendors' official launch tables; the newest benchmarks (HLE, SuperGPQA, HMMT, SWE-bench Pro, Terminal-Bench, BFCL, τ²-bench, BrowseComp, IFBench, Arena-Hard v2, MRCR, MMMU) explained, with which of them our system runs today, which only lack data, and what the rest would need.</td></tr>
-      <tr><td>Summary</td><td>41</td><td>Key takeaways and questions.</td></tr>
-    </table></div>
-    <p style="font-size:13px;color:var(--muted, #666)">Regenerate after editing: <code>node docs/lecture/build/build-deck.js</code> (deck, uses pptxgenjs in
-      <code>.tools/lecture-node</code>) followed by <code>python scripts/office-equations/inject_equations.py docs/lecture/llm-evaluation-lecture.pptx docs/lecture/build/equations.json</code> (formulas as Office equations; see the developer guide), <code>python docs/lecture/build/build-script.py</code> (script) and <code>python docs/lecture/build/build-notes.py</code> (notes HTML).
-      The slide text and speaker notes come from <code>docs/lecture/build/slides.json</code>. The first version of the deck is kept in
-      <code>docs/lecture/build/llm-evaluation-lecture-v1.pptx</code>.</p>
   </div>
 </section>
 

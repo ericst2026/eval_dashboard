@@ -816,8 +816,6 @@ shows them. Names are unique per category (`{category, name}` index). The former
   text on 2026-12-01 because they have no parseable table; ambiguous and non-0-100 rows are left out.
 * Load `references/*.yaml` into a database without restarting: `npm --prefix server run refs:import
   [-- --uri <mongodb uri>]` (`server/scripts/import-references.mjs` → `importDashboardReferences()`).
-* `docs/projects-lecture/build/sota.py` pools published scores per benchmark for the decks (own vendor's
-  value first) → `sota.json`, `frontier.json` (newest models × shared benchmarks).
 * `importEvalPlus()` downloads `https://evalplus.github.io/results.json` (source key `evalplus`;
   HumanEval / HumanEval+ / MBPP / MBPP+); auto-imported once at start, or
   `POST /api/references/import {kind: 'evalplus'}`.
@@ -2624,7 +2622,6 @@ Check a machine with `node scripts/offline-check.mjs` (`--docker` for images).
 | Node / MongoDB (Windows) | `.tools/node`, `.tools/mongodb` |
 | Node 22.23.5 + MongoDB 8.0.17 (Ubuntu 20.04/22.04/24.04), pip wheel | `.tools/dist/` (used by `scripts/setup.sh`) |
 | npm cache, all platforms (316 packages) | `.tools/npm-cache/` (`npm ci --offline --cache ...`; Docker build) |
-| lecture tools | `.tools/lecture-node`, `.tools/pylib`, `docs/lecture/build/vendor/` |
 | Python wheels, datasets, tokenizers | eval_project `wheels/`, `data/` |
 | Docker images | `eval-dashboard:latest`, `mongo:8.0`, `node:22-bookworm-slim`, `python:3.12-slim-bookworm` (`scripts/docker-images.sh save/load`) |
 

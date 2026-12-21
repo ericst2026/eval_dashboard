@@ -131,23 +131,8 @@ eval_project is expected next to eval_dashboard (`EVAL_PROJECT_DIR` to change it
 `docker/compose.env.example`; optional vLLM container: `docker compose --profile gpu up -d`.
 Full guide: developer guide, "Running with Docker".
 
-## Lecture and background material
+## Background material
 
-* **Lecture v2 on the projects** - `docs/projects-lecture/eval-projects-lecture-v2.pptx` (56 slides,
-  ~65 min: purpose and scope, structure, benchmarks and metrics, execution workflow, analysis, state
-  of the art with a table and chart per benchmark) and the per-slide script
-  `docs/projects-lecture/lecture-script.html` (served under `/projects-lecture/`). Rebuild with
-  `build/sota.py`, `build/build-lecture.js` + `scripts/office-equations/inject_equations.py`,
-  `build/build-script.py`. Formulas in both lecture decks are native Office equations (OMML):
-  `scripts/office-equations/` (developer guide, "Formulas as Office equations").
-* **Training session** - `docs/training/eval-training.pptx` (17 slides, ~30 min, users and
-  developers: the two projects, the dashboard workflow in six steps, architecture, extending,
-  running and backups) and the per-slide script `docs/training/training-script.html` (served under
-  `/training/`). Rebuild with `docs/training/build/build-training.js` + `build-script.py`.
-* **Lecture** - `docs/lecture/llm-evaluation-lecture.pptx` (41 slides, ~43 min: evaluation overview,
-  metrics and benchmarks, eval_project / eval_dashboard, trends and state-of-the-art results), the
-  per-slide script `docs/lecture/lecture-script.html` and the technical notes
-  `docs/lecture/technical-notes.html`.
 * **Benchmark papers** - `docs/papers/index.html` (72 PDFs for the benchmarks of the suites).
 
 ## How it works with eval_project

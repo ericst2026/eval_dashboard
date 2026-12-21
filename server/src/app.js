@@ -86,9 +86,6 @@ export function createApp() {
   app.use('/docs', express.static(config.docsDir, { redirect: true }));
   // the docs pages link ../papers/ (file-system layout docs/site -> docs/papers): same paths over HTTP
   app.use('/papers', express.static(path.join(config.docsDir, '..', 'papers'), { redirect: true }));
-  app.use('/lecture', express.static(path.join(config.docsDir, '..', 'lecture'), { redirect: true })); // lecture deck + technical notes
-  app.use('/training', express.static(path.join(config.docsDir, '..', 'training'), { redirect: true })); // training deck + script
-  app.use('/projects-lecture', express.static(path.join(config.docsDir, '..', 'projects-lecture'), { redirect: true })); // lecture v2 deck + script
   app.use('/site', express.static(config.docsDir, { redirect: true }));
 
   // Production: serve the built client

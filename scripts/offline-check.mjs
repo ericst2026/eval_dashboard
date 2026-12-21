@@ -64,8 +64,6 @@ console.log('\n-- npm packages');
 need('server/node_modules/express', 'server node_modules');
 need('client/node_modules/vite', 'client node_modules');
 need('client/dist/index.html', 'built web UI (client/dist)', 'npm --prefix client run build');
-need('.tools/lecture-node/node_modules/pptxgenjs', 'lecture build: pptxgenjs');
-need('docs/lecture/build/vendor/apply_theme.js', 'lecture build: theme helper');
 if (exists('.tools/npm-cache/_cacache')) {
   const r = run(process.execPath, [path.join(root, 'scripts/offline-npm-cache.mjs'), '--check']);
   line(r.status === 0 ? 'ok' : 'FAIL', 'offline npm cache (reinstall / Linux / Docker build)', (r.stdout || '').trim().split('\n')[0]);
@@ -76,7 +74,6 @@ need('docs/site/index.html', 'docs site');
 need('docs/site/assets/search-index.js', 'docs search index');
 const papers = exists('docs/papers') ? fs.readdirSync(path.join(root, 'docs/papers')).filter((f) => f.endsWith('.pdf')).length : 0;
 line(papers > 0 ? 'ok' : 'warn', 'benchmark papers', `${papers} PDFs in docs/papers`);
-need('docs/lecture/llm-evaluation-lecture.pptx', 'lecture deck');
 const refs = exists('references') ? fs.readdirSync(path.join(root, 'references')).filter((f) => f.endsWith('.yaml')).length : 0;
 line(refs > 0 ? 'ok' : 'FAIL', 'published-score tables', `${refs} YAML in references/`);
 need('references/dossiers/architecture.json', 'model dossiers');

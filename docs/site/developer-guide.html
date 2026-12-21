@@ -18,8 +18,6 @@
     <a href="user-guide.html">User guide</a>
     <a href="developer-guide.html" aria-current="page">Developer guide</a>
     <a href="../papers/index.html">Benchmark papers</a>
-    <a href="../lecture/technical-notes.html">Lecture notes</a>
-    <a href="../lecture/lecture-script.html">Lecture script</a>
   </nav>
   <div class="header-spacer"></div>
   <div class="search" role="search">
@@ -582,9 +580,7 @@ node scripts/offline-check.mjs --docker   # also the Docker images</code></pre>
     <tr><td>npm cache: all 316 packages of the three lockfiles, every platform</td><td><code>.tools/npm-cache/</code> (150 MB)</td>
       <td><code>npm ci --offline</code> on Windows / Linux, and the Docker build</td></tr>
     <tr><td>installed node_modules, built UI</td><td><code>server/</code>, <code>client/</code>, <code>client/dist</code></td><td>day-to-day work (nothing to install)</td></tr>
-    <tr><td>lecture build tools</td><td><code>.tools/lecture-node</code>, <code>.tools/pylib</code>, <code>docs/lecture/build/vendor/apply_theme.js</code></td>
-      <td>rebuilding the lecture deck and notes</td></tr>
-    <tr><td>docs, search index, 72 benchmark papers, lecture</td><td><code>docs/</code></td><td>no CDN, fonts or external scripts are used</td></tr>
+    <tr><td>docs, search index, 72 benchmark papers</td><td><code>docs/</code></td><td>no CDN, fonts or external scripts are used</td></tr>
     <tr><td>published scores, dossiers, download caches</td><td><code>references/</code>, <code>runtime/references/</code></td>
       <td>reference pages; <code>build-reference-tables.py</code> re-runs from its cache</td></tr>
     <tr><td>Python wheels (Windows, Linux, common, torch CPU), datasets, tokenizers</td><td>eval_project <code>wheels/</code>, <code>data/</code></td>
@@ -656,8 +652,7 @@ python3 -m venv --without-pip .venv &amp;&amp; W=$(ls .tools/dist/pip-*.whl) &am
     <li><strong>Code</strong><code>npm --prefix server test</code> (14 tests) and <code>npm --prefix client run i18n:check</code>. The built UI must be newer than
       the sources: if <code>client/src</code> has newer files than <code>client/dist/index.html</code>, run <code>npm --prefix client run build</code>.</li>
     <li><strong>Services</strong><code>curl http://localhost:4000/api/health</code> → <code>{"ok":true,"mongo":true}</code> (Docker: port 4001). A server that
-      was started before an update runs the <b>old code</b> — symptom: new pages such as <code>/training/</code> or <code>/projects-lecture/</code> show the app
-      instead of the document. Restart it (Windows) or rebuild the image (Docker, step 6).</li>
+      was started before an update runs the <b>old code</b> — symptom: new menu items or pages are missing, or new API calls answer 404. Restart it (Windows) or rebuild the image (Docker, step 6).</li>
     <li><strong>End-to-end evaluation</strong> on a test copy:
 <pre><code class="lang-sh">npm --prefix server run db:copy-test                         # eval_dashboard -> eval_dashboard_uitest (users, samples skipped)
 cd server
@@ -2065,8 +2060,7 @@ export async function sessionIdToken(token) {   // +
   <p><b>2026 frontier tables:</b> <code>scripts/reference-sources/frontier_2026.py</code> writes <code>references/anthropic_fable52.yaml</code>,
     <code>anthropic_opus55.yaml</code>, <code>openai_gpt6_astra.yaml</code>, <code>google_gemini4_argon.yaml</code>, <code>google_gemini4_hydrogen.yaml</code>
     (models of each vendor plus the rivals they print; <code>model_kind: instruct</code>; no <code>evalkit</code> mappings, so they are not used by
-    Compare with mine). For the decks, <code>docs/projects-lecture/build/sota.py</code> pools them per benchmark (own vendor's value first) and writes
-    <code>sota.json</code> and the newest-models matrix <code>frontier.json</code>, which both lecture builders read.</p>
+    Compare with mine).</p>
 
   <h3 id="ref-compare">Comparison</h3>
   <p><code>compareWithReferences()</code> computes “your” value per benchmark from the source's <code>evalkit</code> parts, averaged:</p>
@@ -2136,22 +2130,9 @@ export async function sessionIdToken(token) {   // +
       against the cached source.</td></tr>
   </table></div>
 
-  <h2 id="dev-lecture">Lecture material (docs/lecture)</h2>
-  <div class="table-wrap"><table>
-    <tr><th>File</th><th>Built by</th><th>Notes</th></tr>
-    <tr><td><code>llm-evaluation-lecture.pptx</code></td><td><code>node docs/lecture/build/build-deck.js</code>, then<br><code>python scripts/office-equations/inject_equations.py docs/lecture/llm-evaluation-lecture.pptx docs/lecture/build/equations.json</code></td>
-      <td>pptxgenjs from <code>.tools/lecture-node</code> (install there with npm if missing); slide text and speaker notes in <code>build/slides.json</code>;
-      screenshots in <code>build/img/</code> (copied from <code>docs/site/assets/img</code>); Part 4 numbers taken from <code>references/*.yaml</code>.</td></tr>
-    <tr><td><code>lecture-script.md</code> / <code>.html</code></td><td><code>python docs/lecture/build/build-script.py</code></td><td>Generated from the same text as the speaker notes, with timings.</td></tr>
-    <tr><td><code>technical-notes.md</code> / <code>.html</code></td><td><code>python docs/lecture/build/build-notes.py</code> (Markdown → HTML)</td><td>One section per slide + appendices; edit the Markdown.</td></tr>
-  </table></div>
-  <p>The server serves the folder at <code>/lecture/</code> (<code>server/src/app.js</code>), next to <code>/papers/</code> and <code>/docs/</code>.
-    The lecture v2 deck (<code>docs/projects-lecture/</code>, served at <code>/projects-lecture/</code>) is built the same way:
-    <code>python docs/projects-lecture/build/sota.py</code>, <code>node docs/projects-lecture/build/build-lecture.js</code>, the equation step below with
-    <code>docs/projects-lecture/build/equations.json</code>, and <code>python docs/projects-lecture/build/build-script.py</code>.</p>
-
   <h3 id="dev-equations">Formulas as Office equations (OMML)</h3>
-  <p>Formulas in the decks are native Microsoft Office equations — editable in PowerPoint's equation editor — not text in a math font.
+  <p>Tool in <code>scripts/office-equations/</code> for PowerPoint decks built by a script (it was written for the lecture decks, which were removed in December 2026).
+    Formulas become native Microsoft Office equations — editable in PowerPoint's equation editor — not text in a math font.
     A formula box is drawn by the deck builder as a text box named <code>eq:&lt;key&gt;</code> with a plain-text version of the formula; then:</p>
   <ol class="steps">
     <li><strong>Spec</strong><code>build/equations.json</code> holds, per key, one or more lines: <code>{"math": "&lt;UnicodeMath&gt;"}</code> or <code>{"text": "…"}</code>

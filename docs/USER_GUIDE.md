@@ -1729,30 +1729,6 @@ scripts/stop-mongo.sh # stop MongoDB cleanly
 
 ---
 
-## Lecture: Building an LLM evaluation system
-
-A ~43-minute talk (41 slides) in `docs/lecture/` (served at `/lecture/`):
-
-* `llm-evaluation-lecture.pptx` - the deck, speaker notes on every slide.
-* `lecture-script.html` / `.md` - per slide: what to say, timing, transition.
-* `technical-notes.html` / `.md` - per slide: technical detail, challenges met in eval_project /
-  eval_dashboard and their solutions; appendices (formulas, glossary, issue index).
-
-| Part | Slides | Content |
-|---|---|---|
-| 1 · Overview of model evaluation | 2–7 | why it matters; challenges and solutions; concepts and methods |
-| 2 · Metrics and benchmarks | 8–17 | every metric with a worked example; statistics; benchmarks grouped by metric |
-| 3 · eval_project and eval_dashboard | 18–26 | architecture and components; comparison with other frameworks; how to use |
-| 4 · Trends and state of the art | 27–40 | evolution of evaluation; latest models by benchmark (tables + charts); latest benchmarks and which our system can run |
-| Summary | 41 | takeaways, Q&A |
-
-Rebuild: `node docs/lecture/build/build-deck.js`, then
-`python scripts/office-equations/inject_equations.py docs/lecture/llm-evaluation-lecture.pptx docs/lecture/build/equations.json`
-(formulas as Office equations), `python docs/lecture/build/build-script.py`,
-`python docs/lecture/build/build-notes.py` (content in `docs/lecture/build/slides.json`).
-
----
-
 ## Running with Docker
 
 `docker/Dockerfile` builds one image (Node 22 API + UI + docs **and** eval_project's Python 3.12
