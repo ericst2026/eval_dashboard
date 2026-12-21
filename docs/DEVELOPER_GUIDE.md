@@ -257,7 +257,7 @@ Every source file with its responsibility. Start with `server/src/app.js` (what 
 | `routes/auth.js` | `/api/auth`: me, signup, login (throttled), logout, password. |
 | `routes/models.js` | `/api/models`: list / CRUD / preview / duplicate / reset / check / import-project; visibility changes propagate to evaluations. |
 | `routes/datasets.js` | `/api/datasets`: list with filters (incl. `inventory`), options, facets, sync, upload, inspect, edit, delete, **inventory** add / remove / refresh. |
-| `routes/suites.js` | `/api/suites`: CRUD / preview / duplicate / reset / import-project; middleware runs `refreshInventory()` after every successful write. |
+| `routes/suites.js` | `/api/suites`: CRUD / preview / duplicate / reset / import-project; middleware runs `refreshInventory()` after every successful write. `POST /:id/duplicate` body (all optional): `name` (default: first free `<name>-copy`, `-copy-2`, …), `description`, `content` (unsaved editor contents to copy instead of the saved suite); the copy is a `dashboard` suite owned by the caller; reference sources are refused (404). |
 | `routes/evaluations.js` | `/api/evaluations`: list, create (`cleanCheckpoint`, `cleanOptions`), PATCH, start / resume / cancel / rerun / reimport / watch, log, yaml, results, samples, export, jobs + import. |
 | `routes/analysis.js` | `/api/analysis`: overview, leaderboard, compare, history, breakdown, distribution, references; **progress** (models, overview, alert, model, benchmarks, benchmark), **llm** settings / test, **report**, **ai**. Localizes findings with `localizeMessages`. |
 | `routes/references.js` | `/api/references`: sources, models, families, table, scores, compare, suggest, import, upload, manual scores, benchmark edits, delete source. |
@@ -311,7 +311,7 @@ Every source file with its responsibility. Start with `server/src/app.js` (what 
 | `pages/Dashboard.jsx` | Overview: counters, running / recent evaluations, per-day chart, compact training overview. |
 | `pages/Models.jsx` | Model profiles: list, drawer form with YAML preview, check, duplicate, reset, delete, project import. |
 | `pages/Datasets.jsx` | Datasets: In use / Candidates, filters, *Add datasets* dialog, inspect drawer, admin sync / verify / upload / remove. |
-| `pages/Suites.jsx` · `SuiteEditor.jsx` | Suite list · create / edit a suite with YAML preview. |
+| `pages/Suites.jsx` · `SuiteEditor.jsx` | Suite list · create / edit a suite with YAML preview (read-only when `canEdit` is false). Both copy through `components/CopySuiteModal.jsx` (free-name suggestion, name check, unsaved-contents choice). |
 | `pages/NewEvaluation.jsx` | Create an evaluation: model, suite, documents, options, checkpoint. |
 | `pages/Evaluations.jsx` | Evaluation list (live) and `EvalActions` (start, resume, cancel, rerun, delete). |
 | `pages/EvaluationDetail.jsx` | One evaluation: header (rename, `CheckpointTag`, notes, watch, reimport, delete) and the tabs. |

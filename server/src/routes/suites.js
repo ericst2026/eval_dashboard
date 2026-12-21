@@ -116,13 +116,30 @@ router.put('/:id', ah(async (req, res) => {
   res.json(doc);
 }));
 
+/**
+ * Copy a suite into a new dashboard suite owned by the user (anyone who can see a suite may copy it).
+ * Body (all optional): name (default: the first free "<name>-copy", "<name>-copy-2", …), description,
+ * content: the suite as edited but not saved ({priority, defaults, tasks, exclude}); without it the saved suite is copied.
+ */
 router.post('/:id/duplicate', ah(async (req, res) => {
   const doc = await Suite.findById(req.params.id).lean().catch(() => null);
-  if (!doc) throw httpError(404, 'suite not found');
-  const suite = checked({ ...doc, name: req.body?.name || `${doc.name}-copy` });
+  if (!doc || doc.category === 'reference') throw httpError(404, 'suite not found');
+  const body = req.body || {};
+  const content = body.content && typeof body.content === 'object' ? body.content : doc;
+  const name = String(body.name || '').trim() || await freeName(`${doc.name}-copy`);
+  const suite = checked({ ...content, name, description: body.description ?? content.description ?? doc.description });
   if (await Suite.exists({ name: suite.name, category: { $ne: 'reference' } })) throw httpError(409, `a suite named "${suite.name}" exists already`);
   res.status(201).json(await Suite.create({ ...suite, source: 'dashboard', owner: req.user._id }));
 }));
+
+/** `base`, or `base-2`, `base-3`, … whichever is not taken by a suite yet. */
+async function freeName(base) {
+  const taken = new Set((await Suite.find({ category: { $ne: 'reference' } }, { name: 1 }).lean()).map((s) => s.name));
+  if (!taken.has(base)) return base;
+  let i = 2;
+  while (taken.has(`${base}-${i}`)) i += 1;
+  return `${base}-${i}`;
+}
 
 router.post('/:id/reset', ah(async (req, res) => {
   const doc = await editableSuite(req.params.id, req.user);

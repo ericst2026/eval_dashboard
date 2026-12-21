@@ -645,6 +645,18 @@ metadata: {version: 1.0}</code></pre></div>
     <li><strong>Exclude leaf tasks</strong>Name patterns to skip, e.g. <code>*gpqa*</code> for data that is not local.</li>
     <li><strong>Save or Evaluate</strong><b>Save</b> stores the suite; <b>Evaluate</b> opens New evaluation with it selected.</li>
   </ol>
+  <h3 id="suite-copy">Copying a suite</h3>
+  <p>Click <b>Copy</b> on a suite in the list (the copy icon), or <b>Copy</b> in the suite editor. Give the copy a name (a free name such as <code>code-copy</code>
+    is suggested; names already in use are refused) and, if you like, a new description, then click <b>Create copy</b>. The copy opens in the editor.</p>
+  <ul>
+    <li>The copy has the same datasets, few-shot counts, limits, gen_kwargs and exclusions. It is a new <span class="tag blue">dashboard</span> suite owned by you,
+      so you can change it. The original is not changed.</li>
+    <li>A copy of a project suite is not linked to the project file: Restore and project sync do not touch it.</li>
+    <li>In the editor with unsaved changes, choose what to copy: <i>as shown, with my unsaved changes</i>, or <i>the saved suite</i>. This is also how you
+      "save as" a new suite.</li>
+    <li>Anyone can copy any suite. Suites you cannot change (shared project suites, other users' suites) open read-only with a note pointing to <b>Copy</b>.
+      To rename a project suite, copy it.</li>
+  </ul>
 
   <!-- ============================================================ -->
   <h2 id="new-evaluation">Creating an evaluation</h2>

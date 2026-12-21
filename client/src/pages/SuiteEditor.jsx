@@ -3,9 +3,10 @@ import { useNavigate, useParams } from 'react-router-dom';
 import {
   Alert, Button, Card, Col, Form, Input, InputNumber, Row, Select, Space, Statistic, Table, Tag, Tooltip, Typography,
 } from 'antd';
-import { ArrowDownOutlined, ArrowUpOutlined, DeleteOutlined, ExperimentOutlined, SaveOutlined } from '@ant-design/icons';
+import { ArrowDownOutlined, ArrowUpOutlined, CopyOutlined, DeleteOutlined, ExperimentOutlined, SaveOutlined } from '@ant-design/icons';
 import { api } from '../api.js';
 import { CodeBlock, JsonInput, PageTitle, RequestTypes, useAction, useApi } from '../components/common.jsx';
+import CopySuiteModal from '../components/CopySuiteModal.jsx';
 import { fmtInt } from '../format.js';
 import { useI18n } from '../i18n.jsx';
 
@@ -22,11 +23,15 @@ export default function SuiteEditor() {
   const [preview, setPreview] = useState(null);
   const [adding, setAdding] = useState([]);
   const [saving, setSaving] = useState(false);
+  const [saved, setSaved] = useState(null); // the suite as last loaded / saved (unsaved-changes check)
+  const [copying, setCopying] = useState(false);
 
   useEffect(() => {
     if (existing.data) {
       const { name, description, priority, defaults, tasks, exclude } = existing.data;
-      setSuite({ name, description, priority, defaults: defaults || {}, tasks: tasks.map(({ dataset, ...rest }) => rest), exclude: exclude || [] });
+      const loaded = { name, description, priority, defaults: defaults || {}, tasks: tasks.map(({ dataset, ...rest }) => rest), exclude: exclude || [] };
+      setSuite(loaded);
+      setSaved(loaded);
     }
   }, [existing.data]);
 
@@ -75,13 +80,21 @@ export default function SuiteEditor() {
 
   const stats = preview?.stats;
   const isProject = existing.data?.source === 'project';
+  const readOnly = Boolean(id && existing.data && !existing.data.canEdit);
+  const dirty = Boolean(saved) && JSON.stringify(suite) !== JSON.stringify(saved);
   return (
     <>
       <PageTitle title={id ? t('Suite {name}', { name: existing.data?.name || '' }) : t('New test suite')} sub={t('Pick datasets, set few-shot counts, per-entry document limits and decoding protocol')}
         extra={[
           id && <Button key="e" icon={<ExperimentOutlined />} onClick={() => navigate(`/evaluations/new?suite=${id}`)}>{t('Evaluate')}</Button>,
-          <Button key="s" type="primary" icon={<SaveOutlined />} loading={saving} disabled={Boolean(preview?.errors?.length)} onClick={save}>{t('Save')}</Button>,
+          id && <Button key="c" icon={<CopyOutlined />} onClick={() => setCopying(true)}>{t('Copy')}</Button>,
+          <Button key="s" type="primary" icon={<SaveOutlined />} loading={saving} disabled={readOnly || Boolean(preview?.errors?.length)} onClick={save}>{t('Save')}</Button>,
         ].filter(Boolean)} />
+      {readOnly && <Alert type="warning" showIcon style={{ marginBottom: 12 }}
+        message={existing.data.owner ? t('Only the owner of this suite (or an administrator) can change it.') : t('Shared project suites can only be changed by an administrator.')}
+        description={t('Use Copy to make your own version that you can change.')}
+        action={<Button size="small" icon={<CopyOutlined />} onClick={() => setCopying(true)}>{t('Copy')}</Button>} />}
+      <CopySuiteModal suite={copying ? existing.data : null} edited={dirty ? suite : null} onClose={() => setCopying(false)} />
       {isProject && <Alert type="info" showIcon style={{ marginBottom: 12 }} message={t('From eval_project {file}', { file: existing.data.projectFile })}
         description={t('Edits are stored in the dashboard only. Runs use the project file when the suite is unchanged, otherwise a generated YAML.')} />}
       <Row gutter={16}>

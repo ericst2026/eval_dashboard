@@ -434,6 +434,20 @@ The right side shows the suite's **size** (entries, leaf tasks, documents, reque
 **YAML** that will be generated. **Save** stores the suite. **Evaluate** opens New evaluation with
 this suite selected.
 
+### Copying a suite
+
+Click **Copy** on a suite in the list (the copy icon), or **Copy** in the suite editor. Give the copy a
+name (a free name such as `code-copy` is suggested; names already in use are refused) and, if you
+like, a new description, then click **Create copy**. The copy opens in the editor.
+
+* The copy has the same datasets, few-shot counts, limits, gen_kwargs and exclusions. It is a new
+  **dashboard** suite owned by you, so you can change it. The original is not changed.
+* A copy of a project suite is not linked to the project file: Restore and project sync do not touch it.
+* In the editor with unsaved changes, choose what to copy: **as shown, with my unsaved changes**, or
+  **the saved suite**. This is also how you "save as" a new suite.
+* Anyone can copy any suite. Suites you cannot change (shared project suites, other users' suites)
+  open read-only with a note pointing to **Copy**. To rename a project suite, copy it.
+
 ---
 
 ## 7. Running evaluations

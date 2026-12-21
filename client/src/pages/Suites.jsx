@@ -5,6 +5,7 @@ import { CopyOutlined, DeleteOutlined, EditOutlined, ExperimentOutlined, ImportO
 import { api } from '../api.js';
 import { useAuth } from '../auth.jsx';
 import { FitTable, PageTitle, useAction, useApi } from '../components/common.jsx';
+import CopySuiteModal from '../components/CopySuiteModal.jsx';
 import { useI18n } from '../i18n.jsx';
 
 export default function Suites() {
@@ -13,6 +14,7 @@ export default function Suites() {
   const navigate = useNavigate();
   const act = useAction();
   const [q, setQ] = useState('');
+  const [copying, setCopying] = useState(null);
   const { isAdmin } = useAuth();
   const rows = useMemo(() => (data || []).filter((s) => !q || `${s.name} ${s.description} ${s.tasks.map((k) => k.name).join(' ')}`
     .toLowerCase().includes(q.toLowerCase())), [data, q]);
@@ -52,16 +54,14 @@ export default function Suites() {
             <Space size={0}>
               <Tooltip title={t('Evaluate with this suite')}><Button type="text" icon={<ExperimentOutlined />} onClick={() => navigate(`/evaluations/new?suite=${s._id}`)} /></Tooltip>
               <Tooltip title={t('Edit')}><Button type="text" icon={<EditOutlined />} onClick={() => navigate(`/suites/${s._id}`)} /></Tooltip>
-              <Tooltip title={t('Duplicate')}><Button type="text" icon={<CopyOutlined />} onClick={async () => {
-                const name = window.prompt(t('Name of the copy'), `${s.name}-copy`);
-                if (name) { const c = await act(() => api.post(`/suites/${s._id}/duplicate`, { name }), t('duplicated')); navigate(`/suites/${c._id}`); }
-              }} /></Tooltip>
+              <Tooltip title={t('Copy')}><Button type="text" icon={<CopyOutlined />} onClick={() => setCopying(s)} /></Tooltip>
               {s.source === 'project' && s.modified && <Popconfirm title={t("Restore the project file's settings?")} onConfirm={async () => { await act(() => api.post(`/suites/${s._id}/reset`), t('restored')); reload(); }}>
                 <Button type="text" icon={<UndoOutlined />} /></Popconfirm>}
               <Popconfirm title={t('Delete {name}?', { name: s.name })} onConfirm={async () => { await act(() => api.del(`/suites/${s._id}`), t('deleted')); reload(); }}>
                 <Button type="text" danger icon={<DeleteOutlined />} /></Popconfirm>
             </Space>) },
         ]} />
+      <CopySuiteModal suite={copying} onClose={() => setCopying(null)} />
     </>
   );
 }
