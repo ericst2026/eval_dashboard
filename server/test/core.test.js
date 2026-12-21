@@ -277,13 +277,21 @@ test('a code task counts as finished only after the sandbox scored it, or once t
 test('external sign-in: ID token signature, claims and redirect checks', async () => {
   const crypto = await import('node:crypto');
   const http = await import('node:http');
-  const { checkClaims, safeNext, verifyJwt } = await import('../src/services/oidc.js');
+  const { checkClaims, discover, safeNext, verifyJwt } = await import('../src/services/oidc.js');
   const rsa = crypto.generateKeyPairSync('rsa', { modulusLength: 2048 });
   const ec = crypto.generateKeyPairSync('ec', { namedCurve: 'P-256' });
   const keys = [{ ...rsa.publicKey.export({ format: 'jwk' }), kid: 'r1', alg: 'RS256' }, { ...ec.publicKey.export({ format: 'jwk' }), kid: 'e1', alg: 'ES256' }];
-  const server = http.createServer((_q, r) => { r.setHeader('Content-Type', 'application/json'); r.end(JSON.stringify({ keys })); });
+  // /jwks, and discovery documents whose issuer has a trailing slash (/slash) or is another one (/other)
+  const server = http.createServer((q, r) => {
+    r.setHeader('Content-Type', 'application/json');
+    const base = `http://127.0.0.1:${server.address().port}`;
+    if (q.url === '/slash/.well-known/openid-configuration') return r.end(JSON.stringify({ issuer: `${base}/slash/` }));
+    if (q.url === '/other/.well-known/openid-configuration') return r.end(JSON.stringify({ issuer: `${base}/elsewhere` }));
+    return r.end(JSON.stringify({ keys }));
+  });
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
-  const jwks = `http://127.0.0.1:${server.address().port}/jwks`;
+  const base = `http://127.0.0.1:${server.address().port}`;
+  const jwks = `${base}/jwks`;
   const sign = (alg, kid, key, claims, opts) => {
     const h = Buffer.from(JSON.stringify({ alg, kid })).toString('base64url');
     const b = Buffer.from(JSON.stringify(claims)).toString('base64url');
@@ -304,9 +312,14 @@ test('external sign-in: ID token signature, claims and redirect checks', async (
     assert.throws(() => checkClaims({ ...claims, aud: 'other' }, expect), /client/);
     assert.throws(() => checkClaims({ ...claims, exp: now - 600 }, expect), /expired/);
     assert.throws(() => checkClaims({ ...claims, nonce: 'x' }, expect), /nonce/);
+    // discovery: a trailing slash in the service's issuer is accepted, another issuer is not
+    assert.equal((await discover(`${base}/slash`)).issuer, `${base}/slash/`);
+    await assert.rejects(discover(`${base}/other`), /issuer is/);
   } finally {
-    server.close();
+    await new Promise((r) => server.close(r));
   }
+  // an unreachable service (the port just closed) names the cause instead of "fetch failed"
+  await assert.rejects(discover(`${base}/slash-2`), /cannot reach .*\(ECONN(REFUSED|RESET)\)/);
   assert.equal(safeNext('/evaluations?x=1'), '/evaluations?x=1');
   for (const bad of ['//evil.example', '/\\evil', 'https://evil.example', '/api/auth/logout', undefined]) assert.equal(safeNext(bad), '/');
 });

@@ -47,7 +47,14 @@ const discoveryCache = new Map(); // issuer -> {at, doc}
 const jwksCache = new Map(); // jwks_uri -> {at, keys}
 
 async function getJson(url, init) {
-  const r = await fetch(url, { ...init, signal: AbortSignal.timeout(10000) });
+  let r;
+  try {
+    r = await fetch(url, { ...init, signal: AbortSignal.timeout(10000) });
+  } catch (err) {
+    // fetch() only says "fetch failed"; the cause names the real problem (ENOTFOUND, ECONNREFUSED, a certificate error, ...)
+    const why = err.name === 'TimeoutError' ? 'no answer within 10 s' : (err.cause?.code || err.cause?.message || err.message);
+    throw Object.assign(new Error(`account service: cannot reach ${url} (${why})`), { status: 502 });
+  }
   const text = await r.text();
   let body;
   try { body = JSON.parse(text); } catch { body = null; }
@@ -63,7 +70,9 @@ export async function discover(issuer) {
   const hit = discoveryCache.get(issuer);
   if (hit && Date.now() - hit.at < CACHE_MS) return hit.doc;
   const doc = await getJson(`${issuer}/.well-known/openid-configuration`);
-  if (doc.issuer !== issuer) throw Object.assign(new Error(`account service: issuer is "${doc.issuer}", expected "${issuer}"`), { status: 502 });
+  // OIDC_ISSUER is stored without a trailing slash; some services' issuer has one ("https://sso.example/"):
+  // accept that one difference, and check the ID token's iss against doc.issuer, the service's exact value
+  if (String(doc.issuer || '').replace(/\/+$/, '') !== issuer) throw Object.assign(new Error(`account service: issuer is "${doc.issuer}", expected "${issuer}"`), { status: 502 });
   discoveryCache.set(issuer, { at: Date.now(), doc });
   return doc;
 }
@@ -170,7 +179,7 @@ export async function finish(req, { code, state, cookieState }) {
   const tokens = await getJson(doc.token_endpoint, { method: 'POST', headers, body });
   if (!tokens.id_token) throw new Error('the account service sent no ID token (is "openid" in OIDC_SCOPES?)');
   const claims = await verifyJwt(tokens.id_token, doc.jwks_uri);
-  checkClaims(claims, { issuer: s.issuer, clientId: s.clientId, nonce: p.nonce });
+  checkClaims(claims, { issuer: doc.issuer, clientId: s.clientId, nonce: p.nonce });
   let info = claims;
   if ((!claims.preferred_username && !claims.email && !claims.name) && doc.userinfo_endpoint && tokens.access_token) {
     const extra = await getJson(doc.userinfo_endpoint, { headers: { Authorization: `Bearer ${tokens.access_token}` } }).catch(() => ({}));
@@ -189,6 +198,7 @@ export async function endSessionUrl(req) {
   if (!s) return null;
   const doc = await discover(s.issuer).catch(() => null);
   if (!doc?.end_session_endpoint) return null;
-  const q = new URLSearchParams({ client_id: s.clientId, post_logout_redirect_uri: `${origin(req)}/login` });
+  // same host as the redirect URI (OIDC_REDIRECT_URI, when set, names the address the service knows)
+  const q = new URLSearchParams({ client_id: s.clientId, post_logout_redirect_uri: `${new URL(redirectUriFor(req)).origin}/login` });
   return `${doc.end_session_endpoint}${doc.end_session_endpoint.includes('?') ? '&' : '?'}${q}`;
 }

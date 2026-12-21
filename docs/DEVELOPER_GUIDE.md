@@ -30,6 +30,7 @@ internationalization, conventions, and step-by-step recipes to extend and debug 
 11e. [Training progress analysis](#11e-training-progress-analysis)
 11f. [Analysis LLM](#11f-analysis-llm)
 11g. [Internationalization](#11g-internationalization)
+11h. [Connecting the real account service (offline network)](#11h-connecting-the-real-account-service-offline-network)
 12. [REST API and Socket.IO](#12-rest-api-and-socketio)
 13. [Frontend](#13-frontend)
 14. [Runtime folder and warmup](#14-runtime-folder-and-warmup)
@@ -642,8 +643,9 @@ test.
   `/mock-idp` (discovery, JWKS, authorize with sign-in and registration pages, token with PKCE, userinfo,
   end-session). Client id `eval-dashboard`, secret `OIDC_CLIENT_SECRET` or a built-in test value; accounts in
   the separate collection `mock_idp_accounts`; key, codes, tokens and its sessions in memory. Testing only:
-  it accepts any redirect URI ending in `/api/auth/oidc/callback`. Switching to the real service = set
-  `OIDC_ISSUER`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET` (and `OIDC_MOCK=false`); no code changes.
+  it accepts any redirect URI ending in `/api/auth/oidc/callback`. Connecting the real service: set
+  `OIDC_ISSUER`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET` (and `OIDC_MOCK=false`); step by step, with the code changes
+  for non-standard services, in [11h](#11h-connecting-the-real-account-service-offline-network).
 * **Rules** (`services/access.js`): models have `owner` (null = shared) and `visibility`
   (`public` default | `private`). Evaluations copy `owner` (creator) and `visibility` (from the model);
   changing a model's visibility updates its evaluations. `evaluationFilter(user)` /
@@ -833,6 +835,941 @@ English is the source language; Japanese is the second. **The English text is th
 | `client/scripts/i18n-check.mjs` | Scans `src/**/*.{js,jsx,ts,tsx}` (not `i18n/`, not `i18n.jsx`) for literal `t('…')` / `tk('…')` keys; reports missing translations by file, placeholder mismatches, conflicting translations of one key across area files, and with `--unused` dictionary keys no file uses. `npm run i18n:check` = `--strict` (exit 1 on any problem). |
 
 Not translated on purpose: server error messages (`httpError` texts), names, logs, and the AI report input (the LLM is told the answer language instead).
+
+---
+
+## 11h. Connecting the real account service (offline network)
+
+This section is for the developer who replaces the virtual account service with the organization's real
+one, on a network without internet access. It goes through the sign-in code one piece at a time: what each
+piece sends and receives, which `.env` setting controls it, and how to change the code where the real
+service differs from standard OpenID Connect. Each code change names its file and function; line numbers
+are those of the version in which this section was written, so if they have moved, search for the quoted code.
+
+Every code change in this section was applied to a copy of the dashboard and tested end to end (2026-12-21):
+against the virtual service with non-standard claim names, groups and a registration endpoint, without discovery
+and ID tokens, and with a stand-in for Keycloak's admin API. The scripts were run on a test database.
+
+A standard OpenID Connect service (Keycloak, Microsoft Entra ID / AD FS, Okta, Authentik, Gluu and others)
+needs only steps 1 to 4 and 9 to 10. The code changes in steps 5 to 8 are for services that need extra
+parameters, send user information under other names, or should control who may enter.
+
+The examples use these values; replace them with yours:
+
+| | Example |
+|---|---|
+| Dashboard address (what people open in the browser) | `http://evaldash.lab.local:4000` |
+| Account service: Keycloak, realm `lab` (issuer URL) | `https://sso.lab.local/realms/lab` |
+| Address of the account service on the network | `10.0.0.20` |
+| Client id / secret registered for the dashboard | `eval-dashboard` / `Zq9…` |
+| Certificate authority of the service's HTTPS certificate | `D:\certs\lab-root-ca.pem` |
+
+Keycloak is used because it is the most common self-hosted service. Other products have the same settings
+under other names in their admin console.
+
+### How sign-in works, and where each step is in the code
+
+| # | What happens | Code | Settings |
+|---|---|---|---|
+| 1 | The sign-in page shows "Sign in with …" and "Create an account with …" | `client/src/auth.jsx` `AuthPage` (line 98); data from `GET /api/auth/me` → `publicOidcInfo()` (`server/src/services/oidc.js:40`) | `OIDC_NAME`, `OIDC_SIGNUP_URL` |
+| 2 | The browser opens `/api/auth/oidc/start`; the server reads the service's discovery document, creates `state`, `nonce` and the PKCE verifier, and redirects to the service | `routes/auth.js:29` → `startUrl()` (`oidc.js:145`) | `OIDC_ISSUER`, `OIDC_CLIENT_ID`, `OIDC_SCOPES`, `OIDC_REDIRECT_URI` |
+| 3 | The service shows its own sign-in or registration page, then sends the browser back to `/api/auth/oidc/callback?code=…&state=…` | the service | its client settings (step 2) |
+| 4 | The server exchanges the code for tokens, verifies the ID token, reads user information if needed, and builds the identity `{provider, externalId, username, displayName, email}` | `routes/auth.js:39` → `finish()` (`oidc.js:162`) | `OIDC_CLIENT_SECRET` |
+| 5 | The dashboard account is found by (issuer, `sub`) or created | `externalUser()` (`server/src/services/auth.js:84`) | code only (step 7) |
+| 6 | A session cookie is set and the browser returns to the page it started from | `routes/auth.js:45-49` | |
+| 7 | Sign-out: `POST /api/auth/logout` returns the service's end-session URL; the browser goes there and the service sends it back to `/login` | `routes/auth.js:76` → `endSessionUrl()` (`oidc.js:196`) | |
+
+Two kinds of connection are involved, and on an offline network both must work:
+
+* **Browser to service** (steps 2, 3, 7): each user's PC must resolve and reach `sso.lab.local`.
+* **Dashboard server to service** (step 4: discovery, keys, token, user information): the machine (or Docker
+  container) running the dashboard must resolve and reach the same name, and trust its certificate.
+
+### Step 1. Collect what you need from the service administrator
+
+| Item | Example | Used in |
+|---|---|---|
+| Issuer URL | `https://sso.lab.local/realms/lab` | `OIDC_ISSUER` (step 4) |
+| Discovery document at `<issuer>/.well-known/openid-configuration`? | yes | if not: step 4b |
+| Client id and secret for the dashboard | `eval-dashboard` / `Zq9…` | `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET` |
+| How the client authenticates at the token endpoint | `client_secret_basic` | automatic; step 5b if it fails |
+| ID token signing algorithm | `RS256` | must be RS256/384/512, PS256/384/512, ES256 or ES384 |
+| Claim names: user id, login name, display name, email, groups | `sub`, `preferred_username`, `name`, `email`, `groups` | step 6 |
+| Can people register themselves? Where? | yes, on the sign-in page | step 7 |
+| Certificate authority of the HTTPS certificate | internal: `lab-root-ca.pem` | step 3 |
+| Does the service support sign-out (end-session endpoint)? | yes | step 8 |
+
+The dashboard refuses ID tokens signed with `HS256` (a shared secret). Ask for RS256: in Keycloak,
+**Clients → eval-dashboard → Advanced → Fine grain OpenID Connect configuration → ID token signature algorithm**.
+
+### Step 2. Register the dashboard at the service
+
+Register the dashboard as an OpenID Connect client with these values:
+
+| Setting | Value |
+|---|---|
+| Client type | OpenID Connect, confidential (with a client secret) |
+| Grant / flow | Authorization code ("standard flow"); no implicit flow, no direct access grants |
+| Redirect URI (exact) | `http://evaldash.lab.local:4000/api/auth/oidc/callback` |
+| Post-logout redirect URI | `http://evaldash.lab.local:4000/login` |
+| PKCE | S256 (the dashboard always sends it) |
+| Scopes | `openid profile email` (plus a groups scope if step 7 uses groups) |
+
+In Keycloak:
+
+1. **Clients → Create client**: Client type *OpenID Connect*, Client ID `eval-dashboard` → Next.
+2. **Client authentication** *On*; **Authentication flow**: only *Standard flow* → Next.
+3. **Valid redirect URIs** `http://evaldash.lab.local:4000/api/auth/oidc/callback`;
+   **Valid post logout redirect URIs** `http://evaldash.lab.local:4000/login` → Save.
+4. **Credentials** tab: copy the *Client Secret*.
+5. **Advanced** tab → *Proof Key for Code Exchange Code Challenge Method* `S256`.
+6. For self-registration (step 7): **Realm settings → Login → User registration** *On*.
+
+Register every address people use to open the dashboard. If some open `http://10.0.0.30:4000`
+and others `http://evaldash.lab.local:4000`, either register both redirect URIs or make everyone use one
+address (see `OIDC_REDIRECT_URI` in step 4).
+
+### Step 3. Make the service reachable from the dashboard server
+
+Test the connection with the dashboard's own Node.js. Run this on the dashboard machine, from the
+`eval_dashboard` folder. It uses the same network stack and certificate store as the server, unlike a
+browser or `curl`:
+
+```powershell
+.\.tools\node\node.exe -e "fetch('https://sso.lab.local/realms/lab/.well-known/openid-configuration').then(r=>r.json()).then(d=>console.log('OK', d.issuer, d.authorization_endpoint)).catch(e=>console.error('FAILED', e.cause?.code || e.message))"
+```
+
+`OK https://sso.lab.local/realms/lab https://sso.lab.local/realms/lab/protocol/openid-connect/auth` means
+the server side is ready. The usual failures:
+
+| Output | Cause | Fix |
+|---|---|---|
+| `FAILED ENOTFOUND` | the name does not resolve (no DNS on the network) | add `10.0.0.20  sso.lab.local` to `C:\Windows\System32\drivers\etc\hosts` (Linux: `/etc/hosts`) on the dashboard machine **and on every user's PC**; Docker: `extra_hosts`, below |
+| `FAILED ECONNREFUSED` / `ETIMEDOUT` | wrong port, the service is down, or a firewall | check the port; open it between the two machines |
+| `FAILED UNABLE_TO_VERIFY_LEAF_SIGNATURE`, `SELF_SIGNED_CERT_IN_CHAIN`, `UNABLE_TO_GET_ISSUER_CERT_LOCALLY` | the HTTPS certificate is issued by an internal certificate authority that Node.js does not know | one of the three options below |
+| `FAILED ERR_TLS_CERT_ALTNAME_INVALID` | the certificate is for another name | use the name the certificate was issued for (in `OIDC_ISSUER` and in the hosts file) |
+
+**Internal certificate authority.** Node.js does not use the Windows certificate store by default, so a
+certificate that browsers accept can still fail in the server. Choose one option:
+
+1. **`NODE_EXTRA_CA_CERTS`** (no code change). Node.js reads it only when the process starts, so putting it in
+   `.env` has **no effect**: `.env` is read later, by `config.js`. Set it in the script that starts the server.
+
+   **File:** `scripts/start-services.ps1`, section `# 2. dashboard server`, just before `Start-Process -FilePath $node`:
+
+   ```powershell
+   $env:NODE_EXTRA_CA_CERTS = 'D:\certs\lab-root-ca.pem'   # + internal CA of the account service
+   ```
+
+   **File:** `scripts/start.sh` (Linux), before `exec node src/index.js`:
+
+   ```sh
+   export NODE_EXTRA_CA_CERTS=/opt/certs/lab-root-ca.pem   # + internal CA of the account service
+   ```
+
+2. **`--use-system-ca`**, if IT has already installed the CA in the Windows certificate store. Node.js 22.23 (in `.tools/node`) supports it.
+
+   **File:** `scripts/start-services.ps1`, the same `Start-Process` line:
+
+   ```powershell
+   Start-Process -FilePath $node -ArgumentList '--use-system-ca','src/index.js' -WorkingDirectory (Join-Path $root 'server') -WindowStyle Hidden `
+   ```
+
+3. **In code, with a path in `.env`** (works for every way of starting the server):
+
+   **File:** `server/src/config.js`, inside `oidc: { … }`:
+
+   ```js
+       /** PEM file with the certificate authority (or authorities) of the account service's HTTPS certificate */
+       caFile: env('OIDC_CA_FILE', ''),
+   ```
+
+   **File:** `server/src/services/oidc.js`, after the imports at the top:
+
+   ```js
+   import fs from 'node:fs';
+   import tls from 'node:tls';
+
+   // + trust the account service's internal certificate authority (added to Node's built-in list, not replacing it)
+   if (config.oidc.caFile) {
+     const pems = fs.readFileSync(config.oidc.caFile, 'utf8').match(/-----BEGIN CERTIFICATE-----[\s\S]+?-----END CERTIFICATE-----/g) || [];
+     tls.setDefaultCACertificates([...tls.getCACertificates('default'), ...pems]);
+   }
+   ```
+
+   Then add `OIDC_CA_FILE=D:\certs\lab-root-ca.pem` to `.env`. This applies to every HTTPS connection the server
+   makes, including the analysis LLM.
+
+**Docker.** `docker-compose.yml` passes all `OIDC_*` settings and `NODE_EXTRA_CA_CERTS` into the container.
+Put them in `.env.docker`. The container needs the name and the certificate file too:
+
+**File:** `docker-compose.yml`, service `dashboard`:
+
+```yaml
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+      - "sso.lab.local:10.0.0.20"                  # + the account service (no DNS on the network)
+    volumes:
+      - ./certs/lab-root-ca.pem:/certs/lab-root-ca.pem:ro   # + its certificate authority
+```
+
+and in `.env.docker`: `NODE_EXTRA_CA_CERTS=/certs/lab-root-ca.pem`.
+
+**Clocks.** ID tokens are accepted only within 120 seconds of their issue time (`iat`) and expiry time (`exp`)
+(`checkClaims()`, `oidc.js:116`). Machines without internet access often drift. Sync the dashboard machine
+and the service with the same time server on the network (Windows: `w32tm /config /manualpeerlist:10.0.0.1
+/syncfromflags:manual /update` then `w32tm /resync`; Linux: `timedatectl` with chrony). Otherwise sign-in fails
+with "the ID token has expired" or "is issued in the future".
+
+**One name for everyone.** The server compares the `issuer` in the discovery document with `OIDC_ISSUER`
+(a trailing slash does not matter). The browser is sent to the `authorization_endpoint` from that document.
+So the service must publish the name that both the server and the browsers use. In Keycloak this comes from
+its `hostname` setting (`KC_HOSTNAME=sso.lab.local`). Do not point the server at an internal name
+such as `http://keycloak:8080` while browsers use `sso.lab.local`: the issuer would not match.
+
+### Step 4. Configure the service URLs
+
+#### 4a. Services with a discovery document (standard)
+
+**File:** `.env` (Docker: `.env.docker`):
+
+```ini
+# External account service
+OIDC_ISSUER=https://sso.lab.local/realms/lab
+OIDC_CLIENT_ID=eval-dashboard
+OIDC_CLIENT_SECRET=Zq9...
+OIDC_NAME=Lab account
+OIDC_SCOPES=openid profile email
+OIDC_REDIRECT_URI=http://evaldash.lab.local:4000/api/auth/oidc/callback
+OIDC_MOCK=false
+```
+
+| Setting | Meaning |
+|---|---|
+| `OIDC_ISSUER` | the service's issuer URL; the server reads `<issuer>/.well-known/openid-configuration` (cached 10 min) to find every other URL. It is also stored with each external account (`User.provider`): **changing it later makes existing external accounts unreachable** (step 9) |
+| `OIDC_CLIENT_ID` / `OIDC_CLIENT_SECRET` | from step 2 |
+| `OIDC_NAME` | the button text: "Sign in with Lab account" |
+| `OIDC_SCOPES` | sent as `scope`; must contain `openid` |
+| `OIDC_REDIRECT_URI` | optional. Without it the server uses `<address the browser used>/api/auth/oidc/callback`. Set it when the dashboard is reached through several addresses or through a reverse proxy, so the value always matches the registered one |
+| `OIDC_SIGNUP_URL` | optional, step 7b |
+| `OIDC_MOCK` | `false`: the virtual service at `/mock-idp` is switched off. While `OIDC_ISSUER` is set it is not used anyway, but it would still be served |
+
+`.env` is read at start: restart the server (`scripts\start-services.ps1` after stopping the old process, or
+`docker compose --env-file .env.docker up -d`). Then check:
+
+```powershell
+curl.exe -s http://evaldash.lab.local:4000/api/auth/me
+# {"user":null,...,"external":{"enabled":true,"name":"Lab account","mock":false,"signupUrl":"/api/auth/oidc/start?signup=1"}}
+```
+
+**Reverse proxy on another machine** (for example nginx with HTTPS in front of port 4000). The server trusts
+`X-Forwarded-*` headers only from the same machine, so it would build `http://` URLs. Either set
+`OIDC_REDIRECT_URI`, or let it trust the proxy:
+
+**File:** `server/src/app.js:35`:
+
+```js
+  app.set('trust proxy', ['loopback', '10.0.0.5']);   // CHANGED: + the reverse proxy's address
+```
+
+#### 4b. Services without a discovery document (plain OAuth 2.0, older products)
+
+When `<issuer>/.well-known/openid-configuration` does not exist, give the endpoints in `.env` and use them instead of discovery.
+
+**File:** `.env`:
+
+```ini
+OIDC_ISSUER=https://auth.lab.local
+OIDC_AUTHORIZATION_URL=https://auth.lab.local/oauth/authorize
+OIDC_TOKEN_URL=https://auth.lab.local/oauth/token
+OIDC_USERINFO_URL=https://auth.lab.local/api/me
+# only if the service issues signed ID tokens:
+OIDC_JWKS_URL=https://auth.lab.local/oauth/jwks
+OIDC_END_SESSION_URL=https://auth.lab.local/logout
+# plain OAuth 2.0 services often reject the "openid" scope
+OIDC_SCOPES=profile email
+```
+
+`OIDC_ISSUER` stays required: it identifies the service in `User.provider`, and it is compared with the
+`iss` claim of ID tokens.
+
+**File:** `server/src/config.js`, inside `oidc: { … }`:
+
+```js
+    /** endpoints of a service without a discovery document (empty: read <issuer>/.well-known/openid-configuration) */
+    endpoints: {
+      authorization_endpoint: env('OIDC_AUTHORIZATION_URL', ''),
+      token_endpoint: env('OIDC_TOKEN_URL', ''),
+      userinfo_endpoint: env('OIDC_USERINFO_URL', ''),
+      jwks_uri: env('OIDC_JWKS_URL', ''),
+      end_session_endpoint: env('OIDC_END_SESSION_URL', ''),
+    },
+```
+
+**File:** `server/src/services/oidc.js`, first lines of `discover()` (line 69):
+
+```js
+export async function discover(issuer) {
+  // + a service without a discovery document: the endpoints come from .env
+  const fixed = config.oidc.endpoints;
+  if (fixed.authorization_endpoint && issuer === config.oidc.issuer) return { issuer, ...fixed };
+  const hit = discoveryCache.get(issuer);
+  // … unchanged …
+```
+
+A plain OAuth 2.0 service sends no ID token, so the user is identified through the user-info URL instead.
+
+**File:** `server/src/services/oidc.js`, in `finish()`. Replace these three lines (180-182):
+
+```js
+  if (!tokens.id_token) throw new Error('the account service sent no ID token (is "openid" in OIDC_SCOPES?)');
+  const claims = await verifyJwt(tokens.id_token, doc.jwks_uri);
+  checkClaims(claims, { issuer: doc.issuer, clientId: s.clientId, nonce: p.nonce });
+```
+
+with:
+
+```js
+  let claims;
+  if (tokens.id_token) {
+    claims = await verifyJwt(tokens.id_token, doc.jwks_uri);
+    checkClaims(claims, { issuer: doc.issuer, clientId: s.clientId, nonce: p.nonce });
+  } else {
+    // plain OAuth 2.0: the access token came straight from the token endpoint over the server's own connection,
+    // so the user-info answer identifies the person
+    if (!doc.userinfo_endpoint || !tokens.access_token) throw new Error('the account service sent neither an ID token nor an access token');
+    claims = await getJson(doc.userinfo_endpoint, { headers: { Authorization: `Bearer ${tokens.access_token}` } });
+    claims.sub ??= claims.id ?? claims.user_id ?? claims.uid;   // services that name the user id differently
+    if (claims.sub === undefined || claims.sub === null || claims.sub === '') throw new Error('the user-info answer has no user id');
+  }
+```
+
+The user id (`sub` here) must never change for a person and never be reused for someone else. Use the
+service's internal id, not an email address that may change.
+
+### Step 5. Parameters sent to the service
+
+#### 5a. The authorization request (browser to service)
+
+`startUrl()` (`oidc.js:145`) builds the URL the browser is sent to. It sends:
+
+| Parameter | Value |
+|---|---|
+| `response_type` | `code` |
+| `client_id` | `OIDC_CLIENT_ID` |
+| `redirect_uri` | `OIDC_REDIRECT_URI`, or `<address>/api/auth/oidc/callback` |
+| `scope` | `OIDC_SCOPES` (default `openid profile email`) |
+| `state` | random; also stored in the httpOnly cookie `evd_oidc` (10 min) and checked at the callback |
+| `nonce` | random; must come back inside the ID token |
+| `code_challenge`, `code_challenge_method` | PKCE: SHA-256 of a random verifier, `S256` |
+| `prompt` | `create`, only for "Create an account with …" (step 7) |
+
+**Extra fixed parameters.** Some services need more parameters. Examples: `kc_idp_hint=ldap` (Keycloak: go
+straight to a linked directory), `acr_values=…` (a sign-in level), `audience=…`, `resource=…`, `domain_hint=…`.
+Add a setting for them:
+
+**File:** `server/src/config.js`, inside `oidc: { … }`:
+
+```js
+    /** extra parameters of the authorization request, as a query string: "kc_idp_hint=ldap&acr_values=pwd" */
+    authParams: env('OIDC_AUTH_PARAMS', ''),
+```
+
+**File:** `server/src/services/oidc.js`, in `startUrl()`, after `if (signup) q.set('prompt', 'create');` (line 157):
+
+```js
+  for (const [k, v] of new URLSearchParams(config.oidc.authParams)) q.set(k, v);   // + OIDC_AUTH_PARAMS
+```
+
+and in `.env`: `OIDC_AUTH_PARAMS=kc_idp_hint=ldap`.
+
+**Parameters that differ per person.** Example: show the service's pages in the dashboard's language
+(`ui_locales`). The value has to come from the browser, through the start URL:
+
+**File:** `client/src/auth.jsx`, `externalUrl()` (line 65) and its two calls in `AuthPage`:
+
+```jsx
+function externalUrl(base, lang) {   // CHANGED: + lang
+  const here = window.location.pathname === '/login' ? '/' : `${window.location.pathname}${window.location.search}`;
+  return base.startsWith('/api/auth/oidc/start') ? `${base}${base.includes('?') ? '&' : '?'}next=${encodeURIComponent(here)}&lang=${lang}` : base;
+}
+// in AuthPage:
+//   href={externalUrl('/api/auth/oidc/start', lang)}     and     href={externalUrl(external.signupUrl, lang)}
+```
+
+**File:** `server/src/routes/auth.js`, route `/oidc/start` (line 31):
+
+```js
+    const { url, state } = await startUrl(req, { next: req.query.next, signup: req.query.signup === '1', lang: req.query.lang });
+```
+
+**File:** `server/src/services/oidc.js`, `startUrl()`:
+
+```js
+export async function startUrl(req, { next, signup, lang }) {   // CHANGED: + lang
+  // … unchanged until the line with prompt …
+  if (signup) q.set('prompt', 'create');
+  if (/^[a-z]{2}(-[A-Z]{2})?$/.test(lang || '')) q.set('ui_locales', lang);   // + "ja", "en"
+```
+
+Only pass values that are checked like this. Anything from the query string comes from the browser.
+
+#### 5b. The token request (dashboard server to service)
+
+`finish()` (`oidc.js:170-179`) posts `application/x-www-form-urlencoded` to the token endpoint:
+
+| Parameter | Value |
+|---|---|
+| `grant_type` | `authorization_code` |
+| `code` | from the callback |
+| `redirect_uri` | the same value as in 5a |
+| `code_verifier` | the PKCE verifier from 5a |
+| client authentication | HTTP Basic `client_id:client_secret` (URL-encoded, as RFC 6749 requires) if the discovery document lists `client_secret_basic` or lists nothing; otherwise `client_id` and `client_secret` in the body (`client_secret_post`) |
+
+If the token endpoint answers `invalid_client` although the secret is right, the service probably wants the
+other method. This often happens with secrets that contain `+`, `/` or `=`, which some services do not
+URL-decode. Force one:
+
+**File:** `server/src/config.js`, inside `oidc: { … }`:
+
+```js
+    /** client_secret_basic | client_secret_post; empty: what the discovery document offers */
+    tokenAuth: env('OIDC_TOKEN_AUTH', ''),
+```
+
+**File:** `server/src/services/oidc.js`, `finish()`, line 172:
+
+```js
+  const methods = config.oidc.tokenAuth ? [config.oidc.tokenAuth] : (doc.token_endpoint_auth_methods_supported || ['client_secret_basic']);   // CHANGED
+```
+
+Extra token parameters (for example `audience` for an API) go right after `const body = new URLSearchParams(…)` (line 170):
+
+```js
+  body.set('audience', 'eval-dashboard');   // + only if the service asks for it
+```
+
+### Step 6. Retrieving user information
+
+`finish()` turns the service's answer into the identity used to find or create the account (`oidc.js:183-191`):
+
+| Dashboard field | Taken from | When it is used |
+|---|---|---|
+| `externalId` | `sub` (required) | every sign-in: the account is found by (`OIDC_ISSUER`, `sub`) |
+| `username` | `preferred_username`, else `nickname`, else the part of `email` before `@`, else the display name; lowercased, other characters become `-`, `-2`, `-3` … added if taken | only when the account is created; it never changes later |
+| `displayName` | `name`, else `preferred_username` | at creation and updated at every sign-in |
+| `email` | `email` | at creation and updated at every sign-in |
+
+The claims come from the ID token. The user-info endpoint is called only when the ID token has none of
+`preferred_username`, `email` and `name`.
+
+**First see what the service sends.** Add a temporary line in `finish()` after `checkClaims(…)` (line 182),
+sign in once, and read `runtime\logs\server.out.log`:
+
+```js
+  console.log('[oidc] ID token claims', JSON.stringify(claims));   // TEMPORARY: remove after checking (personal data in the log)
+```
+
+#### 6a. Other claim names
+
+Example: the service sends the login name as `employee_no`, the name as `full_name`, the email as `mail`,
+and groups as `realm_access.roles`. Make the claim names settings.
+
+**File:** `server/src/config.js`, inside `oidc: { … }`:
+
+```js
+    /** claim names (a dot reaches into objects: "realm_access.roles") */
+    claims: {
+      username: env('OIDC_USERNAME_CLAIM', 'preferred_username'),
+      displayName: env('OIDC_NAME_CLAIM', 'name'),
+      email: env('OIDC_EMAIL_CLAIM', 'email'),
+      groups: env('OIDC_GROUPS_CLAIM', 'groups'),
+    },
+```
+
+**File:** `server/src/services/oidc.js`, end of `finish()`. Replace the `return { identity: …, next: p.next };` block (lines 188-191) with:
+
+```js
+  const pick = (path) => path.split('.').reduce((o, k) => (o == null ? undefined : o[k]), info);
+  const c = config.oidc.claims;
+  const groups = pick(c.groups);
+  return {
+    identity: {
+      provider: s.issuer,
+      externalId: String(claims.sub),
+      username: pick(c.username) || info.preferred_username || info.nickname,
+      displayName: pick(c.displayName) || info.name || info.preferred_username || '',
+      email: pick(c.email) || info.email || '',
+      // + groups or roles, as a list of strings ("a,b" and "a b" are split)
+      groups: Array.isArray(groups) ? groups.map(String) : groups ? String(groups).split(/[\s,]+/).filter(Boolean) : [],
+    },
+    next: p.next,
+  };
+```
+
+and in `.env`:
+
+```ini
+OIDC_USERNAME_CLAIM=employee_no
+OIDC_NAME_CLAIM=full_name
+OIDC_EMAIL_CLAIM=mail
+OIDC_GROUPS_CLAIM=realm_access.roles
+```
+
+`groups` is used in step 7. `externalUser()` ignores it until then.
+
+#### 6b. Always read the user-info endpoint
+
+Some services put only `sub` in the ID token, or send groups only through user-info. Then always call it.
+
+**File:** `server/src/services/oidc.js`, `finish()`. Replace the `if ((!claims.preferred_username && …) …) { … }` block (lines 184-187) with:
+
+```js
+  if (doc.userinfo_endpoint && tokens.access_token) {
+    const extra = await getJson(doc.userinfo_endpoint, { headers: { Authorization: `Bearer ${tokens.access_token}` } });
+    if (String(extra.sub) !== String(claims.sub)) throw new Error('the user-info answer is for another user');
+    info = { ...extra, ...claims };   // claims of the verified ID token win
+  }
+```
+
+Unlike the original block, this one does not ignore errors: if the user-info endpoint fails, sign-in stops
+with its message, because the information is required.
+
+#### 6c. User details from another system (a directory or HR API)
+
+Example: the account service knows only the id, and names and departments come from
+`https://people.lab.local/api/people/<id>`. Add the call in `finish()`, after `let info = claims;` and the
+user-info block:
+
+```js
+  // + details from the directory (the access token is accepted there; otherwise use an API key from .env)
+  const person = await getJson(`https://people.lab.local/api/people/${encodeURIComponent(claims.sub)}`,
+    { headers: { Authorization: `Bearer ${tokens.access_token}` } });
+  info = { ...info, name: person.fullName, email: person.mail, groups: person.departments };
+```
+
+Put the URL in a setting like those above if it differs between installations.
+
+#### 6d. Groups in Keycloak
+
+Keycloak does not send groups by default. Either:
+
+* **groups**: Clients → eval-dashboard → *Client scopes* → `eval-dashboard-dedicated` → *Add mapper* →
+  *By configuration* → *Group Membership*. Token claim name `groups`; *Full group path* off; *Add to ID token* and
+  *Add to userinfo* on. Then `OIDC_GROUPS_CLAIM=groups`.
+* **realm roles**: the `roles` client scope maps them to `realm_access.roles`. Turn on *Add to ID token* in its
+  *realm roles* mapper. Then `OIDC_GROUPS_CLAIM=realm_access.roles`.
+
+### Step 7. Registering and enrolling users
+
+Today a person gets a dashboard account in one of two ways. Both end in `externalUser()` (`server/src/services/auth.js:84`):
+
+* **"Create an account with …"** → `/api/auth/oidc/start?signup=1` → the authorization request with
+  `prompt=create` → the service's registration page → after registering, the service sends the browser back with
+  a code → the dashboard account is created (role *user*) and the person is signed in.
+* **"Sign in with …"** by someone who already has a service account → the dashboard account is created at the first sign-in.
+
+New accounts are regular users. The first account in an empty database becomes administrator, and an
+administrator grants roles on the Users page. Steps 7c-7d change this.
+
+#### 7a. Test it with the real service
+
+Click **Create an account with Lab account** and check that the service shows its registration page. If it
+shows the sign-in page instead, the service does not support `prompt=create`. Use 7b.
+
+#### 7b. The service's registration page
+
+Option 1: **a fixed page** (a self-service portal, or a page explaining how to request an account). After
+registering, the person comes back and clicks "Sign in with …". No code change:
+
+```ini
+OIDC_SIGNUP_URL=https://sso.lab.local/realms/lab/account
+```
+
+Option 2: **a registration endpoint that takes the same parameters as the authorization endpoint**, so the
+person is signed in right after registering. Keycloak has `<issuer>/protocol/openid-connect/registrations`.
+
+**File:** `server/src/config.js`, inside `oidc: { … }`:
+
+```js
+    /** registration endpoint taking the authorization parameters (Keycloak: <issuer>/protocol/openid-connect/registrations) */
+    registrationUrl: env('OIDC_REGISTRATION_URL', ''),
+```
+
+**File:** `server/src/services/oidc.js`, end of `startUrl()`. Replace:
+
+```js
+  if (signup) q.set('prompt', 'create');
+  return { url: `${doc.authorization_endpoint}${doc.authorization_endpoint.includes('?') ? '&' : '?'}${q}`, state };
+```
+
+with:
+
+```js
+  const endpoint = signup && config.oidc.registrationUrl ? config.oidc.registrationUrl : doc.authorization_endpoint;
+  if (signup && !config.oidc.registrationUrl) q.set('prompt', 'create');
+  return { url: `${endpoint}${endpoint.includes('?') ? '&' : '?'}${q}`, state };
+```
+
+and in `.env`: `OIDC_REGISTRATION_URL=https://sso.lab.local/realms/lab/protocol/openid-connect/registrations`.
+In Keycloak, **Realm settings → Login → User registration** must be on.
+
+#### 7c. Decide who may enter (groups)
+
+By default, anyone who can sign in at the service gets a dashboard account. To allow only members of
+certain groups, use the `groups` from step 6a and check them in `externalUser()`.
+
+**File:** `server/src/config.js`. Add a helper next to `env` and `bool` at the top:
+
+```js
+const list = (key) => env(key, '').split(',').map((s) => s.trim()).filter(Boolean);
+```
+
+and inside `oidc: { … }`:
+
+```js
+    /** only members of these groups may use the dashboard (empty: everyone the service signs in) */
+    allowedGroups: list('OIDC_ALLOWED_GROUPS'),
+    /** members of these groups are administrators, the others regular users (empty: roles are set on the Users page) */
+    adminGroups: list('OIDC_ADMIN_GROUPS'),
+```
+
+**File:** `server/src/services/auth.js`. Add the import at the top:
+
+```js
+import { config } from '../config.js';
+```
+
+and replace `externalUser()` (line 84) with:
+
+```js
+export async function externalUser({ provider, externalId, username, displayName, email, groups = [] }) {
+  if (!provider || !externalId) throw Object.assign(new Error('the account service sent no user id'), { status: 502 });
+  const { allowedGroups, adminGroups } = config.oidc;
+  // + only members of the allowed groups (checked at every sign-in)
+  if (allowedGroups.length && !groups.some((g) => allowedGroups.includes(g))) {
+    throw Object.assign(new Error('your account may not use the dashboard (not in an allowed group); ask an administrator'), { status: 403 });
+  }
+  // + the role follows the service's groups (null: roles are managed on the Users page)
+  const role = adminGroups.length ? (groups.some((g) => adminGroups.includes(g)) ? 'admin' : 'user') : null;
+  const existing = await User.findOne({ provider, externalId });
+  if (existing) {
+    const patch = {};
+    if (displayName && displayName !== existing.displayName) patch.displayName = String(displayName).slice(0, 64);
+    if (email !== undefined && email !== existing.email) patch.email = String(email || '');
+    if (role && role !== existing.role) {
+      const lastAdmin = existing.role === 'admin' && (await User.countDocuments({ role: 'admin' })) <= 1;
+      if (!lastAdmin) patch.role = role;   // never remove the last administrator
+    }
+    if (Object.keys(patch).length) { existing.set(patch); await existing.save(); }
+    return existing;
+  }
+  return createAccount({ username: await freeUsername(username, email, displayName), displayName, email: String(email || ''),
+    source: 'external', provider, externalId: String(externalId), ...(role && { role }) });
+}
+```
+
+`createAccount()` (line 62) currently always sets the role itself. Let it take the role given (the very first
+account stays administrator):
+
+```js
+  const user = await User.create({ ...fields, displayName: String(fields.displayName || '').trim().slice(0, 64),
+    role: first ? 'admin' : (fields.role || 'user') });   // CHANGED
+```
+
+and in `.env`:
+
+```ini
+OIDC_ALLOWED_GROUPS=eval-users,eval-admins
+OIDC_ADMIN_GROUPS=eval-admins
+```
+
+Effects to be aware of:
+
+* A refused person sees "external sign-in failed: your account may not use the dashboard …" on the sign-in page.
+* Removing someone from a group takes effect at their **next** sign-in. Sessions last 30 days. To end access
+  at once, delete the account on the Users page (it signs the person out and transfers their data to you).
+* With `OIDC_ADMIN_GROUPS` set, the service decides roles. A change made on the Users page lasts only until
+  the person's next sign-in.
+* Local dashboard accounts are not affected.
+
+#### 7d. Enrol people before their first sign-in
+
+Example: make someone an administrator before they ever sign in. Accounts are keyed by (`OIDC_ISSUER`, `sub`),
+so you need the person's `sub` (Keycloak: **Users → the user → ID**). A one-off script:
+
+**File:** `server/enrol-external.mjs` (new; run from `server/`):
+
+```js
+// node enrol-external.mjs <sub> <username> [admin|user] [display name]
+import mongoose from 'mongoose';
+import { config } from './src/config.js';
+import { User } from './src/models/index.js';
+
+const [sub, username, role = 'user', displayName = ''] = process.argv.slice(2);
+if (!sub || !username || !['admin', 'user'].includes(role)) {
+  console.error('usage: node enrol-external.mjs <sub> <username> [admin|user] [display name]');
+  process.exit(1);
+}
+await mongoose.connect(config.mongoUri);
+const user = await User.create({ username: username.toLowerCase(), displayName, role, source: 'external',
+  provider: config.oidc.issuer, externalId: sub });
+console.log('enrolled', user.username, user.role);
+await mongoose.disconnect();
+```
+
+```powershell
+cd server; ..\.tools\node\node.exe enrol-external.mjs 3f1c2a9e-6b1d-4c55-9e0a-2a7b1d0c8e11 tanaka admin "Tanaka Ken"
+```
+
+At the first sign-in the person lands in this account, with its role.
+
+#### 7e. Move existing dashboard accounts to the service
+
+People who already have a local dashboard account (with evaluations) can keep it. Link it to their service
+identity, and from then on they sign in only through the service:
+
+**File:** `server/link-local-account.mjs` (new; run from `server/`):
+
+```js
+// node link-local-account.mjs <dashboard username> <sub at the account service>
+import mongoose from 'mongoose';
+import { config } from './src/config.js';
+import { User } from './src/models/index.js';
+
+const [username, sub] = process.argv.slice(2);
+if (!username || !sub) { console.error('usage: node link-local-account.mjs <dashboard username> <sub>'); process.exit(1); }
+await mongoose.connect(config.mongoUri);
+const r = await User.updateOne({ username, source: { $ne: 'external' } },
+  { $set: { source: 'external', provider: config.oidc.issuer, externalId: sub, passwordHash: '' } });   // the local password stops working
+console.log(r.matchedCount ? `linked ${username}` : `no local account ${username} (or it is already linked)`);
+await mongoose.disconnect();
+```
+
+Do this per person, deliberately. **Do not** match local accounts to service accounts automatically by username
+or email at sign-in. Anyone able to register `tanaka` at the service would take over the dashboard account `tanaka`.
+
+Keep at least one local administrator account. It still works when the account service is down or misconfigured.
+
+#### 7f. Create accounts at the service from the dashboard
+
+If people may not register themselves, an administrator can create their service account from the Users page,
+through the service's admin API. Keycloak example:
+
+1. Keycloak: **Clients → eval-dashboard → Settings → Capability config → Service accounts roles** *On*.
+2. **Service account roles** tab → *Assign role* → filter by clients → `realm-management` `manage-users`.
+
+**File:** `server/src/routes/users.js` (already administrators only). Add the import, and the route before `export default router`:
+
+```js
+import { config } from '../config.js';
+
+// POST /api/users/enrol {username, email, firstName, lastName, password}: create the person at the account service
+router.post('/enrol', ah(async (req, res) => {
+  const { username, email = '', firstName = '', lastName = '', password } = req.body || {};
+  if (!username || !password) throw httpError(400, 'username and a temporary password are required');
+  const { issuer, clientId, clientSecret } = config.oidc;   // https://sso.lab.local/realms/lab
+  // 1. a token for the dashboard's own service account (client credentials grant)
+  const t = await fetch(`${issuer}/protocol/openid-connect/token`, {
+    method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({ grant_type: 'client_credentials', client_id: clientId, client_secret: clientSecret }),
+  }).then((r) => r.json());
+  if (!t.access_token) throw httpError(502, `account service: ${t.error_description || t.error || 'no token'}`);
+  // 2. create the user; the temporary password must be changed at the first sign-in
+  const r = await fetch(`${issuer.replace('/realms/', '/admin/realms/')}/users`, {
+    method: 'POST', headers: { Authorization: `Bearer ${t.access_token}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ username, email, firstName, lastName, enabled: true, emailVerified: Boolean(email),
+      credentials: [{ type: 'password', value: password, temporary: true }] }),
+  });
+  if (r.status === 409) throw httpError(409, 'this username or email already exists at the account service');
+  if (!r.ok) throw httpError(502, `account service: ${r.status} ${(await r.text()).slice(0, 200)}`);
+  // 3. the new user's id at the service (= sub) is the last part of the Location header
+  res.status(201).json({ ok: true, sub: r.headers.get('location')?.split('/').pop() });
+}));
+```
+
+**File:** `client/src/pages/Users.jsx`. Add the button and the form:
+
+```jsx
+import { Alert, Button, Form, Input, Modal, Popconfirm, Space, Tag, Tooltip, Typography } from 'antd';   // CHANGED: + Form, Modal
+import { CrownOutlined, DeleteOutlined, UserAddOutlined, UserOutlined } from '@ant-design/icons';      // CHANGED: + UserAddOutlined
+
+// inside Users(), next to the other useState:
+const [enrolOpen, setEnrolOpen] = useState(false);
+const enrol = async (v) => {
+  await act(() => api.post('/users/enrol', v), t('{name} created at the account service', { name: v.username }));
+  setEnrolOpen(false);
+};
+
+// PageTitle extra: add a button before the search box
+<Button key="enrol" icon={<UserAddOutlined />} onClick={() => setEnrolOpen(true)}>{t('Enrol at the account service')}</Button>,
+
+// at the end of the returned fragment:
+<Modal open={enrolOpen} title={t('Enrol at the account service')} footer={null} onCancel={() => setEnrolOpen(false)} destroyOnClose>
+  <Form layout="vertical" onFinish={enrol}>
+    <Form.Item name="username" label={t('Username')} rules={[{ required: true }]}><Input /></Form.Item>
+    <Form.Item name="firstName" label={t('First name')}><Input /></Form.Item>
+    <Form.Item name="lastName" label={t('Last name')}><Input /></Form.Item>
+    <Form.Item name="email" label={t('Email')}><Input /></Form.Item>
+    <Form.Item name="password" label={t('Temporary password')} rules={[{ required: true }]}><Input.Password /></Form.Item>
+    <Button type="primary" htmlType="submit">{t('Enrol')}</Button>
+  </Form>
+</Modal>
+```
+
+Add the new texts to `client/src/i18n/ja/shell.js` and run `node client/scripts/i18n-check.mjs`.
+The dashboard account is created at the person's first sign-in. To set its role beforehand, pass the returned
+`sub` to the script in 7d.
+
+For other services the shape is the same: a client-credentials token, then the service's "create user" call.
+Take the URL and body from its admin API documentation.
+
+#### 7g. Turn off local sign-up
+
+Once everyone comes through the service, you can stop people creating local accounts. Local sign-in stays,
+for the emergency administrator.
+
+**File:** `server/src/routes/auth.js`. Add the import, and change `/me` (line 18) and `/signup` (line 55):
+
+```js
+import { config } from '../config.js';
+
+const localSignup = !config.oidc.issuer;   // + no local sign-up once the account service is connected
+
+router.get('/me', (req, res) => res.json({ user: publicUser(req.user), signupOpen: localSignup, passwordMin: PASSWORD_MIN,   // CHANGED
+  external: publicOidcInfo(req) }));
+
+router.post('/signup', ah(async (req, res) => {
+  if (!localSignup) throw httpError(403, 'accounts are created at the account service');   // +
+  // … unchanged …
+```
+
+**File:** `client/src/auth.jsx`. In `AuthProvider`, keep the flag:
+
+```jsx
+      setState({ loading: false, user: r.user, passwordMin: r.passwordMin || 8, external: r.external || { enabled: false },
+        signupOpen: r.signupOpen !== false });   // CHANGED
+```
+
+In `AuthPage`, take it from `useAuth()` and show the local sign-up form and its divider only when it is open:
+
+```jsx
+  const { signIn, signUp, passwordMin, external, signupOpen } = useAuth();   // CHANGED
+  // the divider under the external button:
+  {(tab === 'signin' || signupOpen) && <Divider plain style={{ fontSize: 12 }}>…</Divider>}
+  // the form:
+  {tab === 'signin' ? (<Form …sign in…>…</Form>) : signupOpen && (<Form …create account…>…</Form>)}
+```
+
+### Step 8. Sign-out
+
+`POST /api/auth/logout` deletes the dashboard session. For external accounts it returns `logoutUrl` =
+`<end_session_endpoint>?client_id=…&post_logout_redirect_uri=<dashboard>/login` (`endSessionUrl()`, `oidc.js:196`),
+and the browser goes there. If the service has no end-session endpoint, only the dashboard session ends, and the
+next "Sign in with …" may pass through the service without asking for the password.
+
+Keycloak (and some other services) ask "Do you want to log out?" unless the request carries `id_token_hint`, the
+ID token received at sign-in. To send it, keep the ID token with the session:
+
+**File:** `server/src/models/Session.js`, in the schema:
+
+```js
+  idToken: { type: String, default: '' },   // + external sign-in: the ID token, sent back as id_token_hint at sign-out
+```
+
+**File:** `server/src/services/auth.js`, `createSession()`, plus a new helper:
+
+```js
+export async function createSession(user, req, { idToken = '' } = {}) {   // CHANGED: + idToken
+  const token = crypto.randomBytes(32).toString('base64url');
+  const expiresAt = new Date(Date.now() + SESSION_DAYS * 86400000);
+  await Session.create({ tokenHash: sha256(token), user: user._id, expiresAt, userAgent: String(req.headers['user-agent'] || '').slice(0, 200), idToken });
+  return { token, expiresAt };
+}
+
+export async function sessionIdToken(token) {   // +
+  return token ? (await Session.findOne({ tokenHash: sha256(token) }, { idToken: 1 }).lean())?.idToken || '' : '';
+}
+```
+
+**File:** `server/src/services/oidc.js`. At the end of `finish()`, return the token as well (`next: p.next, idToken: tokens.id_token,`).
+In `endSessionUrl()`:
+
+```js
+export async function endSessionUrl(req, idToken) {   // CHANGED: + idToken
+  // … unchanged …
+  if (idToken) q.set('id_token_hint', idToken);   // + before the return
+```
+
+**File:** `server/src/routes/auth.js`. Import `sessionIdToken` from `../services/auth.js`. In `/oidc/callback`:
+
+```js
+    const { identity, next, idToken } = await finish(req, { /* unchanged */ });   // CHANGED: + idToken
+    const user = await externalUser(identity);
+    const { token, expiresAt } = await createSession(user, req, { idToken });     // CHANGED
+```
+
+and in `/logout`:
+
+```js
+router.post('/logout', ah(async (req, res) => {
+  const idToken = req.user?.source === 'external' ? await sessionIdToken(req.sessionToken) : '';   // + before the session is deleted
+  await destroySession(req.sessionToken);
+  res.setHeader('Set-Cookie', sessionCookie('', null, req));
+  res.json({ ok: true, logoutUrl: req.user?.source === 'external' ? await endSessionUrl(req, idToken) : null });   // CHANGED
+}));
+```
+
+### Step 9. Switch off the virtual service and clean up
+
+1. `OIDC_MOCK=false` in `.env` (and `.env.docker`).
+2. Accounts created through the virtual service belong to the issuer `http://<host>:4000/mock-idp`. They show
+   as *external* on the Users page but can no longer sign in. Delete them there; their evaluations, models and
+   suites are transferred to you.
+3. The virtual service's own accounts are in the collection `mock_idp_accounts`:
+   `.\.tools\mongodb\bin\mongo.exe eval_dashboard --eval "db.mock_idp_accounts.drop()"`.
+4. Keep `OIDC_ISSUER` stable. If the service's address must change later, update existing accounts in the same step:
+   `db.users.updateMany({ provider: '<old issuer>' }, { $set: { provider: '<new issuer>' } })`. The `sub` values
+   must stay the same, which holds for a moved service but not for a different one.
+
+### Step 10. Test
+
+1. Try everything on a test database first: `PORT=4100 MONGO_URI=mongodb://127.0.0.1:27017/eval_dashboard_authtest node src/index.js`
+   (register `http://evaldash.lab.local:4100/api/auth/oidc/callback` at the service for it). In an empty
+   database, the first account (also an external one) becomes administrator and takes over records without an owner.
+2. `GET /api/auth/me` shows `"external":{"enabled":true,"name":"Lab account","mock":false,…}`.
+3. In a private browser window: **Sign in with Lab account** → the service's page → back in the dashboard,
+   signed in. The Users page lists the person with *external* sign-in and the right name and email.
+4. Sign out, sign in again: same account (no `-2` username), and the service asks for the password again (step 8).
+5. **Create an account with Lab account** → the registration page → back in the dashboard, signed in as a regular user.
+6. With 7c: someone outside the allowed groups gets the refusal message, and a member of `eval-admins` is an administrator.
+7. `cd server; npm test` still passes. The test `external sign-in: …` covers signature, claim and redirect checks.
+   Extend it when you change `verifyJwt`, `checkClaims` or `discover`.
+
+### Troubleshooting
+
+Sign-in errors return to the sign-in page as "external sign-in failed: …". Errors that the service shows
+itself appear on the service's page.
+
+| Message | Cause | Fix |
+|---|---|---|
+| `account service: cannot reach https://… (ENOTFOUND)` | the dashboard server cannot resolve the name | hosts file / DNS / Docker `extra_hosts` (step 3) |
+| `… (UNABLE_TO_VERIFY_LEAF_SIGNATURE)`, `(SELF_SIGNED_CERT_IN_CHAIN)` | internal certificate authority | step 3, internal certificate authority |
+| `… (no answer within 10 s)`, `(ECONNREFUSED)` | firewall, wrong port, service down | step 3 |
+| `account service: issuer is "X", expected "Y"` | `OIDC_ISSUER` differs from what the service publishes (often http/https, port, or an internal name) | copy `issuer` from the discovery document into `OIDC_ISSUER` |
+| Service page: *Invalid parameter: redirect_uri* / *redirect_uri mismatch* | the redirect URI is not registered exactly | register `<address>/api/auth/oidc/callback` exactly as the browser uses it, or set `OIDC_REDIRECT_URI` (step 4) |
+| `account service: 401 invalid_client` | wrong secret, or the other client authentication method | check the secret; step 5b `OIDC_TOKEN_AUTH` |
+| `account service: 400 invalid_grant` | the code was used twice or expired, or `redirect_uri`/PKCE differ | start again; check that PKCE S256 is allowed for the client |
+| `the account service sent no ID token` | `openid` missing in `OIDC_SCOPES`, or a plain OAuth 2.0 service | add `openid`, or step 4b |
+| `unsupported ID token algorithm HS256` | the service signs with the client secret | set RS256 at the service (step 1) |
+| `no signing key … in the account service's JWKS` | the key rotated, or `jwks_uri` is wrong | normally fixed by the automatic reload; else check `jwks_uri` in the discovery document |
+| `the ID token has expired` / `is issued in the future` | clocks differ by more than 2 minutes | time sync (step 3) |
+| `the ID token is for another client` | `aud` does not contain `OIDC_CLIENT_ID` | the client id must equal the registered one (Keycloak: case-sensitive) |
+| `this sign-in was not started in this browser (state)` | the state cookie was lost: the sign-in started at one address and came back at another (e.g. `localhost` vs `evaldash.lab.local`), or the browser blocks cookies | use one address everywhere (step 2) |
+| `the sign-in took too long` | more than 10 minutes on the service's page, or the dashboard server restarted meanwhile (pending sign-ins are kept in memory) | try again |
+| `the account service sent no user id` | no `sub` (and for 4b no `id`) | step 4b/6: map the service's id field |
+| `your account may not use the dashboard …` | step 7c: not in `OIDC_ALLOWED_GROUPS` | add the person to the group at the service, or check `OIDC_GROUPS_CLAIM` with the temporary log line (step 6) |
+| Signed in, but the username is `user-2` or similar | no `preferred_username` / email in the claims | step 6a/6b |
 
 ---
 
