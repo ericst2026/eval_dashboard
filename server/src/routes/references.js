@@ -11,6 +11,7 @@ import {
 } from '../services/referenceStore.js';
 import { ah, httpError, listParam } from './util.js';
 import { dossierCoverage, dossierFor } from '../services/dossiers.js';
+import { freshness, referenceUpdateSettings, runReferenceUpdate, saveReferenceUpdateSettings, UPDATE_SOURCES, updateLog, updateState } from '../services/referenceUpdates.js';
 
 const router = Router();
 
@@ -98,6 +99,15 @@ router.get('/standings', ah(async (req, res) => {
 router.get('/suggest', ah(async (req, res) => {
   const ev = (await visibleEvaluation(req.query.evaluation, req.user)).toObject();
   res.json(await suggestModels(ev, { limit: Math.min(30, Number(req.query.limit) || 8) }));
+}));
+
+/* ------------------------------------------- automatic updates (services/referenceUpdates.js) */
+router.get('/updates', ah(async (_req, res) => res.json({ settings: await referenceUpdateSettings(), state: updateState,
+  log: await updateLog(), sources: UPDATE_SOURCES, ...(await freshness()) })));
+router.put('/updates', requireAdmin, ah(async (req, res) => res.json(await saveReferenceUpdateSettings(req.body || {}, req.user))));
+router.post('/updates/run', requireAdmin, ah(async (req, res) => {
+  const sources = Array.isArray(req.body?.sources) ? req.body.sources.filter((s) => UPDATE_SOURCES.includes(s)) : undefined;
+  res.json(await runReferenceUpdate({ sources, trigger: 'manual', user: req.user }));
 }));
 
 /* ------------------------------------------------------------ admin */

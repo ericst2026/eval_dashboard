@@ -8,6 +8,7 @@ import { importProjectModels, importProjectSuites } from './services/projectConf
 import { refreshInventory } from './services/inventory.js';
 import { migrateLegacyReferences } from './services/referenceStore.js';
 import { autoloadReferences } from './services/references.js';
+import { startReferenceUpdates } from './services/referenceUpdates.js';
 import { recover, shutdownRunner } from './services/runner.js';
 import { loadRunSettings } from './services/runSettings.js';
 import { warmupRuntime } from './services/runtime.js';
@@ -59,6 +60,7 @@ async function main() {
   const inv = await refreshInventory();
   log.info(`datasets: ${inv.active} active (used by suites or added), ${inv.pending} pending candidates`);
   await autoloadReferences(log);
+  await startReferenceUpdates(log);
   const runs = await loadRunSettings();
   log.info(`run queue: ${runs.maxConcurrent} evaluation(s) at the same time${runs.paused ? ', paused' : ''}`);
   await recover();

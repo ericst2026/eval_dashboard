@@ -14,6 +14,7 @@ import { chartHeight } from '../components/charts.js';
 import { fmtDate, fromNow, isNum } from '../format.js';
 import { useSocketEvent } from '../socket.js';
 import DeleteConfirm from '../components/DeleteConfirm.jsx';
+import ReferenceUpdates from '../components/ReferenceUpdates.jsx';
 import { tk, useI18n } from '../i18n.jsx';
 import ReferenceStandingsPage from './ReferenceStandings.jsx';
 import ReferenceModelDrawer from '../components/ReferenceModelDrawer.jsx';
@@ -446,6 +447,7 @@ function SourcesTab({ sources }) {
             {isAdmin && <DeleteConfirm kind="reference" id={s.key} url={`/references/sources/${encodeURIComponent(s.key)}`} title={t('Delete {title} and its scores?', { title: s.title })} onDone={() => sources.reload()}>
               <Button type="text" danger size="small" icon={<DeleteOutlined />} /></DeleteConfirm>}</Space> },
         ]} />
+      <ReferenceUpdates onUpdated={() => sources.reload()} />
       {isAdmin ? (
         <Row gutter={[16, 16]}>
           <Col xs={24} xl={12}>

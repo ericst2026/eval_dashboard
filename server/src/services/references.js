@@ -85,6 +85,11 @@ export function parseModelName(name, hint = {}) {
 /** Replace all scores of a source (suite + reference models + reference evaluations). */
 const writeSource = (source, models, scores) => writeReferenceSource(source, models, scores);
 
+/** A table whose source is in the Trash is not imported again (restore it there first). */
+async function skipTrashed(fn, file) {
+  try { return await fn(); } catch (err) { if (err.status === 409) return { file, skipped: err.message }; throw err; }
+}
+
 /* ---------------------------------------------------- import: eval_project */
 export async function importProjectReferences() {
   const dir = path.join(config.evalProject, 'configs', 'references');
@@ -93,8 +98,8 @@ export async function importProjectReferences() {
   const out = [];
   for (const f of files) {
     const data = yaml.load(await fs.readFile(path.join(dir, f), 'utf8')) || {};
-    out.push(await importReferenceDocument(data, { key: `project:${data.id || f.replace(/\.ya?ml$/, '')}`, origin: 'project',
-      kind: 'report', file: `configs/references/${f}` }));
+    out.push(await skipTrashed(() => importReferenceDocument(data, { key: `project:${data.id || f.replace(/\.ya?ml$/, '')}`, origin: 'project',
+      kind: 'report', file: `configs/references/${f}` }), f));
   }
   return out;
 }
@@ -106,8 +111,8 @@ export async function importDashboardReferences() {
   const out = [];
   for (const f of files) {
     const data = yaml.load(await fs.readFile(path.join(config.referencesDir, f), 'utf8')) || {};
-    out.push(await importReferenceDocument(data, { key: `card:${data.id || f.replace(/\.ya?ml$/, '')}`, origin: 'card', kind: 'report',
-      file: `references/${f}` }));
+    out.push(await skipTrashed(() => importReferenceDocument(data, { key: `card:${data.id || f.replace(/\.ya?ml$/, '')}`, origin: 'card', kind: 'report',
+      file: `references/${f}` }), f));
   }
   return out;
 }
