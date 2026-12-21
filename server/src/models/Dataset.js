@@ -35,6 +35,10 @@ const datasetSchema = new Schema({
   inventoryReason: { type: String, default: null }, // suite | manual
   activatedBy: { type: Schema.Types.ObjectId, ref: 'User', default: null },
   activatedAt: Date,
+  // generation settings of the task itself (Datasets page), e.g. {max_gen_toks: 32768} or {temperature: 0.6, top_p: 0.95}:
+  // merged into every suite entry of this dataset (suite entry gen_kwargs win); see runner.withTaskSettings
+  genKwargs: { type: Mixed, default: null },
+  genKwargsBy: { type: Schema.Types.ObjectId, ref: 'User', default: null },
 }, { timestamps: true });
 datasetSchema.index({ kind: 1, status: 1, family: 1 });
 

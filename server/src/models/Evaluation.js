@@ -41,6 +41,9 @@ const evaluationSchema = new Schema({
   exitCode: Number,
   error: String,
   logFile: String,
+  // how far the server has read the log of the current attempt (runner.js / logTail.js): a restarted server
+  // continues following a still running main.py from here
+  runLog: { offset: Number, startOffset: Number, lastOutputAt: Date },
   progress: {
     phase: { type: String, default: null }, // starting | planning | running | finishing
     jobStatus: { type: String, default: null }, // evalkit's job status from job_done

@@ -15,6 +15,7 @@ import userRoutes from './routes/users.js';
 import { errorHandler } from './routes/util.js';
 import { attachUser, requireAdmin, requireUser } from './services/auth.js';
 import { activeCount } from './services/runner.js';
+import { runSettings } from './services/runSettings.js';
 import { lastWarmup, warmupRuntime } from './services/runtime.js';
 import { mockIdpRouter } from './services/mockIdp.js';
 
@@ -53,7 +54,8 @@ export function createApp() {
       generatedConfigDir: config.generatedConfigDir,
       importJobDirs: config.importJobDirs,
       datasetJsonDir: config.datasetJsonDir,
-      maxConcurrentRuns: config.maxConcurrentRuns,
+      maxConcurrentRuns: runSettings().maxConcurrent,
+      queuePaused: runSettings().paused,
       running: activeCount(),
       importSamples: config.importSamples,
       runtime: lastWarmup(),

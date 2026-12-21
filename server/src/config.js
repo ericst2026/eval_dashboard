@@ -39,7 +39,8 @@ export const config = {
   datasetJsonDir: path.resolve(DASHBOARD_ROOT, env('DATASET_JSON_DIR', 'datasets')),
   importJobDirs: env('IMPORT_JOB_DIRS', path.join(evalProject, 'outputs', 'jobs'))
     .split(';').map((s) => s.trim()).filter(Boolean).map((p) => path.resolve(p)),
-  maxConcurrentRuns: Math.max(1, Number(env('MAX_CONCURRENT_RUNS', 1))),
+  /** starting value of the run queue's parallel runs; administrators change it in the UI (services/runSettings.js) */
+  maxConcurrentRuns: Math.max(1, Number(env('MAX_CONCURRENT_RUNS', 3))),
   importSamples: bool('IMPORT_SAMPLES', 'true'),
   sampleTextLimit: Number(env('SAMPLE_TEXT_LIMIT', 6000)),
   pythonDir: path.join(DASHBOARD_ROOT, 'server', 'python'),

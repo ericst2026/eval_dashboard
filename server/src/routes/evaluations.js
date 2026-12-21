@@ -2,20 +2,22 @@ import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import { Router } from 'express';
 import { EntryResult, Evaluation, ModelProfile, Sample, Suite, TaskResult } from '../models/index.js';
-import { config } from '../config.js';
 import {
   can, canManageEvaluation, canOperateEvaluation, canSeeEvaluation, canSeeModel, evaluationFilter, managedEvaluation, operatedEvaluation,
   ownerNames, PERMISSION_DENIED, visibleEvaluation,
 } from '../services/access.js';
 import { describeSubset } from '../services/analysis.js';
 import { requireAdmin, requirePermission } from '../services/auth.js';
+import { isAdmin } from '../services/access.js';
+import { MAX_RUNS_LIMIT, runSettings, saveRunSettings } from '../services/runSettings.js';
 import {
   excludeEntries, importJobFolder, importJobResults, listJobFolders, readFullSample, restoreEntries,
 } from '../services/importer.js';
 import {
-  cancelEvaluation, forceStopEvaluation, isActive, logRing, prepareConfigs, resetForRerun, runSlots, startEvaluation,
+  cancelEvaluation, checkEvaluation, forceStopEvaluation, isActive, logRing, maxRuns, moveInQueue, prepareConfigs, pump, resetForRerun, runSlots,
+  startEvaluation,
 } from '../services/runner.js';
-import { emitEvaluation, evaluationAccessChanged } from '../socket.js';
+import { broadcast, emitEvaluation, evaluationAccessChanged } from '../socket.js';
 import { ah, escapeRegex, httpError, listParam } from './util.js';
 
 const router = Router();
@@ -118,8 +120,12 @@ router.get('/slots', ah(async (req, res) => {
       mine: Boolean(e.owner) && String(e.owner) === String(req.user._id), canManage: canManageEvaluation(e, req.user),
       canOperate: canOperateEvaluation(e, req.user) }
     : { hidden: true, ownerName: e.owner ? names.get(String(e.owner)) || null : null });
+  const settings = runSettings();
   res.json({
-    max: config.maxConcurrentRuns,
+    max: maxRuns(),
+    paused: settings.paused,
+    limit: MAX_RUNS_LIMIT,
+    canAdminister: isAdmin(req.user),
     used: runs.length,
     runs: runs.map((r) => {
       const e = byId.get(r.id);
@@ -128,6 +134,21 @@ router.get('/slots', ah(async (req, res) => {
     }),
     queue: queued.map((e, i) => ({ position: i + 1, queuedAt: e.queuedAt, ...describe(e) })),
   });
+}));
+
+/** Run queue settings (administrators): {maxConcurrent?, paused?}. More slots or resuming starts queued evaluations at once. */
+router.put('/queue/settings', requireAdmin, ah(async (req, res) => {
+  const s = await saveRunSettings(req.body || {}, req.user);
+  broadcast('runs:changed', { settings: s });
+  await pump();
+  res.json(s);
+}));
+
+/** Reorder the queue (administrators): {id, to: top | up | down | bottom}. */
+router.post('/queue/move', requireAdmin, ah(async (req, res) => {
+  const { id, to } = req.body || {};
+  if (!id) throw httpError(400, 'id is required');
+  res.json({ order: await moveInQueue(id, to) });
 }));
 
 router.get('/jobs', requireAdmin, ah(async (_req, res) => res.json(await listJobFolders())));
@@ -203,6 +224,17 @@ router.post('/:id/cancel', ah(async (req, res) => {
   await operatedEvaluation(req.params.id, req.user);
   res.json(await cancelEvaluation(req.params.id));
 }));
+/**
+ * Is main.py of this evaluation still running? Checks the process now; a "running" evaluation that no
+ * server follows is followed again (process alive) or settled from its log and job.json (process gone).
+ */
+router.post('/:id/check', ah(async (req, res) => {
+  await visibleEvaluation(req.params.id, req.user);
+  const r = await checkEvaluation(req.params.id);
+  broadcast('runs:changed', { check: req.params.id });
+  res.json(r);
+}));
+
 /** Kill the run and free its slot at once, also when the process does not react to Stop. */
 router.post('/:id/force-stop', ah(async (req, res) => {
   await operatedEvaluation(req.params.id, req.user);
