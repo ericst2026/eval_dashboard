@@ -10,17 +10,24 @@ import { api } from '../api.js';
 import { useAuth } from '../auth.jsx';
 import { CodeBlock, FitTable, JsonInput, PageTitle, useAction, useApi, Visibility } from '../components/common.jsx';
 import { fromNow } from '../format.js';
+import CopyDialog from '../components/CopyDialog.jsx';
+import DeleteConfirm from '../components/DeleteConfirm.jsx';
 import { tk, useI18n } from '../i18n.jsx';
+
+/** Where tokenizers are looked up by name; relative = from the folder that contains eval_project (server: evalkitSchema.js). */
+const DEFAULT_TOKENIZER_PATH = 'eval_project\\data\\tokenizers';
 
 const TEMPLATES = {
   vllm: {
     name: 'my-model', backend: 'vllm', endpoint: 'completions', served_model_name: 'org/model', base_urls: ['http://127.0.0.1:8000/v1'],
     max_concurrent_per_replica: 16, timeout_s: 900, retry: { max_retries: 3 }, max_length: 32768, max_gen_toks: 2048,
     gen_kwargs: { temperature: 0.0 }, apply_chat_template: true, system_instruction: null, api_key_env: null,
+    tokenizer_path: DEFAULT_TOKENIZER_PATH,
   },
   hf: {
     name: 'my-local-model', backend: 'hf', model_path: '${DATA_DIR}/models/org/model', device: 'auto', dtype: 'auto', batch_size: 1,
     max_length: 4096, max_gen_toks: 1024, gen_kwargs: { temperature: 0.0 }, apply_chat_template: true, system_instruction: null,
+    tokenizer_path: DEFAULT_TOKENIZER_PATH,
   },
   dummy: { name: 'my-dummy', backend: 'dummy', max_gen_toks: 64 },
 };
@@ -49,7 +56,10 @@ function fromForm(v) {
   return cfg;
 }
 
-function ModelForm({ form, backend }) {
+function ModelForm({ form, backend, tokenizer }) {
+  // task_gen_kwargs: settings per task inside a model profile (evalkit still applies them). They belong to the task:
+  // new settings go to the Datasets page (generation settings of a task); old profiles show theirs read-only here.
+  const legacyTaskKwargs = Form.useWatch('task_gen_kwargs', { form, preserve: true });
   const { t } = useI18n();
   const section = (title, children) => ({ key: title, label: t(title), children, forceRender: true });
   return (
@@ -90,10 +100,22 @@ function ModelForm({ form, backend }) {
           <Row gutter={12}>
             <Col span={8}><Form.Item name="max_length" label={t('Context window (max_length)')}><InputNumber min={1} style={{ width: '100%' }} /></Form.Item></Col>
             <Col span={8}><Form.Item name="max_gen_toks" label="max_gen_toks"><InputNumber min={1} style={{ width: '100%' }} /></Form.Item></Col>
-            <Col span={8}><Form.Item name="tokenizer" label={t('Tokenizer')} tooltip={t('local folder or a model name found in data/tokenizers/; empty = looked up from served_model_name')}><Input /></Form.Item></Col>
+            <Col span={8}><Form.Item name="tokenizer" label={t('Tokenizer')} tooltip={t('local folder, or a model name looked up in the tokenizer path; empty = looked up from served_model_name')}><Input /></Form.Item></Col>
           </Row>
+          <Form.Item name="tokenizer_path" label={t('Tokenizer path')}
+            tooltip={t('folder the tokenizer is looked up in by name (dashboard setting; the YAML gets the folder found). Relative paths start at the folder that contains eval_project.')}
+            extra={tokenizer?.folder && (tokenizer.error ? <Typography.Text type="danger">{tokenizer.error}</Typography.Text>
+              : tokenizer.lookedUp && tokenizer.tokenizer ? t('{name} → {folder}', { name: tokenizer.lookedUp, folder: tokenizer.tokenizer })
+                : t('searched in {folder}', { folder: tokenizer.folder }))}>
+            <Input placeholder={DEFAULT_TOKENIZER_PATH} /></Form.Item>
           <Form.Item name="gen_kwargs" label={t('gen_kwargs (override the task YAMLs)')}><JsonInput placeholder='{"temperature": 0.0}' /></Form.Item>
-          <Form.Item name="task_gen_kwargs" label="task_gen_kwargs ({glob: gen_kwargs})"><JsonInput placeholder='{"aime*": {"max_gen_toks": 32768}}' /></Form.Item>
+          {legacyTaskKwargs && Object.keys(legacyTaskKwargs).length > 0 && (
+            <Alert type="warning" showIcon style={{ marginBottom: 12 }} message={t('task_gen_kwargs: settings per task in this model profile')}
+              description={<>
+                <div>{t('These settings belong to the task, not to the model: set them as the task\'s generation settings on the Datasets page, then remove them here. Until then evalkit still applies them; they win over the suite\'s settings.')}</div>
+                <CodeBlock maxHeight={160}>{JSON.stringify(legacyTaskKwargs, null, 2)}</CodeBlock>
+              </>}
+              action={<Button size="small" danger onClick={() => form.setFieldValue('task_gen_kwargs', undefined)}>{t('Remove')}</Button>} />)}
         </>),
         section(tk('Chat template & thinking'), <>
           <Row gutter={12}>
@@ -156,9 +178,7 @@ function ModelDrawer({ open, model, template, onClose, onSaved }) {
       title={model ? (readOnly ? model.name : t('Edit {name}', { name: model.name })) : t('New model profile')}
       extra={readOnly ? <Button onClick={onClose}>{t('Close')}</Button>
         : <Space><Button onClick={onClose}>{t('Cancel')}</Button><Button type="primary" loading={saving} onClick={save}>{t('Save')}</Button></Space>}>
-      {readOnly && <Alert type="info" showIcon style={{ marginBottom: 12 }} message={t('View only')}
-        description={model.owner ? t('This profile belongs to {owner}. Duplicate it to make your own version.', { owner: model.ownerName || t('another user') })
-          : t('Shared project profiles can only be changed by an administrator. Duplicate it to make your own version.')} />}
+      {readOnly && <Alert type="info" showIcon style={{ marginBottom: 12 }} message={t('View only: model profiles are managed by administrators.')} />}
       {!readOnly && (
         <div style={{ marginBottom: 16 }}>
           <Typography.Text strong>{t('Who can use this model')}</Typography.Text>
@@ -180,7 +200,7 @@ function ModelDrawer({ open, model, template, onClose, onSaved }) {
       )}
       <Row gutter={20}>
         <Col xs={24} lg={14}><fieldset disabled={readOnly} style={{ border: 0, margin: 0, padding: 0, minWidth: 0 }}>
-          <ModelForm form={form} backend={backend} /></fieldset></Col>
+          <ModelForm form={form} backend={backend} tokenizer={preview.tokenizer} /></fieldset></Col>
         <Col xs={24} lg={10}>
           <Typography.Title level={5}>{t('YAML that main.py will read')}</Typography.Title>
           {preview.errors?.length > 0 && <Alert type="warning" showIcon style={{ marginBottom: 8 }} message={t('Not valid for evalkit yet')}
@@ -200,8 +220,9 @@ export default function Models() {
   const [drawer, setDrawer] = useState({ open: false });
   const [checks, setChecks] = useState({});
   const [q, setQ] = useState('');
+  const [copying, setCopying] = useState(null);
   const act = useAction();
-  const { isAdmin } = useAuth();
+  const { isAdmin, can } = useAuth();
 
   const rows = useMemo(() => (data || []).filter((m) => !q || `${m.name} ${m.description} ${m.config?.served_model_name || ''}`.toLowerCase().includes(q.toLowerCase())), [data, q]);
 
@@ -251,14 +272,11 @@ export default function Models() {
     { title: '', width: 140, render: (_, m) => (
       <Space size={0}>
         {m.canEdit && <Tooltip title={t('Edit')}><Button type="text" icon={<EditOutlined />} onClick={() => setDrawer({ open: true, model: m })} /></Tooltip>}
-        <Tooltip title={t('Duplicate')}><Button type="text" icon={<CopyOutlined />} onClick={async () => {
-          const name = window.prompt(t('Name of the copy'), `${m.name}-copy`);
-          if (name) { await act(() => api.post(`/models/${m._id}/duplicate`, { name }), t('duplicated')); reload(); }
-        }} /></Tooltip>
+        {can('configure') && <Tooltip title={t('Copy')}><Button type="text" icon={<CopyOutlined />} onClick={() => setCopying(m)} /></Tooltip>}
         {m.canEdit && m.source === 'project' && m.modified && <Popconfirm title={t('Restore the settings of the project file?')} onConfirm={async () => { await act(() => api.post(`/models/${m._id}/reset`), t('restored')); reload(); }}>
           <Tooltip title={t('Restore project file')}><Button type="text" icon={<UndoOutlined />} /></Tooltip></Popconfirm>}
-        {m.canEdit && <Popconfirm title={t('Delete {name}?', { name: m.name })} description={t('Results of its evaluations are kept.')} onConfirm={async () => { await act(() => api.del(`/models/${m._id}`), t('deleted')); reload(); }}>
-          <Button type="text" danger icon={<DeleteOutlined />} /></Popconfirm>}
+        {m.canEdit && <DeleteConfirm kind="model" id={m._id} url={`/models/${m._id}`} title={t('Delete {name}?', { name: m.name })} onDone={reload}>
+          <Button type="text" danger icon={<DeleteOutlined />} /></DeleteConfirm>}
       </Space>) },
   ];
 
@@ -270,7 +288,7 @@ export default function Models() {
           isAdmin && <Popconfirm key="i" title={t('Import configs/models/*.yaml from eval_project?')} description={t('New files are added; unchanged project profiles are refreshed; your edits are kept.')}
             onConfirm={async () => { await act(() => api.post('/models/import-project'), (r) => t('imported: {created} new, {updated} refreshed, {kept} kept', { created: r.created, updated: r.updated, kept: r.kept })); reload(); }}>
             <Button icon={<ImportOutlined />}>{t('Sync from project')}</Button></Popconfirm>,
-          <Dropdown key="n" menu={{ items: [{ key: 'vllm', label: t('vLLM server') }, { key: 'hf', label: t('Local safetensors (hf)') }, { key: 'dummy', label: t('Dummy (random answers)') }],
+          can('configure') && <Dropdown key="n" menu={{ items: [{ key: 'vllm', label: t('vLLM server') }, { key: 'hf', label: t('Local safetensors (hf)') }, { key: 'dummy', label: t('Dummy (random answers)') }],
             onClick: ({ key }) => setDrawer({ open: true, template: key }) }}>
             <Button type="primary" icon={<PlusOutlined />}>{t('New model')} <DownOutlined /></Button>
           </Dropdown>,
@@ -280,6 +298,8 @@ export default function Models() {
           <Descriptions size="small" column={{ xs: 1, md: 3 }} items={Object.entries(m.config).filter(([k]) => !['name', 'description'].includes(k))
             .map(([k, v]) => ({ key: k, label: k, children: <span className="mono">{typeof v === 'object' ? JSON.stringify(v) : String(v)}</span> }))} />) }} />
       <ModelDrawer {...drawer} onClose={() => setDrawer({ open: false })} onSaved={() => { setDrawer({ open: false }); reload(); }} />
+      <CopyDialog kind="model" item={copying} onClose={() => setCopying(null)}
+        onCopied={async (c) => { await reload(); setDrawer({ open: true, model: { ...c, canEdit: true, mine: true } }); }} />
     </>
   );
 }

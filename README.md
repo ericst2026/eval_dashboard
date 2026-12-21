@@ -32,13 +32,24 @@ ECharts for charts, `@anthropic-ai/sdk` (optional analysis LLM).
   Trends & regressions.
 * **Checkpoint alerts** — when a dashboard run completes, a notification shows what changed
   significantly since the model's previous checkpoint.
-* **AI analysis** — an administrator configures an analysis LLM on the System page (Claude via the
+* **AI analysis** — an administrator configures an analysis LLM on the Settings page (sidebar → Manage) (Claude via the
   Anthropic API, or any OpenAI-compatible server such as your vLLM); *Analyze with AI* writes a progress
   review with next steps. API keys stay in `.env`; only the variable name is stored.
 * **Reference section** — published scores of about 720 models (Open LLM Leaderboard v1 / v2, model
   cards, technical reports, uploads) to compare your runs with.
-* **Accounts** — sign-in; the first account is the administrator; models are public or private and
-  their evaluations follow them.
+* **Accounts** — sign-in (also through an external OpenID Connect account service); the first account
+  is the administrator; new accounts wait for an administrator's **approval**; per-user permissions;
+  models are public or private and their evaluations follow them.
+* **Run queue** — administrators set how many evaluations run at once (default 3), pause and reorder the
+  queue; runs keep going when the server restarts and are followed again; a supervisor restarts the
+  server after a crash (`runtime/logs/server.log`).
+* **Analysis report** — per evaluation: scores against reference levels per domain, weakest subjects,
+  setup problems and what to train next, optionally explained by a teacher LLM.
+* **Automatic reference updates** — published scores of the latest models are imported again on a
+  schedule or when a model-card table is added, with a change log.
+* **Trash** — every delete checks what depends on the item and moves it to the Trash (restorable).
+* **Datasets background** — authors, paper, subjects, the settings the benchmark's authors use next to
+  this project's, samples per subject and the models evaluated on each dataset.
 * **English / 日本語** — the whole UI, including the findings, per browser.
 
 ## Quick start
@@ -59,7 +70,7 @@ Checks: `npm --prefix server test` (13 unit tests), `npm --prefix client run i18
 
 Requirements on the machine: the Python 3.12 that runs eval_project (with lm_eval installed). Set
 `PYTHON` in `.env` if `python` is not that interpreter. All settings: `.env.example`. For AI analysis with
-Claude, add `ANTHROPIC_API_KEY=…` (or another variable name you enter on the System page) to `.env` and restart.
+Claude, add `ANTHROPIC_API_KEY=…` (or another variable name you enter on the Settings page) to `.env` and restart.
 
 ```text
 eval_dashboard/
@@ -83,6 +94,11 @@ scripts/start.sh    # http://localhost:4000
 
 Set `PYTHON` (eval_project's Python) and `EVAL_PROJECT` in `.env`. Moving data from Windows:
 `npm --prefix server run db:export` / `db:import` (see the developer guide, "Setup on Ubuntu").
+
+### Stop / start everything
+
+`scripts\stop-services.ps1` (e.g. before copying the folder for a backup) and `scripts\start-services.ps1`
+(background MongoDB + server, plus the Docker stack); details: developer guide, "Stopping and starting all services".
 
 ### Launch checklist
 
@@ -115,23 +131,8 @@ eval_project is expected next to eval_dashboard (`EVAL_PROJECT_DIR` to change it
 `docker/compose.env.example`; optional vLLM container: `docker compose --profile gpu up -d`.
 Full guide: developer guide, "Running with Docker".
 
-## Lecture and background material
+## Background material
 
-* **Lecture v2 on the projects** - `docs/projects-lecture/eval-projects-lecture-v2.pptx` (56 slides,
-  ~65 min: purpose and scope, structure, benchmarks and metrics, execution workflow, analysis, state
-  of the art with a table and chart per benchmark) and the per-slide script
-  `docs/projects-lecture/lecture-script.html` (served under `/projects-lecture/`). Rebuild with
-  `build/sota.py`, `build/build-lecture.js` + `scripts/office-equations/inject_equations.py`,
-  `build/build-script.py`. Formulas in both lecture decks are native Office equations (OMML):
-  `scripts/office-equations/` (developer guide, "Formulas as Office equations").
-* **Training session** - `docs/training/eval-training.pptx` (17 slides, ~30 min, users and
-  developers: the two projects, the dashboard workflow in six steps, architecture, extending,
-  running and backups) and the per-slide script `docs/training/training-script.html` (served under
-  `/training/`). Rebuild with `docs/training/build/build-training.js` + `build-script.py`.
-* **Lecture** - `docs/lecture/llm-evaluation-lecture.pptx` (41 slides, ~43 min: evaluation overview,
-  metrics and benchmarks, eval_project / eval_dashboard, trends and state-of-the-art results), the
-  per-slide script `docs/lecture/lecture-script.html` and the technical notes
-  `docs/lecture/technical-notes.html`.
 * **Benchmark papers** - `docs/papers/index.html` (72 PDFs for the benchmarks of the suites).
 
 ## How it works with eval_project

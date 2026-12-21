@@ -8,7 +8,7 @@ import {
 } from '../services/progress.js';
 import { benchmarkReport, modelReport, runAnalysis } from '../services/aiAnalysis.js';
 import { buildTrainingReport } from '../services/trainingReport.js';
-import { requireAdmin } from '../services/auth.js';
+import { requireAdmin, requirePermission } from '../services/auth.js';
 import { complete, llmStatus, saveLlmConfig } from '../services/llm.js';
 import { Insight } from '../models/index.js';
 import { loadReferences } from '../services/projectConfigs.js';
@@ -16,15 +16,18 @@ import { ah, httpError, listParam } from './util.js';
 import { localizeMessages, requestLang } from '../services/messages.js';
 
 const router = Router();
+// The Analyze pages (leaderboard, compare, model progress, benchmark view, trends, AI analysis) need the `analysis`
+// permission; the Overview page and an evaluation's own tabs (breakdown, distribution, references) do not.
+const analysis = requirePermission('analysis');
 
 /* ------------------------------------------------- training progress */
-router.get('/progress/models', ah(async (req, res) => res.json(await progressModels(evaluationFilter(req.user)))));
-router.get('/progress/overview', ah(async (req, res) => res.json(await progressOverview(evaluationFilter(req.user)))));
-router.get('/progress/alert/:id', ah(async (req, res) => {
+router.get('/progress/models', analysis, ah(async (req, res) => res.json(await progressModels(evaluationFilter(req.user)))));
+router.get('/progress/overview', analysis, ah(async (req, res) => res.json(await progressOverview(evaluationFilter(req.user)))));
+router.get('/progress/alert/:id', analysis, ah(async (req, res) => {
   await visibleEvaluation(req.params.id, req.user);
   res.json(await checkpointAlert(req.params.id));
 }));
-router.get('/progress', ah(async (req, res) => {
+router.get('/progress', analysis, ah(async (req, res) => {
   if (!req.query.model) throw httpError(400, 'model is required');
   const p = await modelProgress(req.query.model, { scope: evaluationFilter(req.user), suite: req.query.suite || undefined,
     withReferences: req.query.references !== 'false' });
@@ -33,8 +36,8 @@ router.get('/progress', ah(async (req, res) => {
   if (p.references?.insights) p.references.insights = localizeMessages(p.references.insights, lang);
   res.json(p);
 }));
-router.get('/benchmarks', ah(async (req, res) => res.json(await progressBenchmarks(evaluationFilter(req.user)))));
-router.get('/benchmark', ah(async (req, res) => {
+router.get('/benchmarks', analysis, ah(async (req, res) => res.json(await progressBenchmarks(evaluationFilter(req.user)))));
+router.get('/benchmark', analysis, ah(async (req, res) => {
   if (!req.query.entry) throw httpError(400, 'entry is required');
   const h = await benchmarkHistory(req.query.entry, { scope: evaluationFilter(req.user) });
   h.insights = localizeMessages(h.insights, requestLang(req));
@@ -56,7 +59,7 @@ router.post('/llm/test', requireAdmin, ah(async (req, res) => {
 }));
 
 /** The factual report the LLM receives (also useful on its own: copy / download). */
-router.get('/report', ah(async (req, res) => {
+router.get('/report', analysis, ah(async (req, res) => {
   const scope = req.query.scope === 'benchmark' ? 'benchmark' : 'model';
   if (!req.query.key) throw httpError(400, 'key is required');
   const data = scope === 'model'
@@ -66,7 +69,7 @@ router.get('/report', ah(async (req, res) => {
 }));
 
 /** Earlier AI analyses of a model / benchmark (newest first). */
-router.get('/ai', ah(async (req, res) => {
+router.get('/ai', analysis, ah(async (req, res) => {
   const q = { scope: req.query.scope === 'benchmark' ? 'benchmark' : 'model', key: String(req.query.key || '') };
   if (req.query.suite) q.suite = req.query.suite;
   const docs = await Insight.find(q).sort({ createdAt: -1 }).limit(10).lean();
@@ -75,22 +78,51 @@ router.get('/ai', ah(async (req, res) => {
     { _id: { $in: docs.flatMap((d) => d.evaluationIds) } }] }, { _id: 1 }).lean()).map((e) => String(e._id)));
   res.json(docs.filter((d) => d.evaluationIds.every((id) => visible.has(String(id)))));
 }));
-router.post('/ai', ah(async (req, res) => {
+router.post('/ai', analysis, ah(async (req, res) => {
   const { scope = 'model', key, suite, language = 'en' } = req.body || {};
   if (!key) throw httpError(400, 'key is required');
   res.json(await runAnalysis({ scope: scope === 'benchmark' ? 'benchmark' : 'model', key, suite: suite || undefined,
     language: ['en', 'ja'].includes(language) ? language : 'en', user: req.user, evaluationScope: evaluationFilter(req.user) }));
 }));
 
+/* ---------------------------------------- analysis report of one evaluation */
+/**
+ * POST {evaluation, language, teacher: bool, perTask}: internal analysis (levels per benchmark and domain,
+ * weakest subjects, setup problems, what to train) and, with teacher, failure labels + narrative by the
+ * analysis LLM (services/evaluationReport.js). GET ?evaluation=: earlier reports, newest first.
+ */
+router.post('/evaluation-report', analysis, ah(async (req, res) => {
+  const { evaluation, language = 'en', teacher = false, perTask = 6 } = req.body || {};
+  if (!evaluation) throw httpError(400, 'evaluation is required');
+  const { Evaluation } = await import('../models/index.js');
+  const ev = await Evaluation.findOne({ $and: [evaluationFilter(req.user), { _id: evaluation }] }, { _id: 1 }).lean();
+  if (!ev) throw httpError(404, 'evaluation not found');
+  const { buildEvaluationReport } = await import('../services/evaluationReport.js');
+  res.json(await buildEvaluationReport({ evaluationId: ev._id, language: ['en', 'ja'].includes(language) ? language : 'en',
+    teacher: teacher === true, perTask: Number(perTask) || 6, user: req.user }));
+}));
+router.get('/evaluation-report', analysis, ah(async (req, res) => {
+  const { Evaluation } = await import('../models/index.js');
+  const ev = await Evaluation.findOne({ $and: [evaluationFilter(req.user), { _id: String(req.query.evaluation || '') }] }, { _id: 1 }).lean();
+  if (!ev) throw httpError(404, 'evaluation not found');
+  res.json(await Insight.find({ scope: 'evaluation-report', key: String(ev._id) }).sort({ createdAt: -1 }).limit(20).lean());
+}));
+/** Reference levels per benchmark (references/standards/llm-thresholds.json). */
+router.get('/standards', ah(async (_req, res) => {
+  const { loadStandards } = await import('../services/evaluationReport.js');
+  const s = loadStandards();
+  res.json(s ? { meta: s.meta, domains: s.domains, benchmarks: s.benchmarks, sources: s.sources } : null);
+}));
+
 /* ------------------------------------------------- training report (Model progress) */
-router.post('/training-report', ah(async (req, res) => {
+router.post('/training-report', analysis, ah(async (req, res) => {
   const { model, suite, language = 'en', useLlm = true } = req.body || {};
   if (!model) throw httpError(400, 'model is required');
   res.json(await buildTrainingReport({ model, suite: suite || undefined, language: ['en', 'ja'].includes(language) ? language : 'en',
     useLlm: useLlm !== false, user: req.user, evaluationScope: evaluationFilter(req.user) }));
 }));
 /** Earlier training reports of a model (newest first), only those whose evaluations are all visible. */
-router.get('/training-report', ah(async (req, res) => {
+router.get('/training-report', analysis, ah(async (req, res) => {
   const q = { scope: 'training-report', key: String(req.query.model || '') };
   if (req.query.suite) q.suite = req.query.suite;
   const docs = await Insight.find(q).sort({ createdAt: -1 }).limit(20).lean();
@@ -106,7 +138,7 @@ router.get('/llm/models', requireAdmin, ah(async (req, res) => {
 
 router.get('/overview', ah(async (req, res) => res.json(await overview({ scope: evaluationFilter(req.user), modelScope: modelFilter(req.user) }))));
 
-router.get('/leaderboard', ah(async (req, res) => {
+router.get('/leaderboard', analysis, ah(async (req, res) => {
   res.json(await leaderboard({
     suite: req.query.suite || undefined, entries: listParam(req.query.entries), models: listParam(req.query.models),
     includeIncomplete: req.query.includeIncomplete === 'true', level: req.query.level === 'task' ? 'task' : 'entry',
@@ -114,14 +146,14 @@ router.get('/leaderboard', ah(async (req, res) => {
   }));
 }));
 
-router.get('/compare', ah(async (req, res) => {
+router.get('/compare', analysis, ah(async (req, res) => {
   res.json(await compare(listParam(req.query.ids), {
     level: req.query.level === 'task' ? 'task' : 'entry', entry: req.query.entry || undefined, paired: req.query.paired !== 'false',
     scope: evaluationFilter(req.user),
   }));
 }));
 
-router.get('/history', ah(async (req, res) => {
+router.get('/history', analysis, ah(async (req, res) => {
   res.json(await history({ model: req.query.model, suite: req.query.suite || undefined, entries: listParam(req.query.entries),
     minDrop: req.query.minDrop !== undefined ? Number(req.query.minDrop) : 1, scope: evaluationFilter(req.user) }));
 }));

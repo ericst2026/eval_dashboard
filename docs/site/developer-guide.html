@@ -18,8 +18,6 @@
     <a href="user-guide.html">User guide</a>
     <a href="developer-guide.html" aria-current="page">Developer guide</a>
     <a href="../papers/index.html">Benchmark papers</a>
-    <a href="../lecture/technical-notes.html">Lecture notes</a>
-    <a href="../lecture/lecture-script.html">Lecture script</a>
   </nav>
   <div class="header-spacer"></div>
   <div class="search" role="search">
@@ -39,12 +37,15 @@
     <a href="#docker-build" class="sub">Docker: building the image</a>
     <a href="#docker-data" class="sub">Docker: moving data in</a>
     <a href="#backup">Backup and restore</a>
+    <a href="#backup-upgrade" class="sub">Upgrading / moving to offline</a>
     <a href="#offline">Working offline</a>
     <a href="#launch-check">Launch checklist</a>
+    <a href="#launch-services" class="sub">Stopping and starting services</a>
     <a href="#setup-ubuntu" class="sub">Setup on Ubuntu</a>
     <a href="#config">Configuration (.env)</a>
     <a href="#running">Running &amp; debugging</a>
     <a href="#where-to-look" class="sub">Where to look</a>
+    <a href="#rename-jobs" class="sub">Renaming old job folders</a>
   </div>
   <div class="group"><div class="group-title">Architecture</div>
     <a href="#layout">Repository layout</a>
@@ -67,6 +68,7 @@
     <a href="#data-model">Data model</a>
     <a href="#statistics">Statistics</a>
     <a href="#accounts">Accounts &amp; access</a>
+    <a href="#oidc-connect" class="sub">Connecting the account service</a>
     <a href="#verification">Dataset verification</a>
     <a href="#dataset-inventory">Dataset inventory</a>
     <a href="#training-progress">Training progress analysis</a>
@@ -76,6 +78,13 @@
     <a href="#reference-scores">Reference scores</a>
     <a href="#ref-import" class="sub">Importers</a>
     <a href="#ref-compare" class="sub">Comparison</a>
+    <a href="#internals">Server internals</a>
+    <a href="#internals-runs" class="sub">Runs, restarts, queue</a>
+    <a href="#internals-trash" class="sub">Soft delete &amp; Trash</a>
+    <a href="#internals-approval" class="sub">Registration approval</a>
+    <a href="#internals-updates" class="sub">Reference updates</a>
+    <a href="#internals-report" class="sub">Analysis report</a>
+    <a href="#internals-datasets" class="sub">Dataset background</a>
     <a href="#api">REST API</a>
     <a href="#socket" class="sub">Socket.IO events</a>
     <a href="#frontend">Frontend</a>
@@ -342,7 +351,7 @@ docker compose up -d                           # no --build: uses the loaded ima
     <tr><td><code>EVAL_PROJECT_DIR</code></td><td><code>../eval_project</code></td><td>host folder of eval_project (build context <code>evalproject</code> and runtime mount)</td></tr>
     <tr><td><code>DASHBOARD_PORT</code></td><td>4000</td><td>host port of the dashboard</td></tr>
     <tr><td><code>MONGO_HOST_PORT</code></td><td>27017</td><td>host port of MongoDB (bound to 127.0.0.1); change it if a MongoDB already runs on the host</td></tr>
-    <tr><td><code>MAX_CONCURRENT_RUNS</code></td><td>1</td><td>evaluations running at once</td></tr>
+    <tr><td><code>MAX_CONCURRENT_RUNS</code></td><td>3</td><td>evaluations running at once (starting value; administrators change it on the Run queue page)</td></tr>
     <tr><td><code>ANALYSIS_LLM_URL</code> / <code>ANALYSIS_LLM_MODEL</code></td><td>192.168.170.108:8000/v1 / Qwen/Qwen3-32B</td><td>analysis LLM defaults (the Settings page overrides them)</td></tr>
     <tr><td><code>VLLM_API_KEY</code>, <code>ANTHROPIC_API_KEY</code></td><td>empty</td><td>keys passed into the container (only their variable names are stored in the dashboard)</td></tr>
     <tr><td><code>HF_LOCAL</code></td><td>0</td><td>1 = build with torch (CPU) + accelerate / peft for lm-eval's in-process <code>hf</code> backend (offline, from eval_project's <code>wheels/torch</code>)</td></tr>
@@ -478,6 +487,40 @@ npm --prefix server run db:backup -- --uri mongodb://127.0.0.1:27018/eval_dashbo
     (for Docker: <code>=/app</code> and <code>=/workspace/eval_project</code>). Restoring into another database: <code>--uri mongodb://…/other_name</code>.
     The format does not depend on the MongoDB version, so a backup of the Windows 4.4 database restores into 8.0 and back.</p>
 
+  <h3 id="backup-upgrade">Upgrading, or moving the database to an offline machine</h3>
+  <p>Use this when you bring a new version of eval_dashboard to a machine (often an offline one) that has its own database, or when you move a database from one machine to another. Every step works without network.</p>
+  <p><b>What this version changes in the database.</b> No migration script is needed: the new version reads an older database as it is, and adds what it needs on start.</p>
+  <div class="table-wrap"><table>
+    <tr><th>Change</th><th>Older data</th><th>Effect</th></tr>
+    <tr><td><code>deletedAt</code>, <code>deletedBy</code>, <code>deletedNote</code> on evaluations, models, suites, datasets, users and results (soft delete, <a href="user-guide.html#trash">Trash</a>)</td><td>no field = not deleted</td><td>nothing to do</td></tr>
+    <tr><td><code>approval</code>, <code>approvalBy</code>, <code>approvalAt</code>, <code>approvalNote</code> on users (<a href="user-guide.html#registration-approval">registration approval</a>)</td><td>no field = approved</td><td>existing accounts keep signing in</td></tr>
+    <tr><td>new <code>settings</code> keys: <code>runQueue</code>, <code>registration</code>, <code>referenceUpdates</code>, <code>referenceUpdateLog</code></td><td>missing = defaults (3 parallel runs, approval on, updates off)</td><td>set them in the UI after the first start</td></tr>
+    <tr><td><code>insights</code> with scope <code>evaluation-report</code> (analysis reports)</td><td>none</td><td></td></tr>
+    <tr><td>evalkit job ids <code>&lt;model&gt;_&lt;suite&gt;_&lt;time&gt;</code> (<code>evaluations.jobId</code>, <code>jobDir</code>, <code>taskresults.jobId</code>, <code>entryresults.jobId</code>)</td><td><code>&lt;time&gt;_&lt;model&gt;_&lt;suite&gt;</code></td><td>job folders and database must use the same names: step 6</td></tr>
+    <tr><td>indexes on the new fields</td><td></td><td>created when the server starts</td></tr>
+  </table></div>
+  <div class="callout warn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 9v4M12 17h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/></svg><div><p><b>Warning:</b> do not run an <b>older</b> dashboard version against a database the new version has used: it ignores <code>deletedAt</code> and <code>approval</code>, so deleted items reappear and accounts waiting for approval can sign in. To go back, restore the backup taken in step 2 (see <i>Going back</i> below).</p></div></div>
+  <p><b>Step by step</b> (paths for Windows; on Linux use <code>scripts/*.sh</code> and <code>.tools/linux/node/bin/node</code>):</p>
+  <ol class="steps">
+    <li><strong>On the source machine</strong> (only when the database moves too): let running evaluations finish or stop them, then<pre><code class="lang-sh">cd eval_dashboard\server
+..\.tools\node\node.exe scripts\backup.mjs create --files --label for-offline
+..\.tools\node\node.exe scripts\backup.mjs verify ..\runtime\backups\&lt;folder&gt;</code></pre><p>Copy the backup folder, the new <code>eval_dashboard</code> folder (or a <code>git bundle</code> of branch <code>work</code>) and, if it changed, <code>eval_project</code> to the offline machine (USB disk, network share). <code>.env</code> and <code>.env.docker</code> are in git (they hold no secrets here). If the offline machine has its own values (paths, ports, account service), copy its <code>.env</code> aside before step 4 and put it back afterwards.</p></li>
+    <li><strong>On the offline machine, back up the current database first</strong>, with the server still running:<pre><code class="lang-sh">cd eval_dashboard\server
+..\.tools\node\node.exe scripts\backup.mjs create --files --label before-upgrade</code></pre></li>
+    <li><strong>Stop the services</strong><code>powershell -ExecutionPolicy Bypass -File scripts\stop-services.ps1</code>. It refuses while an evaluation is running or queued; wait, or add <code>-Force</code> (running <code>main.py</code> processes keep running and are followed again after the start).</li>
+    <li><strong>Put the new code in place</strong>copy the folder over the old one (keep <code>.env</code> and <code>runtime/</code>), or <code>git pull &lt;bundle&gt; work</code> (this replaces <code>.env</code> with the repository's copy: put your saved one back). <code>node_modules</code> and <code>client/dist</code> are part of the folder; if they are missing: <code>npm ci --offline --cache ..\.tools\npm-cache</code> in <code>server/</code> and <code>client/</code>, then <code>npm run build</code> in <code>client/</code>. Compare <code>.env</code> with <code>.env.example</code> for new keys (<code>REGISTRATION_APPROVAL</code>; <code>MAX_CONCURRENT_RUNS</code> is only the starting value now).</li>
+    <li><strong>Restore the database</strong> (only when it moves from the source machine; skip this to keep the offline machine's own data). Start only MongoDB (<code>scripts\start-mongo.ps1</code>), then<pre><code class="lang-sh">cd eval_dashboard\server
+..\.tools\node\node.exe scripts\backup.mjs restore &lt;copied backup folder&gt; --files --yes ^
+  --map D:/cosmos/eval_dashboard=E:/work/eval_dashboard --map D:/cosmos/eval_project=E:/work/eval_project</code></pre><p><code>--map</code> rewrites the folder paths stored in the database (job folders, logs, YAML) when the folders are in another place; leave it out when the paths are the same. The restore checks the backup first and takes a <code>-pre-restore</code> safety backup of the database it replaces.</p></li>
+    <li><strong>Job folder names.</strong> evalkit now names job folders <code>&lt;model&gt;_&lt;suite&gt;_&lt;time&gt;</code> (was <code>&lt;time&gt;_&lt;model&gt;_&lt;suite&gt;</code>); the database and the folders must agree. With MongoDB running (step 5) and the dashboard stopped:<pre><code class="lang-sh">cd eval_dashboard\server
+..\.tools\node\node.exe scripts\rename-jobs.mjs            # dry run: lists what would change
+..\.tools\node\node.exe scripts\rename-jobs.mjs --apply    # renames the folders and updates the database</code></pre><p>This handles every case: old folders with an old database (both change), old folders with a database restored from a machine that already uses the new names (only the folders change), and nothing to do (a second run finds nothing). It works on the dashboard's jobs folder (<code>runtime/outputs/jobs</code>); run it once more for evalkit's own one: <code>--root &lt;eval_project&gt;/outputs/jobs --apply</code>. Running jobs and folders open in another program are skipped; run it again later. Without Node or with the database on another machine, use <code>python scripts\rename_jobs.py</code> (standard library only; <code>--mongosh-script</code> writes the database update to run where MongoDB is; see <a href="#rename-jobs">Renaming old job folders</a>).</p></li>
+    <li><strong>Start</strong><code>powershell -ExecutionPolicy Bypass -File scripts\start-services.ps1</code>. Check <code>runtime/logs/server.log</code> for <code>API + Socket.IO on http://localhost:4000</code> and the lines <i>run queue: …</i>, <i>references: automatic updates …</i>.</li>
+    <li><strong>Check</strong>sign in; open a few evaluations (Results, Samples, Configuration → job folder exists); <strong>Users</strong>: existing accounts are <i>approved</i>; <strong>Run queue</strong>: set the number of parallel runs; <strong>Reference → Sources</strong>: turn on automatic updates if wanted (online sources stay unavailable offline; model-card tables work). <code>node scripts/offline-check.mjs</code> checks the offline kit.</li>
+  </ol>
+  <p><b>Going back.</b> Stop the services, put the old code back, start only MongoDB, restore the <code>before-upgrade</code> backup (<code>backup.mjs restore ..\runtime\backups\&lt;…-before-upgrade&gt; --files --yes</code>), start again. The old database expects the old job folder names: rename the folders back using the list step 6 wrote (<code>runtime/logs/rename-jobs-&lt;time&gt;.json</code>, old → new).</p>
+  <p><b>Without the backup tool</b> (MongoDB data folder copy, same MongoDB version only): see <i>File-level copy</i> below.</p>
+
   <h3 id="backup-docker">Docker</h3>
   <pre><code class="lang-sh"># from the host, through the published MongoDB port (MONGO_HOST_PORT, here 27018)
 npm --prefix server run db:backup -- --uri mongodb://127.0.0.1:27018/eval_dashboard --label docker
@@ -506,6 +549,8 @@ schtasks /Delete /TN "eval_dashboard backup" /F      # remove
   <p><code>--keep</code> only deletes backups of the same database name and never the <code>-pre-restore</code> safety backups.</p>
 
   <h3 id="backup-files">File-level copy (alternative)</h3>
+  <p>To copy the whole project folder (both databases, job folders, backups, tools), stop everything first with
+    <code>scripts\stop-services.ps1</code> and start it again with <code>scripts\start-services.ps1</code> (<a href="#launch-services">details</a>).</p>
   <p>Copying MongoDB's data folder also works, but <b>only with MongoDB stopped</b> and only back into the <b>same MongoDB version</b>:
     stop the dashboard and MongoDB (<code>scripts\stop-mongo.ps1</code>, <code>scripts/stop-mongo.sh</code>, <code>docker compose down</code>), copy
     <code>runtime/mongo/data</code> (Windows, 4.4), <code>data-linux</code> (Linux, 8.0) or <code>docker-data</code> (Docker, 8.0), start again.
@@ -535,9 +580,7 @@ node scripts/offline-check.mjs --docker   # also the Docker images</code></pre>
     <tr><td>npm cache: all 316 packages of the three lockfiles, every platform</td><td><code>.tools/npm-cache/</code> (150 MB)</td>
       <td><code>npm ci --offline</code> on Windows / Linux, and the Docker build</td></tr>
     <tr><td>installed node_modules, built UI</td><td><code>server/</code>, <code>client/</code>, <code>client/dist</code></td><td>day-to-day work (nothing to install)</td></tr>
-    <tr><td>lecture build tools</td><td><code>.tools/lecture-node</code>, <code>.tools/pylib</code>, <code>docs/lecture/build/vendor/apply_theme.js</code></td>
-      <td>rebuilding the lecture deck and notes</td></tr>
-    <tr><td>docs, search index, 72 benchmark papers, lecture</td><td><code>docs/</code></td><td>no CDN, fonts or external scripts are used</td></tr>
+    <tr><td>docs, search index, 72 benchmark papers</td><td><code>docs/</code></td><td>no CDN, fonts or external scripts are used</td></tr>
     <tr><td>published scores, dossiers, download caches</td><td><code>references/</code>, <code>runtime/references/</code></td>
       <td>reference pages; <code>build-reference-tables.py</code> re-runs from its cache</td></tr>
     <tr><td>Python wheels (Windows, Linux, common, torch CPU), datasets, tokenizers</td><td>eval_project <code>wheels/</code>, <code>data/</code></td>
@@ -609,8 +652,7 @@ python3 -m venv --without-pip .venv &amp;&amp; W=$(ls .tools/dist/pip-*.whl) &am
     <li><strong>Code</strong><code>npm --prefix server test</code> (14 tests) and <code>npm --prefix client run i18n:check</code>. The built UI must be newer than
       the sources: if <code>client/src</code> has newer files than <code>client/dist/index.html</code>, run <code>npm --prefix client run build</code>.</li>
     <li><strong>Services</strong><code>curl http://localhost:4000/api/health</code> → <code>{"ok":true,"mongo":true}</code> (Docker: port 4001). A server that
-      was started before an update runs the <b>old code</b> — symptom: new pages such as <code>/training/</code> or <code>/projects-lecture/</code> show the app
-      instead of the document. Restart it (Windows) or rebuild the image (Docker, step 6).</li>
+      was started before an update runs the <b>old code</b> — symptom: new menu items or pages are missing, or new API calls answer 404. Restart it (Windows) or rebuild the image (Docker, step 6).</li>
     <li><strong>End-to-end evaluation</strong> on a test copy:
 <pre><code class="lang-sh">npm --prefix server run db:copy-test                         # eval_dashboard -> eval_dashboard_uitest (users, samples skipped)
 cd server
@@ -618,7 +660,7 @@ PORT=4100 MONGO_URI=mongodb://127.0.0.1:27017/eval_dashboard_uitest node src/ind
 npm run e2e                                                 # mock model: smoke + code suites, limit 3
 # expected:  ok   smoke: completed …, 3 entries   /   ok   code: completed …, 4 entries   (exit code 0)</code></pre>
       Then stop the test server, drop <code>eval_dashboard_uitest</code> (the copy command prints how) and delete the two job folders and logs it lists
-      (<code>runtime/outputs/jobs/…_mock_smoke</code>, <code>…_mock_code</code>). <code>e2e-check.mjs</code> refuses port 4000 so it cannot write into the real
+      (<code>runtime/outputs/jobs/mock_smoke_…</code>, <code>mock_code_…</code>; jobs from before 2026-12-21 are named <code>…_mock_smoke</code>). <code>e2e-check.mjs</code> refuses port 4000 so it cannot write into the real
       database by accident. Scores near 0 are expected — the mock model answers randomly.</li>
     <li><strong>Data and backup</strong><code>npm --prefix server run db:backups</code> and <code>node server/scripts/backup.mjs verify &lt;folder&gt;</code>; take a fresh
       backup when the last one is older than the latest changes (<code>npm --prefix server run db:backup -- --files --label ready</code>).</li>
@@ -633,12 +675,42 @@ npm run e2e                                                 # mock model: smoke 
   <h3 id="launch-start">Starting after a reboot</h3>
   <div class="table-wrap"><table>
     <tr><th>Installation</th><th>Start</th><th>Notes</th></tr>
-    <tr><td>Windows</td><td><code>scripts\start-mongo.ps1</code>, then <code>npm --prefix server start</code> (or <code>scripts\dev.ps1</code> for development)</td>
+    <tr><td>Windows</td><td><code>scripts\start-services.ps1</code> (MongoDB + server in the background, plus Docker; see below) — or by hand:
+      <code>scripts\start-mongo.ps1</code>, then <code>npm --prefix server start</code> (or <code>scripts\dev.ps1</code> for development)</td>
       <td>nothing starts by itself. To keep the server running after the terminal closes, start it as its own process:
       <code>Start-Process .tools\node\node.exe src/index.js -WorkingDirectory server -WindowStyle Hidden -RedirectStandardOutput runtime\logs\server.out.log -RedirectStandardError runtime\logs\server.err.log</code></td></tr>
     <tr><td>Ubuntu</td><td><code>scripts/start.sh</code></td><td>or the systemd unit in <a href="#setup-ubuntu">Setup on Ubuntu</a></td></tr>
     <tr><td>Docker</td><td>start Docker Desktop / the Docker service</td><td>the containers have <code>restart: unless-stopped</code> and come back by themselves</td></tr>
   </table></div>
+
+  <h3 id="launch-services">Stopping and starting all services</h3>
+  <p>Two scripts stop and start everything — the Windows server and MongoDB, and the Docker stack — for example around a file backup of the project
+    folder, a move, or an update:</p>
+  <pre><code class="lang-sh">powershell -ExecutionPolicy Bypass -File scripts\stop-services.ps1     # before copying the folder
+powershell -ExecutionPolicy Bypass -File scripts\start-services.ps1    # afterwards (or after a reboot)
+# add -NoDocker to leave the Docker stack alone</code></pre>
+  <div class="table-wrap"><table>
+    <tr><th>Script</th><th>What it does</th></tr>
+    <tr><td><code>stop-services.ps1</code></td><td>
+      1. refuses while an evaluation is running or queued, in either database (<code>-Force</code> stops anyway; the run ends as Error and can be resumed);
+      2. stops the process serving the dashboard port (<code>PORT</code> from <code>.env</code>, default 4000) — only if it is <code>src/index.js</code>;
+      3. shuts MongoDB down with its own shutdown command, so the files in <code>runtime/mongo/data</code> are consistent (<code>mongod.lock</code> is then empty);
+      4. <code>docker compose stop</code> — containers stopped, data and volumes kept; the Docker MongoDB shuts down cleanly too (<code>runtime/mongo/docker-data</code>).</td></tr>
+    <tr><td><code>start-services.ps1</code></td><td>
+      1. runtime warmup, then MongoDB 4.4 on 27017 (log <code>runtime/mongo/mongod.log</code>);
+      2. the dashboard as its own hidden process — it keeps running after the terminal closes; output in <code>runtime/logs/server.out.log</code> and
+      <code>server.err.log</code>; waits until <code>/api/health</code> answers;
+      3. <code>docker compose --env-file .env.docker up -d</code> and the health of port 4001 (<code>DASHBOARD_PORT</code>).
+      Services that are already running are left alone, so it is safe to run twice.</td></tr>
+  </table></div>
+  <p>After <code>stop-services.ps1</code>, ports 4001 and 27018 can still show as listening: that is Docker Desktop's relay (<code>wslrelay</code>,
+    <code>com.docker.backend</code>), with nothing behind it. Docker Desktop itself keeps running; quit it from the tray if wanted. Data that is <b>not</b> in the
+    project folder and therefore not in a copy of it: eval_project (sibling folder), and the Docker image and the <code>dashboard-runtime</code> volume (jobs run
+    inside Docker), which live in Docker's own storage — export the image with <code>scripts/docker-images.sh save</code> if needed.</p>
+  <div class="callout warn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3 2 20h20L12 3z"/><path d="M12 10v4M12 17h.01"/></svg>
+    <div><p>Docker Desktop on this PC sometimes stops answering (even for <code>docker compose up -d</code> with nothing to change). Both scripts give up on a
+      Docker step after 3 minutes and say so; then run <code>docker desktop restart</code> and the script again. Tested 2026-12-15: stop and start of the
+      Windows services (clean MongoDB shutdown), start with Docker; one Docker freeze during testing, fixed by a restart.</p></div></div>
 
   <h3 id="launch-record">Recorded check: 1 December 2026</h3>
   <p>Computer DESKTOP-M9GKBB0 (Windows 10, Microsoft Office 16 and WPS Office installed, Docker Desktop 29.7).</p>
@@ -668,11 +740,19 @@ npm run e2e                                                 # mock model: smoke 
     <tr><td><code>EVALKIT_OUTPUT_DIR</code></td><td><i>empty</i></td><td>Where evalkit writes dashboard jobs. Empty → <code>runtime/outputs</code>. <code>project</code> → <code>&lt;EVAL_PROJECT&gt;/outputs</code> (<b>writes into eval_project</b>). Other → that path.</td></tr>
     <tr><td><code>DATASET_JSON_DIR</code></td><td><code>datasets</code></td><td>Folder of dataset JSON files (relative to eval_dashboard): loaded at start, watched, and where <b>Load JSON</b> saves uploads.</td></tr>
     <tr><td><code>IMPORT_JOB_DIRS</code></td><td><code>&lt;EVAL_PROJECT&gt;/outputs/jobs</code></td><td><code>;</code>-separated folders scanned by Import jobs (read-only).</td></tr>
-    <tr><td><code>MAX_CONCURRENT_RUNS</code></td><td><code>1</code></td><td>Parallel <code>main.py</code> processes; the rest queue.</td></tr>
+    <tr><td><code>MAX_CONCURRENT_RUNS</code></td><td><code>3</code></td><td>Parallel <code>main.py</code> processes; the rest queue. Only the starting value: the Run queue page stores the setting in the database (<code>settings.runQueue</code>).</td></tr>
+    <tr><td><code>REGISTRATION_APPROVAL</code></td><td><code>true</code></td><td>New accounts wait for an administrator's approval (<code>false</code> = they can sign in at once). Only the starting value: the Users page stores the setting (<code>settings.registration</code>).</td></tr>
     <tr><td><code>IMPORT_SAMPLES</code></td><td><code>true</code></td><td>Store per-document records (Samples, Breakdown, paired Compare).</td></tr>
     <tr><td><code>SAMPLE_TEXT_LIMIT</code></td><td><code>6000</code></td><td>Characters kept per prompt / output in MongoDB. Full text is read from <code>samples.jsonl</code> on demand.</td></tr>
-    <tr><td><code>ANTHROPIC_API_KEY</code> <span class="muted">(or any name)</span></td><td><i>unset</i></td><td>API key of the <a href="#analysis-llm">analysis LLM</a>. Not read by <code>config.js</code>: the System page stores the <i>name</i> of the variable
+    <tr><td><code>ANTHROPIC_API_KEY</code> <span class="muted">(or any name)</span></td><td><i>unset</i></td><td>API key of the <a href="#analysis-llm">analysis LLM</a>. Not read by <code>config.js</code>: the Settings page stores the <i>name</i> of the variable
       (<code>apiKeyEnv</code>, default <code>ANTHROPIC_API_KEY</code>) and <code>services/llm.js</code> reads <code>process.env[name]</code> per request. dotenv loads <code>.env</code> into <code>process.env</code> at start. Not in <code>.env.example</code>.</td></tr>
+    <tr><td><code>OIDC_ISSUER</code></td><td><i>empty</i></td><td>External account service (OpenID Connect issuer URL). Set → the sign-in page offers <b>Sign in with …</b>.</td></tr>
+    <tr><td><code>OIDC_CLIENT_ID</code>, <code>OIDC_CLIENT_SECRET</code></td><td><i>empty</i></td><td>The dashboard's client at that service (redirect URI <code>&lt;dashboard URL&gt;/api/auth/oidc/callback</code>).</td></tr>
+    <tr><td><code>OIDC_NAME</code></td><td><i>empty</i></td><td>Name on the sign-in button, e.g. <code>Lab account</code>.</td></tr>
+    <tr><td><code>OIDC_SCOPES</code></td><td><code>openid profile email</code></td><td>Scopes requested.</td></tr>
+    <tr><td><code>OIDC_REDIRECT_URI</code></td><td><i>derived</i></td><td>Only behind a proxy that changes the host.</td></tr>
+    <tr><td><code>OIDC_SIGNUP_URL</code></td><td><i>empty</i></td><td>Target of <b>Create an account with …</b>; default: the service's sign-in with <code>prompt=create</code>.</td></tr>
+    <tr><td><code>OIDC_MOCK</code></td><td><code>false</code></td><td><code>true</code> serves the virtual account service at <code>/mock-idp</code> (testing) and uses it while <code>OIDC_ISSUER</code> is empty.</td></tr>
   </table></div>
 
   <!-- ============================================================ -->
@@ -727,6 +807,21 @@ npm --prefix server start        # API + client/dist + /docs on :4000</code></pr
     <tr><td><code>GET /api/evaluations/:id</code></td><td>Status, progress, error, command, pid, exit code.</td></tr>
     <tr><td><code>.tools\mongodb\bin\mongo.exe eval_dashboard</code></td><td>MongoDB shell, e.g. <code>db.evaluations.find({status:'error'}).pretty()</code>.</td></tr>
   </table></div>
+  <h3 id="rename-jobs">Renaming old job folders</h3>
+  <p>Job folders made before 2026-12-21 are named <code>&lt;time&gt;_&lt;model&gt;_&lt;suite&gt;</code>. Two tools rename them to <code>&lt;model&gt;_&lt;suite&gt;_&lt;time&gt;</code> and update every reference (the folder, <code>job_id</code> and paths in its text files, the dashboard's <code>evaluations</code>, <code>taskresults</code> and <code>entryresults</code>). Both do a dry run unless given <code>--apply</code>, skip running jobs and taken names, and are safe to run twice. Stop the dashboard and take a backup first (<code>npm run db:backup</code> in <code>server/</code>, and a copy of the jobs folder).</p>
+  <p>On the dashboard machine (Node, reads <code>.env</code>):</p>
+  <pre><code class="lang-text">cd server
+npm run jobs:rename                                   # dry run
+node scripts/rename-jobs.mjs --apply                  # runtime/outputs/jobs + MONGO_URI
+node scripts/rename-jobs.mjs --root D:/cosmos/eval_project/outputs/jobs --apply</code></pre>
+  <p>Offline, or where only Python is installed (<code>scripts/rename_jobs.py</code>, standard library only; copy the one file):</p>
+  <pre><code class="lang-text">python rename_jobs.py --root &lt;eval_project&gt;/outputs/jobs                  # dry run
+python rename_jobs.py --root &lt;eval_project&gt;/outputs/jobs --apply --mongosh-script update-db.js
+mongosh "mongodb://127.0.0.1:27017/eval_dashboard" update-db.js           # or the legacy mongo shell</code></pre>
+  <p><code>--apply</code> also writes <code>&lt;jobs folder&gt;/../jobs_renamed_&lt;date&gt;.json</code> (<code>{"old": "new"}</code>). If the folders were renamed already, update only the database from that record: <code>python rename_jobs.py --from-record outputs/jobs_renamed_2026-12-21.json --mongosh-script update-db.js</code> (or <code>--mongo-uri &lt;uri with database&gt;</code> to update directly; needs <code>pymongo</code>).</p>
+  <p>To reproduce a failing run outside the dashboard, copy the command from the evaluation's <b>Configuration</b> tab and run it in <code>D:\cosmos\eval_project</code>.</p>
+  <p>---</p>
+
   <p>To reproduce a failing run outside the dashboard, copy the command from the evaluation's <b>Configuration</b> tab and run it in <code>D:\cosmos\eval_project</code>.</p>
 
   <!-- ============================================================ -->
@@ -744,7 +839,7 @@ npm --prefix server start        # API + client/dist + /docs on :4000</code></pr
 │  │  └─ <span class="d">services/</span>          <span class="c">all logic; see the codebase tour below</span>
 │  ├─ <span class="d">python/</span>               <span class="c">bridges into eval_project, run as child processes</span>
 │  ├─ <span class="d">scripts/</span>              <span class="c">import-references.mjs (npm run references)</span>
-│  └─ test/core.test.js     <span class="c">13 node:test tests</span>
+│  └─ test/                 <span class="c">core.test.js + features.test.js: 25 node:test tests</span>
 ├─ <span class="d">client/</span>
 │  ├─ <span class="d">scripts/</span>              <span class="c">i18n-check.mjs (npm run i18n:check)</span>
 │  ├─ vite.config.js        <span class="c">dev server :5173, proxies /api and /socket.io to :4000</span>
@@ -784,23 +879,23 @@ npm --prefix server start        # API + client/dist + /docs on :4000</code></pr
     <tr><td><code>models/Suite.js</code></td><td>Test suites (<code>tasks[]</code>, defaults, exclude); reference sources use <code>category: 'reference'</code>.</td></tr>
     <tr><td><code>models/Evaluation.js</code></td><td>Runs: snapshots, options, status, queue / watch flags, job info, live <code>progress</code>, <code>summary</code>, <code>checkpoint</code>, owner / visibility.</td></tr>
     <tr><td><code>models/TaskResult.js</code> · <code>EntryResult.js</code> · <code>Sample.js</code></td><td>Per leaf task metrics · per suite entry headline · per document records.</td></tr>
-    <tr><td><code>models/Setting.js</code></td><td>Key → value settings edited in the UI (<code>analysisLlm</code>).</td></tr>
+    <tr><td><code>models/Setting.js</code></td><td>Key → value settings edited in the UI (<code>analysisLlm</code>, <code>runQueue</code>, <code>registration</code>, <code>referenceUpdates</code>, <code>referenceUpdateLog</code>).</td></tr>
     <tr><td><code>models/Insight.js</code></td><td>Stored AI analyses.</td></tr>
     <tr><td><code>routes/util.js</code></td><td><code>ah()</code> async wrapper, <code>httpError()</code>, <code>errorHandler</code> (duplicate key → 409, Cast/Validation → 400), <code>escapeRegex</code>, <code>listParam</code>.</td></tr>
     <tr><td><code>routes/auth.js</code></td><td><code>/api/auth</code>: me, signup, login (throttled), logout, password.</td></tr>
     <tr><td><code>routes/models.js</code></td><td><code>/api/models</code>: list / CRUD / preview / duplicate / reset / check / import-project; visibility changes propagate to evaluations.</td></tr>
     <tr><td><code>routes/datasets.js</code></td><td><code>/api/datasets</code>: list with filters (incl. <code>inventory</code>), options, facets, sync, upload, inspect, edit, delete, <b>inventory</b> add / remove / refresh.</td></tr>
-    <tr><td><code>routes/suites.js</code></td><td><code>/api/suites</code>: CRUD / preview / duplicate / reset / import-project; middleware runs <code>refreshInventory()</code> after every successful write.</td></tr>
+    <tr><td><code>routes/suites.js</code></td><td><code>/api/suites</code>: CRUD / preview / duplicate / reset / import-project; middleware runs <code>refreshInventory()</code> after every successful write. <code>POST /:id/duplicate</code> body (all optional): <code>name</code> (default: first free <code>&lt;name&gt;-copy</code>, <code>-copy-2</code>, …), <code>description</code>, <code>content</code> (unsaved editor contents to copy instead of the saved suite); the copy is a <code>dashboard</code> suite owned by the caller; reference sources are refused (404).</td></tr>
     <tr><td><code>routes/evaluations.js</code></td><td><code>/api/evaluations</code>: list, create (<code>cleanCheckpoint</code>, <code>cleanOptions</code>), PATCH, start / resume / cancel / rerun / reimport / watch, log, yaml, results, samples, export, jobs + import.</td></tr>
     <tr><td><code>routes/analysis.js</code></td><td><code>/api/analysis</code>: overview, leaderboard, compare, history, breakdown, distribution, references; <b>progress</b> (models, overview, alert, model, benchmarks, benchmark), <b>llm</b> settings / test, <b>report</b>, <b>ai</b>. Localizes findings with <code>localizeMessages</code>.</td></tr>
     <tr><td><code>routes/references.js</code></td><td><code>/api/references</code>: sources, models, families, table, scores, compare, suggest, import, upload, manual scores, benchmark edits, delete source.</td></tr>
     <tr><td><code>services/access.js</code></td><td>Visibility rules: <code>modelFilter</code>, <code>evaluationFilter</code>, <code>canSee*</code> / <code>canEdit*</code> / <code>canManageEvaluation</code>, loaders <code>visibleEvaluation</code> (404), <code>managedEvaluation</code> (403), <code>visibleModel</code>, <code>editableModel</code>, <code>visibleEvaluationIds</code>, <code>ownerNames</code>.</td></tr>
-    <tr><td><code>services/auth.js</code></td><td>Passwords, sessions, cookies, sign-in throttle, <code>attachUser</code> / <code>requireUser</code> / <code>requireAdmin</code> middleware.</td></tr>
+    <tr><td><code>services/auth.js</code></td><td>Passwords, sessions, cookies, sign-in throttle, <code>attachUser</code> / <code>requireUser</code> / <code>requireAdmin</code> / <code>requirePermission(p)</code> middleware.</td></tr>
     <tr><td><code>services/runner.js</code></td><td>Runs <code>main.py</code>: queue (<code>pump</code>), <code>startEvaluation</code>, <code>prepareConfigs</code>, <code>buildArgs</code>, <code>launch</code>, line / event handling, incremental import, <code>finish</code> (+ <code>notifyCheckpointChanges</code>), cancel, <code>recover</code>, follow of imported jobs.</td></tr>
     <tr><td><code>services/progressParser.js</code></td><td><code>parseProgressLine</code> (EVALKIT_PROGRESS), <code>parseTqdm</code>, <code>parseErrorLine</code>, <code>lineSplitter</code>.</td></tr>
     <tr><td><code>services/importer.js</code></td><td>Job folder → TaskResult / EntryResult / Sample; <code>importJobFolder</code>, <code>listJobFolders</code>, <code>readFullSample</code>, manifest helpers.</td></tr>
     <tr><td><code>services/stats.js</code></td><td>Headline metric, combining, intervals, paired / unpaired tests, Holm, Wilson, <code>isProportion</code>.</td></tr>
-    <tr><td><code>services/analysis.js</code></td><td>Overview counters, leaderboard, compare, history (regressions), breakdown, distribution, per-evaluation reference comparison.</td></tr>
+    <tr><td><code>services/analysis.js</code></td><td>Overview counters, leaderboard, compare, history (regressions), breakdown (<code>breakdownFields</code>: category fields = on ≥ 80 % of documents, short single-line values, ≥ 2 documents per value), distribution, per-evaluation reference comparison.</td></tr>
     <tr><td><code>services/progress.js</code></td><td>Training progress: <code>progressModels</code>, <code>progressBenchmarks</code>, <code>modelProgress</code>, <code>modelInsights</code>, <code>benchmarkHistory</code>, <code>benchmarkInsights</code>, <code>progressOverview</code>, <code>checkpointAlert</code>.</td></tr>
     <tr><td><code>services/aiAnalysis.js</code></td><td><code>modelReport</code>, <code>benchmarkReport</code> (factual Markdown), <code>runAnalysis</code> (LLM call + Insight).</td></tr>
     <tr><td><code>services/llm.js</code></td><td>Analysis LLM: <code>LLM_DEFAULTS</code>, <code>getLlmConfig</code>, <code>cleanLlmConfig</code>, <code>saveLlmConfig</code>, <code>llmStatus</code>, <code>complete</code> (Anthropic SDK or OpenAI-compatible fetch).</td></tr>
@@ -808,7 +903,24 @@ npm --prefix server start        # API + client/dist + /docs on :4000</code></pr
     <tr><td><code>services/inventory.js</code></td><td>Dataset inventory: <code>refreshInventory</code>, <code>addToInventory</code>, <code>removeFromInventory</code>.</td></tr>
     <tr><td><code>services/datasets.js</code></td><td>Catalog: load <code>runtime/catalog/datasets.json</code> + <code>datasets/*.json</code> + uploads, <code>syncCatalog</code> (export / verify), file watcher, <code>inspectDataset</code>.</td></tr>
     <tr><td><code>services/evalkitSchema.js</code></td><td>Model / suite keys, backends, endpoints; <code>cleanModelConfig</code>, <code>validateModelConfig</code>, <code>cleanSuite</code>, <code>validateSuite</code>.</td></tr>
-    <tr><td><code>services/yamlFiles.js</code></td><td>Content-addressed YAML: <code>dumpYaml</code>, <code>sameData</code>, <code>modelYamlData</code>, <code>suiteYamlData</code>, <code>ensureYaml</code>.</td></tr>
+    <tr><td><code>services/yamlFiles.js</code></td><td>Content-addressed YAML: <code>dumpYaml</code>, <code>sameData</code>, <code>modelYamlData</code>, <code>modelYamlFor</code> (with the tokenizer resolved), <code>suiteYamlData</code>, <code>ensureYaml</code>.</td></tr>
+    <tr><td><code>supervisor.js</code></td><td>Keeps the server running: starts <code>index.js</code>, starts it again after a crash (2 s, doubling to 1 min), logs to <code>runtime/logs/server.log</code> (rotated at 20 MB). <code>scripts/start-services.ps1</code> starts this.</td></tr>
+    <tr><td><code>models/softDelete.js</code></td><td>Soft-delete plugin: <code>deletedAt</code> / <code>deletedBy</code> / <code>deletedNote</code>, hides deleted documents from reads; <code>WITH_DELETED</code>.</td></tr>
+    <tr><td><code>routes/users.js</code></td><td><code>/api/users</code> (administrators): list, role, permissions, registration setting, approval, delete.</td></tr>
+    <tr><td><code>routes/trash.js</code></td><td><code>/api/trash</code>: list, dependencies, restore, permanent delete.</td></tr>
+    <tr><td><code>services/trash.js</code></td><td>Delete rules per kind (<code>dependencies</code>, <code>assertDeletable</code>), <code>moveToTrash</code>, <code>restore</code>, <code>purge</code>, <code>listTrash</code>, <code>syncReferenceModels</code>.</td></tr>
+    <tr><td><code>services/registration.js</code></td><td>Registration approval: setting, <code>approvalBlock</code> (the one gate), <code>pendingCount</code>, <code>notifyAdmins</code>.</td></tr>
+    <tr><td><code>services/runSettings.js</code></td><td>Run queue settings <code>{maxConcurrent, paused}</code> (settings key <code>runQueue</code>).</td></tr>
+    <tr><td><code>services/logTail.js</code></td><td>Follows a run's log file from a byte offset (main.py writes it directly; survives server restarts).</td></tr>
+    <tr><td><code>services/liveJobs.js</code></td><td>Job folders of the runs in progress, so nothing reads their <code>job.json</code> while evalkit writes it.</td></tr>
+    <tr><td><code>services/referenceUpdates.js</code></td><td>Automatic updates of published scores: schedule, folder watch on <code>references/</code>, change log.</td></tr>
+    <tr><td><code>services/evaluationReport.js</code></td><td>Analysis report of one evaluation: reference levels, domains, weak subjects, setup warnings, training suggestions, optional teacher LLM.</td></tr>
+    <tr><td><code>services/trainingReport.js</code></td><td>Training report of one model across its training stages (Model progress).</td></tr>
+    <tr><td><code>services/datasetInfo.js</code></td><td>Dataset background from <code>datasets/info/benchmarks.json</code> (authors, paper, current vs recommended settings, verdict).</td></tr>
+    <tr><td><code>services/dossiers.js</code></td><td>Model dossiers: sourced background on published models (Reference models drawer).</td></tr>
+    <tr><td><code>services/oidc.js</code></td><td>External sign-in (OpenID Connect, authorization code with PKCE); see <a href="#oidc-connect">Connecting the account service</a>.</td></tr>
+    <tr><td><code>services/mockIdp.js</code></td><td>Virtual account service at <code>/mock-idp</code> when <code>OIDC_MOCK=true</code>, for testing external sign-in.</td></tr>
+    <tr><td><code>services/tokenizers.js</code></td><td><code>tokenizer_path</code>: <code>tokenizerDir</code>, <code>findTokenizer</code> (evalkit's matching rules), <code>resolveTokenizer</code>.</td></tr>
     <tr><td><code>services/projectConfigs.js</code></td><td>Imports eval_project <code>configs/models</code>, <code>configs/suites</code>; <code>loadReferences</code>.</td></tr>
     <tr><td><code>services/python.js</code></td><td><code>pythonEnv()</code>, <code>runPythonJson(script, args)</code>.</td></tr>
     <tr><td><code>services/runtime.js</code></td><td><code>runtimeLayout</code>, <code>warmupRuntime</code>, <code>lastWarmup</code>.</td></tr>
@@ -825,7 +937,7 @@ npm --prefix server start        # API + client/dist + /docs on :4000</code></pr
   <div class="table-wrap"><table>
     <tr><th>File</th><th>Responsibility</th></tr>
     <tr><td><code>main.jsx</code></td><td>React root: StrictMode, BrowserRouter, <code>App.jsx</code>, <code>styles.css</code>.</td></tr>
-    <tr><td><code>App.jsx</code></td><td>Theme + i18n providers, antd <code>ConfigProvider</code> (locale <code>ja_JP</code> / <code>en_US</code>), <code>AuthProvider</code>, <code>RequireAuth</code>, the shell: <code>MENU</code>, <code>selectedKey()</code>, header (running badge, live / offline, language, theme, user menu), the <code>evaluation:alert</code> notification and the <code>&lt;Routes&gt;</code>.</td></tr>
+    <tr><td><code>App.jsx</code></td><td>Theme + i18n providers, antd <code>ConfigProvider</code> (locale <code>ja_JP</code> / <code>en_US</code>), <code>AuthProvider</code>, <code>RequireAuth</code>, the shell: <code>MENU</code> (Overview, then the groups Configure, Evaluate, Analyze, Reference, Manage), <code>selectedKey()</code>, header (running badge, live / offline, language, theme, user menu), the <code>evaluation:alert</code> notification and the <code>&lt;Routes&gt;</code>.</td></tr>
     <tr><td><code>api.js</code></td><td><code>api.get/post/put/patch/del</code>, <code>qs()</code>; sends <code>X-UI-Lang</code>; a 401 dispatches <code>auth:expired</code>.</td></tr>
     <tr><td><code>socket.js</code></td><td><code>socket</code>, <code>connectSocket</code>, <code>disconnectSocket</code>, <code>useSocketEvent</code>, <code>useEvaluationRoom</code>.</td></tr>
     <tr><td><code>auth.jsx</code></td><td><code>useAuth</code>, <code>AuthProvider</code>, <code>RequireAuth</code> (sign-in / sign-up page with language switch), <code>PasswordDialog</code>.</td></tr>
@@ -843,9 +955,26 @@ npm --prefix server start        # API + client/dist + /docs on :4000</code></pr
     <tr><td><code>pages/Dashboard.jsx</code></td><td>Overview: counters, running / recent evaluations, per-day chart, compact training overview.</td></tr>
     <tr><td><code>pages/Models.jsx</code></td><td>Model profiles: list, drawer form with YAML preview, check, duplicate, reset, delete, project import.</td></tr>
     <tr><td><code>pages/Datasets.jsx</code></td><td>Datasets: In use / Candidates, filters, <i>Add datasets</i> dialog, inspect drawer, admin sync / verify / upload / remove.</td></tr>
-    <tr><td><code>pages/Suites.jsx</code> · <code>SuiteEditor.jsx</code></td><td>Suite list · create / edit a suite with YAML preview.</td></tr>
+    <tr><td><code>pages/Suites.jsx</code> · <code>SuiteEditor.jsx</code></td><td>Suite list · create / edit a suite with YAML preview (read-only when <code>canEdit</code> is false). Both copy through <code>components/CopySuiteModal.jsx</code> (free-name suggestion, name check, unsaved-contents choice).</td></tr>
     <tr><td><code>pages/NewEvaluation.jsx</code></td><td>Create an evaluation: model, suite, documents, options, checkpoint.</td></tr>
-    <tr><td><code>pages/Evaluations.jsx</code></td><td>Evaluation list (live) and <code>EvalActions</code> (start, resume, cancel, rerun, delete).</td></tr>
+    <tr><td><code>pages/Evaluations.jsx</code></td><td>Evaluation list (live) and <code>EvalActions</code> (start, stop, force stop, resume, run again, copy).</td></tr>
+    <tr><td><code>components/RunSlots.jsx</code></td><td>Run slots panel (<code>useSlots</code>, <code>RunSlots</code>, <code>RunSlotsButton</code>) from <code>GET /evaluations/slots</code>: stop / force stop / force delete / unqueue. On Evaluations, the Progress tab (queued) and System.</td></tr>
+    <tr><td><code>pages/RunQueue.jsx</code></td><td>Run queue: running evaluations (slots) and the waiting ones; administrators set the number of parallel runs, pause, reorder.</td></tr>
+    <tr><td><code>pages/Trash.jsx</code></td><td>Trash: deleted items with restore and (administrators) delete permanently.</td></tr>
+    <tr><td><code>pages/Users.jsx</code></td><td>Users (administrators): roles, permissions, registration approval (approve / deny with a reason), delete.</td></tr>
+    <tr><td><code>pages/Settings.jsx</code></td><td>Settings (administrators): the analysis LLM.</td></tr>
+    <tr><td><code>pages/DatasetDrawer.jsx</code></td><td>Dataset drawer: background, samples per subject, generation settings of the task, models evaluated on it (history links).</td></tr>
+    <tr><td><code>pages/ReferenceStandings.jsx</code></td><td>Reference → Compare with mine: one evaluation among all published models, per benchmark and on average, with filters.</td></tr>
+    <tr><td><code>components/DeleteConfirm.jsx</code></td><td>Delete with a dependency check: asks <code>/trash/dependencies</code>, lists what blocks (OK disabled) and what is affected.</td></tr>
+    <tr><td><code>components/AnswerHighlight.jsx</code></td><td>Samples: marks where the extracted answer and the target occur in the model output.</td></tr>
+    <tr><td><code>components/EvaluationReportPanel.jsx</code></td><td>The evaluation's Analysis report tab (internal analysis, optional teacher LLM, history).</td></tr>
+    <tr><td><code>components/TrainingReportPanel.jsx</code></td><td>Training report on Model progress.</td></tr>
+    <tr><td><code>components/ReferenceUpdates.jsx</code></td><td>Reference → Sources: automatic updates card (settings, Run now, change log).</td></tr>
+    <tr><td><code>components/ReferenceModelDrawer.jsx</code></td><td>One published model: facts, dossier, similar models, scores per source.</td></tr>
+    <tr><td><code>components/ReferenceExtras.jsx</code></td><td>Similar reference models with a head-to-head on shared benchmarks.</td></tr>
+    <tr><td><code>components/ModelDossier.jsx</code></td><td>Sourced facts of a model dossier (quote tooltips, source links).</td></tr>
+    <tr><td><code>components/CopyDialog.jsx</code></td><td>Copy dialog for suites and model profiles (free name suggested).</td></tr>
+    <tr><td><code>components/CopyEvaluationDialog.jsx</code></td><td>Copy dialog for an evaluation (name, model, checkpoint, notes, start).</td></tr>
     <tr><td><code>pages/EvaluationDetail.jsx</code></td><td>One evaluation: header (rename, <code>CheckpointTag</code>, notes, watch, reimport, delete) and the tabs.</td></tr>
     <tr><td><code>pages/evaluation/ProgressTab.jsx</code> · <code>ResultsTab.jsx</code> · <code>SamplesTab.jsx</code> · <code>BreakdownTab.jsx</code> · <code>PerformanceTab.jsx</code> · <code>LogTab.jsx</code></td><td>Live task progress · scores with intervals · per-document samples · per-category breakdown and distributions · latency / tokens / duration · run log (tail + live lines).</td></tr>
     <tr><td><code>pages/ImportJobs.jsx</code></td><td>Admin: list and import evalkit job folders.</td></tr>
@@ -910,9 +1039,9 @@ npm --prefix server start        # API + client/dist + /docs on :4000</code></pr
       <code>prepareConfigs(ev, {dryRun: true})</code> validates without writing (on error the evaluation is deleted → 400); <code>emitEvaluation(id, 'evaluation:update')</code>;
       with <code>start</code> → <code>startEvaluation(id)</code>. Answers 201.</li>
     <li><strong>Runner</strong><code>startEvaluation</code> validates again (dry run) and queues (<code>queued: true</code>) when the <code>active</code> map already holds <code>maxConcurrentRuns</code> runs, else <code>launch()</code>: <code>prepareConfigs</code> writes / reuses the YAML,
-      <code>buildArgs</code>, <code>spawn(config.python, args, {cwd: eval_project})</code> running <code>python -u -B server/python/run_evalkit.py &lt;project&gt; run …</code>.</li>
+      <code>buildArgs</code>, <code>spawn(config.python, args, {cwd: eval_project})</code> running <code>python -u -B server/python/run_evalkit.py &lt;project&gt; run …</code>, detached, output in <code>runtime/logs/&lt;id&gt;.log</code> (Windows: the bridge hands <code>main.py</code> to a hidden console process; pid in <code>&lt;log&gt;.pid</code>, exit code in <code>&lt;log&gt;.exit</code>).</li>
     <li><strong>main.py</strong>evalkit logs <code>EVALKIT_PROGRESS {…}</code> lines and tqdm bars; writes <code>result.json</code> / <code>samples.jsonl</code> per task into the job folder.</li>
-    <li><strong>Progress</strong><code>lineSplitter</code> → <code>handleLine</code> (log file + <code>evaluation:log</code> to <code>eval:&lt;id&gt;</code>) → <code>parseProgressLine</code> → <code>handleEvent</code>
+    <li><strong>Progress</strong>the log file is followed (<code>logTail</code>) → <code>lineSplitter</code> → <code>handleLine</code> (<code>evaluation:log</code> to <code>eval:&lt;id&gt;</code>) → <code>parseProgressLine</code> → <code>handleEvent</code>
       updates <code>state.progress</code>; <code>scheduleSave</code> persists it and emits <code>evaluation:update</code>. A final <code>task_done</code> calls <code>queueImport</code>
       (chained per evaluation) → <code>importJobResults</code> with the <code>syntheticManifest</code> → <code>evaluation:results</code>.</li>
     <li><strong>Socket.IO → UI</strong><code>emitEvaluation</code> sends to <code>users</code> (public) or <code>user:&lt;owner&gt;</code> (private). <code>EvaluationDetail.jsx</code> joins the log room with
@@ -973,11 +1102,26 @@ npm --prefix server start        # API + client/dist + /docs on :4000</code></pr
   </table></div>
   <p><code>progressParser.js</code>: <code>parseProgressLine()</code> extracts these events; <code>parseTqdm()</code> reads lm-eval's request bars (label, done/total, ETA) for
     within-task progress; <code>parseErrorLine()</code> picks up <code>error: …</code> lines. <code>lineSplitter()</code> splits on <code>\n</code>, <code>\r\n</code> <i>and</i> bare <code>\r</code>, which tqdm uses to redraw.</p>
+  <p><b>Stages within a task.</b> evalkit sends no events between <code>task_start</code> and <code>task_done</code>, so <code>runner.js</code> (<code>trackStage</code>) infers the stage from lm-eval's lines and bars:
+    <code>load</code> (set by <code>task_start</code>) → <code>prompts</code> ("Building contexts for …") → <code>requests</code> ("Running … requests"; type kept in <code>requestKind</code>) →
+    <code>scoring</code> (the request bar reaches its total, or "Requests remaining: 0" when all is cached) → <code>sandbox</code> (the <code>awaiting_sandbox</code> <code>task_done</code>, or "executing N programs … in the sandbox").
+    "Cached requests: X, Requests remaining: Y" sets <code>cached</code> / <code>toRequest</code>. <code>setStage()</code> closes the previous stage and appends <code>{stage, startedAt}</code> to <code>progress.current.stages</code>;
+    the final <code>task_done</code> / <code>task_failed</code> copies the closed list to <code>progress.tasks[i].stages</code>. A stage change emits <code>evaluation:update</code> at once. <code>nDone</code> is not evalkit's <code>n_done</code> (which counts <code>awaiting_sandbox</code> as done):
+    <code>countFinished()</code> counts <code>done</code> tasks plus <code>awaiting_sandbox</code> tasks that are no longer current (code execution disabled, so unscored in this run).
+    <code>ProgressTab.jsx</code> computes elapsed time, the remaining estimate (time per document since the first task started × documents left, shown after 15 s) and the estimated finish.</p>
 
   <h3 id="yaml">Generated YAML</h3>
   <p><code>ensureYaml(kind, name, data, projectFile, { dryRun })</code> in <code>yamlFiles.js</code>:</p>
   <ol class="steps">
-    <li><strong>Clean</strong>The profile or suite becomes evalkit's YAML structure (<code>evalkitSchema.js</code>).</li>
+    <li><strong>Clean</strong>The profile or suite becomes evalkit's YAML structure (<code>evalkitSchema.js</code>). Dashboard-only keys
+      (<code>DASHBOARD_MODEL_KEYS</code>: <code>tokenizer_path</code>) are stored with the profile but never written, because evalkit rejects unknown keys.</li>
+    <li><strong>Tokenizer</strong><code>modelYamlFor()</code> resolves <code>tokenizer_path</code> (<code>services/tokenizers.js</code>): the profile's
+      <code>tokenizer</code> name, or else the vLLM <code>served_model_name</code>, is matched in that folder with evalkit's rules (exact <code>org/repo</code>,
+      without a quantization suffix, then the repo name ignoring case) and the YAML gets <code>tokenizer: &lt;folder found&gt;</code>. Explicit folders and
+      <code>${...}</code> paths are kept; hf profiles without a name keep the tokenizer next to their weights. A relative path is resolved from the parent of
+      <code>EVAL_PROJECT</code> (<code>eval_project\data\tokenizers</code> → <code>D:/cosmos/eval_project/data/tokenizers</code>, in Docker
+      <code>/workspace/eval_project/data/tokenizers</code>). A name not found, or a vLLM completions profile without its tokenizer, stops the run with a
+      clear error. <code>tokenizer_path</code> does not make a project profile <i>modified</i>; the project import keeps it (new imports get the default).</li>
     <li><strong>Project file identical?</strong>If the source is a project file and the data deep-equals it, that file is used as is.</li>
     <li><strong>Content address</strong>Otherwise the target is <code>runtime/configs/&lt;kind&gt;/&lt;name&gt;__&lt;sha12&gt;.yaml</code>: reused if it exists ("identical file exists"), written if not.</li>
     <li><strong>dryRun</strong>Only validates and computes the path. Used when an evaluation is created, so nothing is written before Start.</li>
@@ -1016,12 +1160,19 @@ npm --prefix server start        # API + client/dist + /docs on :4000</code></pr
   <div class="table-wrap"><table>
     <tr><th>Operation</th><th>Behaviour</th></tr>
     <tr><td>Start</td><td><code>startEvaluation</code>: validate (<code>prepareConfigs</code> with <code>dryRun</code>); if no slot is free, <code>queued = true</code> and status stays pending; else <code>launch</code>.</td></tr>
-    <tr><td>Live lines</td><td><code>handleLine</code> appends to <code>runtime/logs/&lt;id&gt;.log</code> and batches lines to room <code>eval:&lt;id&gt;</code>; progress events go through <code>handleEvent</code>; tqdm updates the current task's request progress; error lines and tracebacks are remembered for the final message.</td></tr>
+    <tr><td>Live lines</td><td><code>main.py</code> writes to <code>runtime/logs/&lt;id&gt;.log</code> (started detached); the server follows the file (<code>logTail</code>, <code>runLog.offset</code>) and <code>handleLine</code> batches lines to room <code>eval:&lt;id&gt;</code>; progress events go through <code>handleEvent</code>; tqdm updates the current task's request progress; error lines and tracebacks are remembered for the final message.</td></tr>
     <tr><td>Finish</td><td><code>finish()</code> waits for queued imports, imports the whole job, sets <i>completed</i> (exit 0, job not failed) or <i>error</i> (cancel / exit code / last error), then <code>pump()</code> starts the next queued evaluation.</td></tr>
     <tr><td>Cancel</td><td>Running: <code>cancelRequested</code>, kill the process tree (<code>taskkill /T /F</code>); <code>finish()</code> marks "cancelled by the user". Queued: clear <code>queued</code>.</td></tr>
     <tr><td>Resume</td><td><code>main.py run --resume &lt;jobId&gt;</code> on the same job; evalkit skips finished tasks (<code>task_skip</code>) and reuses cached requests; <code>attempts</code> + 1.</td></tr>
-    <tr><td>Run again</td><td>A new evaluation with the same model, suite and options.</td></tr>
-    <tr><td>Recovery</td><td><code>recover()</code> at startup, for evaluations still <i>running</i>: job running and pid alive → followed; job finished → <i>completed</i>; otherwise → <i>error</i> "use Resume to continue".</td></tr>
+    <tr><td>Force stop</td><td><code>forceStopEvaluation</code>: release the slot first (<code>state.released</code>, <code>active.delete</code>), kill the process tree, destroy the pipes, mark running tasks failed,
+      save <i>error</i> "force-stopped by &lt;user&gt;", emit, <code>pump()</code>. Works without a run state too (kills the stored pid if alive). Everything the old process still sends
+      (<code>handleLine</code>, <code>scheduleSave</code>, <code>queueImport</code>, the late <code>finish()</code>) is ignored once released. <code>DELETE /:id?force=1</code> uses it.</td></tr>
+    <tr><td>Run again</td><td><i>Error</i> only, in place: dry-run validation, <code>resetForRerun</code> (delete TaskResult / EntryResult / Sample, clear job, summary, progress, exclusions,
+      <code>resumeRequested</code>), then <code>startEvaluation</code> on a new job. A completed evaluation answers 409 (copy it instead).</td></tr>
+    <tr><td>Copy</td><td><code>POST /:id/duplicate</code>: a new evaluation owned by the caller, same suite and options, optional other model; the checkpoint is copied only for the same model.</td></tr>
+    <tr><td>Run slots</td><td>The <code>active</code> map is the slot set; <code>pump()</code> starts queued evaluations by <code>queuedAt</code> while <code>active.size &lt; maxConcurrent</code> and the queue is not paused (<code>services/runSettings.js</code>, Run queue page).
+      <code>runSlots()</code> feeds <code>GET /api/evaluations/slots</code>.</td></tr>
+    <tr><td>Recovery</td><td><code>recover()</code> at startup (and <code>POST /:id/check</code> for one evaluation), for evaluations still <i>running</i>: pid alive and the run bridge → <code>reattach()</code> (slot taken again, log read from <code>runLog.offset</code>); otherwise <code>settleEnded()</code> from the log and <code>job.json</code>: <i>completed</i>, or <i>error</i> with finished tasks kept. See <a href="#internals-runs">Runs survive server restarts</a>.</td></tr>
     <tr><td>Follow</td><td><code>watchTick</code> every 20 s for <code>watch: true</code> evaluations: reads <code>job.json</code> only if its mtime changed <i>and</i> it has been quiet for 5 s; updates progress and imports newly finished tasks.</td></tr>
   </table></div>
 
@@ -1084,7 +1235,7 @@ npm --prefix server start        # API + client/dist + /docs on :4000</code></pr
   <div class="table-wrap"><table>
     <tr><th>Model (collection)</th><th>Key fields</th></tr>
     <tr><td>ModelProfile <span class="muted">(modelprofiles)</span></td><td><code>category</code> own | reference, <code>reference</code> (family, size, kind of reference models), <code>name</code> (unique per category), <code>description</code>, <code>config</code> (evalkit keys), <code>source</code> project/dashboard, <code>projectFile</code>, <code>modified</code>, <code>tags</code></td></tr>
-    <tr><td>User <span class="muted">(users)</span> · Session <span class="muted">(sessions)</span></td><td><code>username</code> (unique, lowercase), <code>displayName</code>, <code>passwordHash</code>, <code>role</code> admin | user, <code>lastLoginAt</code> · <code>tokenHash</code>, <code>user</code>, <code>expiresAt</code> (TTL), <code>userAgent</code>. See <a href="#accounts">Accounts</a>.</td></tr>
+    <tr><td>User <span class="muted">(users)</span> · Session <span class="muted">(sessions)</span></td><td><code>username</code> (unique, lowercase), <code>displayName</code>, <code>passwordHash</code>, <code>role</code> admin | user, <code>permissions</code> {run, operate, analysis, configure}, <code>provider</code> + <code>externalId</code> (external sign-in), <code>approval</code> pending | approved | denied (missing = approved) with <code>approvalBy</code>, <code>approvalAt</code>, <code>approvalNote</code>, <code>deletedExternalId</code>, <code>lastLoginAt</code> · <code>tokenHash</code>, <code>user</code>, <code>expiresAt</code> (TTL), <code>userAgent</code>. See <a href="#accounts">Accounts</a>.</td></tr>
     <tr><td>Dataset <span class="muted">(datasets)</span></td><td><code>name</code>, <code>kind</code>, <code>status</code>, <code>requestTypes</code>, <code>nDocs</code>, <code>nSubtasks</code>, <code>subtasks</code>, <code>family</code>, <code>datasetPath</code>, <code>license</code>, <code>topLevel</code>, <code>inSuites</code>, <code>description</code>, <code>source</code> (catalog / json:&lt;file&gt; / upload), <code>inspected</code>, <code>verified</code>, <code>detail</code>, <code>unavailableSubtasks</code>;
       inventory: <code>inventory</code> active | pending (default pending, indexed), <code>inventoryReason</code> suite | manual | null, <code>activatedBy</code>, <code>activatedAt</code>. See <a href="#dataset-inventory">Dataset inventory</a>.</td></tr>
     <tr><td>Suite <span class="muted">(suites)</span></td><td><code>category</code> own | reference (= a reference source), <code>reference</code> (title, url, notes, benchmark specs), <code>name</code>, <code>description</code>, <code>priority</code>, <code>defaults</code>, <code>tasks[{name, num_fewshot, gen_kwargs, limit}]</code>, <code>exclude</code>, <code>source</code>, <code>modified</code></td></tr>
@@ -1093,10 +1244,10 @@ npm --prefix server start        # API + client/dist + /docs on :4000</code></pr
     <tr><td>TaskResult <span class="muted">(taskresults)</span></td><td><code>evaluation</code>, <code>task</code>, <code>entry</code>, <code>rows</code> (metric × filter), <code>primary</code>, <code>stats</code></td></tr>
     <tr><td>EntryResult <span class="muted">(entryresults)</span></td><td><code>evaluation</code>, <code>entry</code>, <code>headline</code>, <code>metrics</code>, <code>complete</code></td></tr>
     <tr><td>Sample <span class="muted">(samples)</span></td><td><code>evaluation</code>, <code>task</code>, <code>docId</code>, <code>score</code>, <code>metrics</code>, <code>prompt</code>, <code>gold</code>, <code>outputs</code>, <code>extracted</code>, <code>options</code>, <code>tokens</code>, <code>latency</code>, <code>docMeta</code></td></tr>
-    <tr><td>Setting <span class="muted">(settings)</span></td><td><code>key</code> (unique), <code>value</code> (Mixed), <code>updatedBy</code>. Today one key: <code>analysisLlm</code> (the <a href="#analysis-llm">analysis LLM</a> config, never a key).</td></tr>
-    <tr><td>Insight <span class="muted">(insights)</span></td><td><code>scope</code> model | benchmark, <code>key</code> (model or benchmark name), <code>suite</code>, <code>language</code>, <code>text</code> (Markdown), <code>provider</code>, <code>model</code>, <code>usage</code>, <code>evaluationIds[]</code> (the evaluations it was based on), <code>user</code>; index <code>{scope, key, createdAt: -1}</code>.</td></tr>
+    <tr><td>Setting <span class="muted">(settings)</span></td><td><code>key</code> (unique), <code>value</code> (Mixed), <code>updatedBy</code>. Keys: <code>analysisLlm</code> (the <a href="#analysis-llm">analysis LLM</a> config, never a key), <code>runQueue</code> {maxConcurrent, paused}, <code>registration</code> {requireApproval}, <code>referenceUpdates</code> (schedule and sources), <code>referenceUpdateLog</code> (last 50 runs).</td></tr>
+    <tr><td>Insight <span class="muted">(insights)</span></td><td><code>scope</code> model | benchmark | training-report | evaluation-report, <code>key</code> (model, benchmark or evaluation id), <code>suite</code>, <code>language</code>, <code>text</code> (Markdown), <code>provider</code>, <code>model</code>, <code>usage</code>, <code>evaluationIds[]</code> (the evaluations it was based on), <code>user</code>; index <code>{scope, key, createdAt: -1}</code>.</td></tr>
   </table></div>
-  <p>Deleting an evaluation deletes its TaskResult, EntryResult and Sample documents, not its job folder.</p>
+  <p><b>Soft delete:</b> Evaluation, ModelProfile, Suite, Dataset, User, TaskResult, EntryResult and Sample also have <code>deletedAt</code>, <code>deletedBy</code> and <code>deletedNote</code> (<code>models/softDelete.js</code>). Deleting an evaluation moves it, with its results, to the Trash. Only <b>Delete permanently</b> in the Trash removes the documents. The job folder is never deleted. See <a href="#internals-trash">Soft delete and the Trash</a>. <code>Dataset.genKwargs</code> holds the dataset's own generation settings.</p>
 
   <!-- ============================================================ -->
   <h2 id="statistics">Statistics</h2>
@@ -1118,7 +1269,8 @@ npm --prefix server start        # API + client/dist + /docs on :4000</code></pr
   <!-- ============================================================ -->
   <h2 id="accounts">Accounts &amp; access control</h2>
   <div class="grid c2">
-    <div class="card"><h4>Accounts</h4><p><code>User</code>: username, display name, scrypt <code>passwordHash</code>, role <code>admin|user</code>. The first account is admin
+    <div class="card"><h4>Accounts</h4><p><code>User</code>: username, display name, email, <code>source</code> <code>local|external</code>, scrypt <code>passwordHash</code> (local),
+      <code>provider</code> + <code>externalId</code> (issuer + <code>sub</code>, unique; external), role <code>admin|user</code>. The first account is admin
       and adopts records without an owner (project profiles stay shared). Failed sign-ins are throttled per username and address.</p></div>
     <div class="card"><h4>Sessions</h4><p>Random 32-byte token in the httpOnly, SameSite=Lax cookie <code>evd_session</code>; MongoDB stores only its SHA-256
       (<code>Session</code>, TTL index, 30 days). No CORS headers: same-origin only.</p></div>
@@ -1127,22 +1279,587 @@ npm --prefix server start        # API + client/dist + /docs on :4000</code></pr
     <tr><th>Rule (<code>services/access.js</code>)</th><th>Meaning</th></tr>
     <tr><td><code>modelFilter</code> / <code>evaluationFilter</code></td><td>public, or owned by the user. Every list, detail, result, sample, log, export and analysis query goes through them.</td></tr>
     <tr><td><code>visibleEvaluation</code> / <code>visibleModel</code></td><td>load or answer <b>404</b> (hidden items are not revealed by a 403).</td></tr>
-    <tr><td><code>managedEvaluation</code></td><td>start / stop / resume / rename / delete: owner, or admin for public evaluations.</td></tr>
-    <tr><td><code>editableModel</code> / <code>canEditSuite</code></td><td>owner; shared (ownerless) items: admin.</td></tr>
-    <tr><td><code>requireAdmin</code></td><td>dataset sync / upload / edit / delete, <code>datasets/inventory/refresh</code>, <code>jobs</code>, <code>jobs/import</code>, <code>system/warmup</code>, project imports,
-      reference imports / uploads / edits, <code>PUT /analysis/llm</code>, <code>POST /analysis/llm/test</code>. Checked inside the handler: <code>POST /datasets/inventory</code> with <code>action: 'remove'</code>.</td></tr>
+    <tr><td><code>managedEvaluation</code></td><td>rename / delete / exclude / restore / reimport / watch / <code>DELETE ?force=1</code>: owner, or admin for public evaluations.</td></tr>
+    <tr><td><code>operatedEvaluation</code></td><td>start / resume / rerun / cancel (stop, unqueue) / force-stop: as <code>managedEvaluation</code>, plus users with <code>operate</code> for public evaluations.
+      Start / resume / rerun also need <code>run</code> (<code>startable</code>).</td></tr>
+    <tr><td><code>editableModel</code> / <code>canEditSuite</code></td><td>the <code>configure</code> permission (a private model only by its owner).</td></tr>
+    <tr><td><code>permissionsOf</code> / <code>can</code></td><td>effective permissions <code>{run, operate, analysis, configure}</code>: all for admins; else <code>User.permissions</code>, a missing key = <code>DEFAULT_PERMISSIONS</code>
+      (run and analysis on). <code>publicUser()</code> returns them (<code>/auth/me</code>, <code>/users</code>). The user is read on every request, so changes apply at once.</td></tr>
+    <tr><td><code>requirePermission(p)</code></td><td>403 <code>{error, permission}</code>. <code>run</code>: <code>POST /evaluations</code>, <code>/:id/duplicate</code>. <code>analysis</code>: <code>/analysis/leaderboard | compare | history |
+      progress* | benchmark(s) | report | ai | training-report</code> (not <code>overview</code>, <code>breakdown*</code>, <code>distribution</code>, <code>reference(s)</code>, used by the Overview page and an
+      evaluation's own tabs). <code>configure</code>: model and suite create / update / duplicate / reset / delete.</td></tr>
+    <tr><td><code>requireAdmin</code></td><td>every dataset write (<code>inventory</code>, <code>inspect</code>, sync, upload, edit, delete, <code>inventory/refresh</code>), <code>GET /api/system</code>,
+      <code>system/warmup</code>, <code>/api/users</code>, <code>jobs</code>, <code>jobs/import</code>, project imports of models and suites, reference imports / uploads / edits,
+      <code>PUT /analysis/llm</code>, <code>POST /analysis/llm/test</code>. <code>POST /models/:id/check</code> stays open.</td></tr>
   </table></div>
   <p>Evaluations copy <code>owner</code> (creator) and <code>visibility</code> (from the model). Changing a model's visibility runs
     <code>syncEvaluationVisibility</code> and clears the socket access cache.</p>
   <div class="ep-group"><h4>Auth endpoints</h4>
     <div class="ep"><span class="m get">GET</span><code>/api/auth/me</code><span class="d">current user (or null), password rules</span></div>
-    <div class="ep"><span class="m post">POST</span><code>/api/auth/signup</code> · <code>/login</code> · <code>/logout</code> · <code>/password</code></div>
+    <div class="ep"><span class="m post">POST</span><code>/api/auth/signup</code> · <code>/login</code> · <code>/logout</code> · <code>/password</code><span class="d">logout returns <code>logoutUrl</code> (service end-session) for external accounts</span></div>
+    <div class="ep"><span class="m get">GET</span><code>/api/auth/oidc/start?next=&amp;signup=1</code> · <code>/api/auth/oidc/callback</code><span class="d">external sign-in</span></div>
   </div>
+  <div class="ep-group"><h4>Users (administrators, <code>routes/users.js</code>)</h4>
+    <div class="ep"><span class="m get">GET</span><code>/api/users</code><span class="d">accounts with source, provider and counts of evaluations / models / suites / live sessions</span></div>
+    <div class="ep"><span class="m put">PUT</span><code>/api/users/:id/role</code><span class="d"><code>{role}</code>; not your own; at least one admin stays</span></div>
+    <div class="ep"><span class="m put">PUT</span><code>/api/users/:id/permissions</code><span class="d"><code>{run?, operate?, analysis?, configure?}</code> booleans; 400 unknown key / non-boolean, 409 for admins.
+      Both PUTs send <code>auth:changed</code> (the new <code>publicUser</code>) to <code>user:&lt;id&gt;</code>; <code>auth.jsx</code> merges it, so menus and buttons change at once</span></div>
+    <div class="ep"><span class="m get">GET</span><code>/api/users/registration</code><span class="d"><code>{requireApproval, pending}</code>; <code>PUT</code> with <code>{requireApproval}</code> changes it</span></div>
+    <div class="ep"><span class="m put">PUT</span><code>/api/users/:id/approval</code><span class="d"><code>{decision: approve|deny, note?}</code>; deny ends the sessions (<a href="#internals-approval">details</a>)</span></div>
+    <div class="ep"><span class="m del">DELETE</span><code>/api/users/:id</code><span class="d">not yourself or the last admin; transfers evaluations, models, suites to you; ends sessions and sockets</span></div>
+  </div>
+  <h3 id="oidc">External sign-in (OpenID Connect)</h3>
+  <p><code>services/oidc.js</code>: authorization-code flow with PKCE (S256); <code>state</code> bound to the httpOnly cookie <code>evd_oidc</code> (path <code>/api/auth/oidc</code>, 10 min)
+    and a <code>nonce</code>. Discovery and JWKS cached 10 min; the ID token's signature is verified with the JWKS (RS/PS 256-512, ES256/384) and <code>iss</code>,
+    <code>aud</code>/<code>azp</code>, <code>exp</code>, <code>iat</code>, <code>nonce</code> are checked. <code>auth.externalUser()</code> finds the account by (issuer, <code>sub</code>) or creates it
+    (role user; admin if first) with a free username: an external account is never matched to a local one by name. <code>safeNext()</code> allows only same-site
+    paths. Sign-up sends <code>prompt=create</code> (or uses <code>OIDC_SIGNUP_URL</code>). Errors return to <code>/login?error=…</code>.</p>
+  <p><b>Virtual account service</b> (<code>services/mockIdp.js</code>, <code>OIDC_MOCK=true</code>): a small OpenID Connect provider at <code>/mock-idp</code> (discovery, JWKS,
+    authorize with sign-in and registration pages, token with PKCE, userinfo, end-session). Client id <code>eval-dashboard</code>; accounts in the separate collection
+    <code>mock_idp_accounts</code>; key, codes, tokens and sessions in memory. Testing only: any redirect URI ending in <code>/api/auth/oidc/callback</code> is accepted.
+    Connecting the real service: set <code>OIDC_ISSUER</code>, <code>OIDC_CLIENT_ID</code>, <code>OIDC_CLIENT_SECRET</code> (and <code>OIDC_MOCK=false</code>); step by step, with the code changes for non-standard services, in <a href="#oidc-connect">Connecting the real account service</a>.</p>
   <p><b>Live updates:</b> the Socket.IO handshake authenticates with the cookie; sockets join <code>users</code> and <code>user:&lt;id&gt;</code>.
     <code>emitEvaluation(id, …)</code> sends to <code>users</code> for public evaluations and to <code>user:&lt;owner&gt;</code> for private ones;
     <code>eval:&lt;id&gt;</code> log rooms are joined only with view access. <b>Client:</b> <code>auth.jsx</code> (provider, sign-in page, password dialog);
     <code>api.js</code> raises <code>auth:expired</code> on 401; the socket connects only while signed in; responses carry <code>canEdit</code> /
-    <code>canManage</code> / <code>mine</code> / <code>ownerName</code>.</p>
+    <code>canManage</code> / <code>canOperate</code> / <code>canRun</code> / <code>mine</code> / <code>ownerName</code>. <code>can(p)</code> in <code>useAuth()</code>; <code>App.jsx</code>
+    <code>NeedsPermission</code> wraps New evaluation (<code>run</code>) and the Analyze pages (<code>analysis</code>); menu items with <code>perm</code> are hidden;
+    <code>pages/Users.jsx</code> has the permission checkboxes.</p>
+
+  <h2 id="oidc-connect">Connecting the real account service (offline network)</h2>
+  <p>This section is for the developer who replaces the virtual account service with the organization's real one, on a network without internet access. It goes through the sign-in code one piece at a time: what each piece sends and receives, which <code>.env</code> setting controls it, and how to change the code where the real service differs from standard OpenID Connect. Each code change names its file and function; line numbers are those of the version in which this section was written, so if they have moved, search for the quoted code.</p>
+  <p>Every code change in this section was applied to a copy of the dashboard and tested end to end (2026-12-21): against the virtual service with non-standard claim names, groups and a registration endpoint, without discovery and ID tokens, and with a stand-in for Keycloak's admin API. The scripts were run on a test database.</p>
+  <p>A standard OpenID Connect service (Keycloak, Microsoft Entra ID / AD FS, Okta, Authentik, Gluu and others) needs only steps 1 to 4 and 9 to 10. The code changes in steps 5 to 8 are for services that need extra parameters, send user information under other names, or should control who may enter.</p>
+  <p>The examples use these values; replace them with yours:</p>
+  <div class="table-wrap"><table>
+    <tr><th></th><th>Example</th></tr>
+    <tr><td>Dashboard address (what people open in the browser)</td><td><code>http://evaldash.lab.local:4000</code></td></tr>
+    <tr><td>Account service: Keycloak, realm <code>lab</code> (issuer URL)</td><td><code>https://sso.lab.local/realms/lab</code></td></tr>
+    <tr><td>Address of the account service on the network</td><td><code>10.0.0.20</code></td></tr>
+    <tr><td>Client id / secret registered for the dashboard</td><td><code>eval-dashboard</code> / <code>Zq9…</code></td></tr>
+    <tr><td>Certificate authority of the service's HTTPS certificate</td><td><code>D:\certs\lab-root-ca.pem</code></td></tr>
+  </table></div>
+  <p>Keycloak is used because it is the most common self-hosted service. Other products have the same settings under other names in their admin console.</p>
+  <h3 id="oidc-flow">How sign-in works, and where each step is in the code</h3>
+  <div class="table-wrap"><table>
+    <tr><th>#</th><th>What happens</th><th>Code</th><th>Settings</th></tr>
+    <tr><td>1</td><td>The sign-in page shows "Sign in with …" and "Create an account with …"</td><td><code>client/src/auth.jsx</code> <code>AuthPage</code> (line 98); data from <code>GET /api/auth/me</code> → <code>publicOidcInfo()</code> (<code>server/src/services/oidc.js:40</code>)</td><td><code>OIDC_NAME</code>, <code>OIDC_SIGNUP_URL</code></td></tr>
+    <tr><td>2</td><td>The browser opens <code>/api/auth/oidc/start</code>; the server reads the service's discovery document, creates <code>state</code>, <code>nonce</code> and the PKCE verifier, and redirects to the service</td><td><code>routes/auth.js:29</code> → <code>startUrl()</code> (<code>oidc.js:145</code>)</td><td><code>OIDC_ISSUER</code>, <code>OIDC_CLIENT_ID</code>, <code>OIDC_SCOPES</code>, <code>OIDC_REDIRECT_URI</code></td></tr>
+    <tr><td>3</td><td>The service shows its own sign-in or registration page, then sends the browser back to <code>/api/auth/oidc/callback?code=…&amp;state=…</code></td><td>the service</td><td>its client settings (step 2)</td></tr>
+    <tr><td>4</td><td>The server exchanges the code for tokens, verifies the ID token, reads user information if needed, and builds the identity <code>{provider, externalId, username, displayName, email}</code></td><td><code>routes/auth.js:39</code> → <code>finish()</code> (<code>oidc.js:162</code>)</td><td><code>OIDC_CLIENT_SECRET</code></td></tr>
+    <tr><td>5</td><td>The dashboard account is found by (issuer, <code>sub</code>) or created</td><td><code>externalUser()</code> (<code>server/src/services/auth.js:84</code>)</td><td>code only (step 7)</td></tr>
+    <tr><td>6</td><td>A session cookie is set and the browser returns to the page it started from</td><td><code>routes/auth.js:45-49</code></td><td></td></tr>
+    <tr><td>7</td><td>Sign-out: <code>POST /api/auth/logout</code> returns the service's end-session URL; the browser goes there and the service sends it back to <code>/login</code></td><td><code>routes/auth.js:76</code> → <code>endSessionUrl()</code> (<code>oidc.js:196</code>)</td><td></td></tr>
+  </table></div>
+  <p>Two kinds of connection are involved, and on an offline network both must work:</p>
+  <ul>
+    <li><b>Browser to service</b> (steps 2, 3, 7): each user's PC must resolve and reach <code>sso.lab.local</code>.</li>
+    <li><b>Dashboard server to service</b> (step 4: discovery, keys, token, user information): the machine (or Docker container) running the dashboard must resolve and reach the same name, and trust its certificate.</li>
+  </ul>
+  <h3 id="oidc-step1">Step 1. Collect what you need from the service administrator</h3>
+  <div class="table-wrap"><table>
+    <tr><th>Item</th><th>Example</th><th>Used in</th></tr>
+    <tr><td>Issuer URL</td><td><code>https://sso.lab.local/realms/lab</code></td><td><code>OIDC_ISSUER</code> (step 4)</td></tr>
+    <tr><td>Discovery document at <code>&lt;issuer&gt;/.well-known/openid-configuration</code>?</td><td>yes</td><td>if not: step 4b</td></tr>
+    <tr><td>Client id and secret for the dashboard</td><td><code>eval-dashboard</code> / <code>Zq9…</code></td><td><code>OIDC_CLIENT_ID</code>, <code>OIDC_CLIENT_SECRET</code></td></tr>
+    <tr><td>How the client authenticates at the token endpoint</td><td><code>client_secret_basic</code></td><td>automatic; step 5b if it fails</td></tr>
+    <tr><td>ID token signing algorithm</td><td><code>RS256</code></td><td>must be RS256/384/512, PS256/384/512, ES256 or ES384</td></tr>
+    <tr><td>Claim names: user id, login name, display name, email, groups</td><td><code>sub</code>, <code>preferred_username</code>, <code>name</code>, <code>email</code>, <code>groups</code></td><td>step 6</td></tr>
+    <tr><td>Can people register themselves? Where?</td><td>yes, on the sign-in page</td><td>step 7</td></tr>
+    <tr><td>Certificate authority of the HTTPS certificate</td><td>internal: <code>lab-root-ca.pem</code></td><td>step 3</td></tr>
+    <tr><td>Does the service support sign-out (end-session endpoint)?</td><td>yes</td><td>step 8</td></tr>
+  </table></div>
+  <p>The dashboard refuses ID tokens signed with <code>HS256</code> (a shared secret). Ask for RS256: in Keycloak, <b>Clients → eval-dashboard → Advanced → Fine grain OpenID Connect configuration → ID token signature algorithm</b>.</p>
+  <h3 id="oidc-step2">Step 2. Register the dashboard at the service</h3>
+  <p>Register the dashboard as an OpenID Connect client with these values:</p>
+  <div class="table-wrap"><table>
+    <tr><th>Setting</th><th>Value</th></tr>
+    <tr><td>Client type</td><td>OpenID Connect, confidential (with a client secret)</td></tr>
+    <tr><td>Grant / flow</td><td>Authorization code ("standard flow"); no implicit flow, no direct access grants</td></tr>
+    <tr><td>Redirect URI (exact)</td><td><code>http://evaldash.lab.local:4000/api/auth/oidc/callback</code></td></tr>
+    <tr><td>Post-logout redirect URI</td><td><code>http://evaldash.lab.local:4000/login</code></td></tr>
+    <tr><td>PKCE</td><td>S256 (the dashboard always sends it)</td></tr>
+    <tr><td>Scopes</td><td><code>openid profile email</code> (plus a groups scope if step 7 uses groups)</td></tr>
+  </table></div>
+  <p>In Keycloak:</p>
+  <ol>
+    <li><b>Clients → Create client</b>: Client type <i>OpenID Connect</i>, Client ID <code>eval-dashboard</code> → Next.</li>
+    <li><b>Client authentication</b> <i>On</i>; <b>Authentication flow</b>: only <i>Standard flow</i> → Next.</li>
+    <li><b>Valid redirect URIs</b> <code>http://evaldash.lab.local:4000/api/auth/oidc/callback</code>; <b>Valid post logout redirect URIs</b> <code>http://evaldash.lab.local:4000/login</code> → Save.</li>
+    <li><b>Credentials</b> tab: copy the <i>Client Secret</i>.</li>
+    <li><b>Advanced</b> tab → <i>Proof Key for Code Exchange Code Challenge Method</i> <code>S256</code>.</li>
+    <li>For self-registration (step 7): <b>Realm settings → Login → User registration</b> <i>On</i>.</li>
+  </ol>
+  <p>Register every address people use to open the dashboard. If some open <code>http://10.0.0.30:4000</code> and others <code>http://evaldash.lab.local:4000</code>, either register both redirect URIs or make everyone use one address (see <code>OIDC_REDIRECT_URI</code> in step 4).</p>
+  <h3 id="oidc-step3">Step 3. Make the service reachable from the dashboard server</h3>
+  <p>Test the connection with the dashboard's own Node.js. Run this on the dashboard machine, from the <code>eval_dashboard</code> folder. It uses the same network stack and certificate store as the server, unlike a browser or <code>curl</code>:</p>
+  <pre><code class="lang-ps">.\.tools\node\node.exe -e "fetch('https://sso.lab.local/realms/lab/.well-known/openid-configuration').then(r=&gt;r.json()).then(d=&gt;console.log('OK', d.issuer, d.authorization_endpoint)).catch(e=&gt;console.error('FAILED', e.cause?.code || e.message))"</code></pre>
+  <p><code>OK https://sso.lab.local/realms/lab https://sso.lab.local/realms/lab/protocol/openid-connect/auth</code> means the server side is ready. The usual failures:</p>
+  <div class="table-wrap"><table>
+    <tr><th>Output</th><th>Cause</th><th>Fix</th></tr>
+    <tr><td><code>FAILED ENOTFOUND</code></td><td>the name does not resolve (no DNS on the network)</td><td>add <code>10.0.0.20  sso.lab.local</code> to <code>C:\Windows\System32\drivers\etc\hosts</code> (Linux: <code>/etc/hosts</code>) on the dashboard machine <b>and on every user's PC</b>; Docker: <code>extra_hosts</code>, below</td></tr>
+    <tr><td><code>FAILED ECONNREFUSED</code> / <code>ETIMEDOUT</code></td><td>wrong port, the service is down, or a firewall</td><td>check the port; open it between the two machines</td></tr>
+    <tr><td><code>FAILED UNABLE_TO_VERIFY_LEAF_SIGNATURE</code>, <code>SELF_SIGNED_CERT_IN_CHAIN</code>, <code>UNABLE_TO_GET_ISSUER_CERT_LOCALLY</code></td><td>the HTTPS certificate is issued by an internal certificate authority that Node.js does not know</td><td>one of the three options below</td></tr>
+    <tr><td><code>FAILED ERR_TLS_CERT_ALTNAME_INVALID</code></td><td>the certificate is for another name</td><td>use the name the certificate was issued for (in <code>OIDC_ISSUER</code> and in the hosts file)</td></tr>
+  </table></div>
+  <p><b>Internal certificate authority.</b> Node.js does not use the Windows certificate store by default, so a certificate that browsers accept can still fail in the server. Choose one option:</p>
+  <ol>
+    <li><b><code>NODE_EXTRA_CA_CERTS</code></b> (no code change). Node.js reads it only when the process starts, so putting it in <code>.env</code> has <b>no effect</b>: <code>.env</code> is read later, by <code>config.js</code>. Set it in the script that starts the server.
+    <div class="code"><div class="label">scripts/start-services.ps1, section # 2. dashboard server, just before Start-Process -FilePath $node</div><pre><code class="lang-ps">$env:NODE_EXTRA_CA_CERTS = 'D:\certs\lab-root-ca.pem'   # + internal CA of the account service</code></pre></div>
+    <div class="code"><div class="label">scripts/start.sh (Linux), before exec node src/index.js</div><pre><code class="lang-sh">export NODE_EXTRA_CA_CERTS=/opt/certs/lab-root-ca.pem   # + internal CA of the account service</code></pre></div>
+  </li>
+    <li><b><code>--use-system-ca</code></b>, if IT has already installed the CA in the Windows certificate store. Node.js 22.23 (in <code>.tools/node</code>) supports it.
+    <div class="code"><div class="label">scripts/start-services.ps1, the same Start-Process line</div><pre><code class="lang-ps">Start-Process -FilePath $node -ArgumentList '--use-system-ca','src/index.js' -WorkingDirectory (Join-Path $root 'server') -WindowStyle Hidden `</code></pre></div>
+  </li>
+    <li><b>In code, with a path in <code>.env</code></b> (works for every way of starting the server):
+    <div class="code"><div class="label">server/src/config.js, inside oidc: { … }</div><pre><code class="lang-js">    /** PEM file with the certificate authority (or authorities) of the account service's HTTPS certificate */
+    caFile: env('OIDC_CA_FILE', ''),</code></pre></div>
+    <div class="code"><div class="label">server/src/services/oidc.js, after the imports at the top</div><pre><code class="lang-js">import fs from 'node:fs';
+import tls from 'node:tls';
+
+// + trust the account service's internal certificate authority (added to Node's built-in list, not replacing it)
+if (config.oidc.caFile) {
+  const pems = fs.readFileSync(config.oidc.caFile, 'utf8').match(/-----BEGIN CERTIFICATE-----[\s\S]+?-----END CERTIFICATE-----/g) || [];
+  tls.setDefaultCACertificates([...tls.getCACertificates('default'), ...pems]);
+}</code></pre></div>
+    <p>Then add <code>OIDC_CA_FILE=D:\certs\lab-root-ca.pem</code> to <code>.env</code>. This applies to every HTTPS connection the server makes, including the analysis LLM.</p>
+  </li>
+  </ol>
+  <p><b>Docker.</b> <code>docker-compose.yml</code> passes all <code>OIDC_*</code> settings and <code>NODE_EXTRA_CA_CERTS</code> into the container. Put them in <code>.env.docker</code>. The container needs the name and the certificate file too:</p>
+  <div class="code"><div class="label">docker-compose.yml, service dashboard</div><pre><code class="lang-yaml">    extra_hosts:
+      - "host.docker.internal:host-gateway"
+      - "sso.lab.local:10.0.0.20"                  # + the account service (no DNS on the network)
+    volumes:
+      - ./certs/lab-root-ca.pem:/certs/lab-root-ca.pem:ro   # + its certificate authority</code></pre></div>
+  <p>and in <code>.env.docker</code>: <code>NODE_EXTRA_CA_CERTS=/certs/lab-root-ca.pem</code>.</p>
+  <p><b>Clocks.</b> ID tokens are accepted only within 120 seconds of their issue time (<code>iat</code>) and expiry time (<code>exp</code>) (<code>checkClaims()</code>, <code>oidc.js:116</code>). Machines without internet access often drift. Sync the dashboard machine and the service with the same time server on the network (Windows: <code>w32tm /config /manualpeerlist:10.0.0.1 /syncfromflags:manual /update</code> then <code>w32tm /resync</code>; Linux: <code>timedatectl</code> with chrony). Otherwise sign-in fails with "the ID token has expired" or "is issued in the future".</p>
+  <p><b>One name for everyone.</b> The server compares the <code>issuer</code> in the discovery document with <code>OIDC_ISSUER</code> (a trailing slash does not matter). The browser is sent to the <code>authorization_endpoint</code> from that document. So the service must publish the name that both the server and the browsers use. In Keycloak this comes from its <code>hostname</code> setting (<code>KC_HOSTNAME=sso.lab.local</code>). Do not point the server at an internal name such as <code>http://keycloak:8080</code> while browsers use <code>sso.lab.local</code>: the issuer would not match.</p>
+  <h3 id="oidc-step4">Step 4. Configure the service URLs</h3>
+  <h4 id="oidc-4a">4a. Services with a discovery document (standard)</h4>
+  <div class="code"><div class="label">.env (Docker: .env.docker)</div><pre><code class="lang-sh"># External account service
+OIDC_ISSUER=https://sso.lab.local/realms/lab
+OIDC_CLIENT_ID=eval-dashboard
+OIDC_CLIENT_SECRET=Zq9...
+OIDC_NAME=Lab account
+OIDC_SCOPES=openid profile email
+OIDC_REDIRECT_URI=http://evaldash.lab.local:4000/api/auth/oidc/callback
+OIDC_MOCK=false</code></pre></div>
+  <div class="table-wrap"><table>
+    <tr><th>Setting</th><th>Meaning</th></tr>
+    <tr><td><code>OIDC_ISSUER</code></td><td>the service's issuer URL; the server reads <code>&lt;issuer&gt;/.well-known/openid-configuration</code> (cached 10 min) to find every other URL. It is also stored with each external account (<code>User.provider</code>): <b>changing it later makes existing external accounts unreachable</b> (step 9)</td></tr>
+    <tr><td><code>OIDC_CLIENT_ID</code> / <code>OIDC_CLIENT_SECRET</code></td><td>from step 2</td></tr>
+    <tr><td><code>OIDC_NAME</code></td><td>the button text: "Sign in with Lab account"</td></tr>
+    <tr><td><code>OIDC_SCOPES</code></td><td>sent as <code>scope</code>; must contain <code>openid</code></td></tr>
+    <tr><td><code>OIDC_REDIRECT_URI</code></td><td>optional. Without it the server uses <code>&lt;address the browser used&gt;/api/auth/oidc/callback</code>. Set it when the dashboard is reached through several addresses or through a reverse proxy, so the value always matches the registered one</td></tr>
+    <tr><td><code>OIDC_SIGNUP_URL</code></td><td>optional, step 7b</td></tr>
+    <tr><td><code>OIDC_MOCK</code></td><td><code>false</code>: the virtual service at <code>/mock-idp</code> is switched off. While <code>OIDC_ISSUER</code> is set it is not used anyway, but it would still be served</td></tr>
+  </table></div>
+  <p><code>.env</code> is read at start: restart the server (<code>scripts\start-services.ps1</code> after stopping the old process, or <code>docker compose --env-file .env.docker up -d</code>). Then check:</p>
+  <pre><code class="lang-ps">curl.exe -s http://evaldash.lab.local:4000/api/auth/me
+# {"user":null,...,"external":{"enabled":true,"name":"Lab account","mock":false,"signupUrl":"/api/auth/oidc/start?signup=1"}}</code></pre>
+  <p><b>Reverse proxy on another machine</b> (for example nginx with HTTPS in front of port 4000). The server trusts <code>X-Forwarded-*</code> headers only from the same machine, so it would build <code>http://</code> URLs. Either set <code>OIDC_REDIRECT_URI</code>, or let it trust the proxy:</p>
+  <div class="code"><div class="label">server/src/app.js:35</div><pre><code class="lang-js">  app.set('trust proxy', ['loopback', '10.0.0.5']);   // CHANGED: + the reverse proxy's address</code></pre></div>
+  <h4 id="oidc-4b">4b. Services without a discovery document (plain OAuth 2.0, older products)</h4>
+  <p>When <code>&lt;issuer&gt;/.well-known/openid-configuration</code> does not exist, give the endpoints in <code>.env</code> and use them instead of discovery.</p>
+  <div class="code"><div class="label">.env</div><pre><code class="lang-sh">OIDC_ISSUER=https://auth.lab.local
+OIDC_AUTHORIZATION_URL=https://auth.lab.local/oauth/authorize
+OIDC_TOKEN_URL=https://auth.lab.local/oauth/token
+OIDC_USERINFO_URL=https://auth.lab.local/api/me
+# only if the service issues signed ID tokens:
+OIDC_JWKS_URL=https://auth.lab.local/oauth/jwks
+OIDC_END_SESSION_URL=https://auth.lab.local/logout
+# plain OAuth 2.0 services often reject the "openid" scope
+OIDC_SCOPES=profile email</code></pre></div>
+  <p><code>OIDC_ISSUER</code> stays required: it identifies the service in <code>User.provider</code>, and it is compared with the <code>iss</code> claim of ID tokens.</p>
+  <div class="code"><div class="label">server/src/config.js, inside oidc: { … }</div><pre><code class="lang-js">    /** endpoints of a service without a discovery document (empty: read &lt;issuer&gt;/.well-known/openid-configuration) */
+    endpoints: {
+      authorization_endpoint: env('OIDC_AUTHORIZATION_URL', ''),
+      token_endpoint: env('OIDC_TOKEN_URL', ''),
+      userinfo_endpoint: env('OIDC_USERINFO_URL', ''),
+      jwks_uri: env('OIDC_JWKS_URL', ''),
+      end_session_endpoint: env('OIDC_END_SESSION_URL', ''),
+    },</code></pre></div>
+  <div class="code"><div class="label">server/src/services/oidc.js, first lines of discover() (line 69)</div><pre><code class="lang-js">export async function discover(issuer) {
+  // + a service without a discovery document: the endpoints come from .env
+  const fixed = config.oidc.endpoints;
+  if (fixed.authorization_endpoint &amp;&amp; issuer === config.oidc.issuer) return { issuer, ...fixed };
+  const hit = discoveryCache.get(issuer);
+  // … unchanged …</code></pre></div>
+  <p>A plain OAuth 2.0 service sends no ID token, so the user is identified through the user-info URL instead.</p>
+  <div class="code"><div class="label">server/src/services/oidc.js, in finish(). Replace these three lines (180-182)</div><pre><code class="lang-js">  if (!tokens.id_token) throw new Error('the account service sent no ID token (is "openid" in OIDC_SCOPES?)');
+  const claims = await verifyJwt(tokens.id_token, doc.jwks_uri);
+  checkClaims(claims, { issuer: doc.issuer, clientId: s.clientId, nonce: p.nonce });</code></pre></div>
+  <p>with:</p>
+  <pre><code class="lang-js">  let claims;
+  if (tokens.id_token) {
+    claims = await verifyJwt(tokens.id_token, doc.jwks_uri);
+    checkClaims(claims, { issuer: doc.issuer, clientId: s.clientId, nonce: p.nonce });
+  } else {
+    // plain OAuth 2.0: the access token came straight from the token endpoint over the server's own connection,
+    // so the user-info answer identifies the person
+    if (!doc.userinfo_endpoint || !tokens.access_token) throw new Error('the account service sent neither an ID token nor an access token');
+    claims = await getJson(doc.userinfo_endpoint, { headers: { Authorization: `Bearer ${tokens.access_token}` } });
+    claims.sub ??= claims.id ?? claims.user_id ?? claims.uid;   // services that name the user id differently
+    if (claims.sub === undefined || claims.sub === null || claims.sub === '') throw new Error('the user-info answer has no user id');
+  }</code></pre>
+  <p>The user id (<code>sub</code> here) must never change for a person and never be reused for someone else. Use the service's internal id, not an email address that may change.</p>
+  <h3 id="oidc-step5">Step 5. Parameters sent to the service</h3>
+  <h4 id="oidc-5a">5a. The authorization request (browser to service)</h4>
+  <p><code>startUrl()</code> (<code>oidc.js:145</code>) builds the URL the browser is sent to. It sends:</p>
+  <div class="table-wrap"><table>
+    <tr><th>Parameter</th><th>Value</th></tr>
+    <tr><td><code>response_type</code></td><td><code>code</code></td></tr>
+    <tr><td><code>client_id</code></td><td><code>OIDC_CLIENT_ID</code></td></tr>
+    <tr><td><code>redirect_uri</code></td><td><code>OIDC_REDIRECT_URI</code>, or <code>&lt;address&gt;/api/auth/oidc/callback</code></td></tr>
+    <tr><td><code>scope</code></td><td><code>OIDC_SCOPES</code> (default <code>openid profile email</code>)</td></tr>
+    <tr><td><code>state</code></td><td>random; also stored in the httpOnly cookie <code>evd_oidc</code> (10 min) and checked at the callback</td></tr>
+    <tr><td><code>nonce</code></td><td>random; must come back inside the ID token</td></tr>
+    <tr><td><code>code_challenge</code>, <code>code_challenge_method</code></td><td>PKCE: SHA-256 of a random verifier, <code>S256</code></td></tr>
+    <tr><td><code>prompt</code></td><td><code>create</code>, only for "Create an account with …" (step 7)</td></tr>
+  </table></div>
+  <p><b>Extra fixed parameters.</b> Some services need more parameters. Examples: <code>kc_idp_hint=ldap</code> (Keycloak: go straight to a linked directory), <code>acr_values=…</code> (a sign-in level), <code>audience=…</code>, <code>resource=…</code>, <code>domain_hint=…</code>. Add a setting for them:</p>
+  <div class="code"><div class="label">server/src/config.js, inside oidc: { … }</div><pre><code class="lang-js">    /** extra parameters of the authorization request, as a query string: "kc_idp_hint=ldap&amp;acr_values=pwd" */
+    authParams: env('OIDC_AUTH_PARAMS', ''),</code></pre></div>
+  <div class="code"><div class="label">server/src/services/oidc.js, in startUrl(), after if (signup) q.set('prompt', 'create'); (line 157)</div><pre><code class="lang-js">  for (const [k, v] of new URLSearchParams(config.oidc.authParams)) q.set(k, v);   // + OIDC_AUTH_PARAMS</code></pre></div>
+  <p>and in <code>.env</code>: <code>OIDC_AUTH_PARAMS=kc_idp_hint=ldap</code>.</p>
+  <p><b>Parameters that differ per person.</b> Example: show the service's pages in the dashboard's language (<code>ui_locales</code>). The value has to come from the browser, through the start URL:</p>
+  <div class="code"><div class="label">client/src/auth.jsx, externalUrl() (line 65) and its two calls in AuthPage</div><pre><code class="lang-js">function externalUrl(base, lang) {   // CHANGED: + lang
+  const here = window.location.pathname === '/login' ? '/' : `${window.location.pathname}${window.location.search}`;
+  return base.startsWith('/api/auth/oidc/start') ? `${base}${base.includes('?') ? '&amp;' : '?'}next=${encodeURIComponent(here)}&amp;lang=${lang}` : base;
+}
+// in AuthPage:
+//   href={externalUrl('/api/auth/oidc/start', lang)}     and     href={externalUrl(external.signupUrl, lang)}</code></pre></div>
+  <div class="code"><div class="label">server/src/routes/auth.js, route /oidc/start (line 31)</div><pre><code class="lang-js">    const { url, state } = await startUrl(req, { next: req.query.next, signup: req.query.signup === '1', lang: req.query.lang });</code></pre></div>
+  <div class="code"><div class="label">server/src/services/oidc.js, startUrl()</div><pre><code class="lang-js">export async function startUrl(req, { next, signup, lang }) {   // CHANGED: + lang
+  // … unchanged until the line with prompt …
+  if (signup) q.set('prompt', 'create');
+  if (/^[a-z]{2}(-[A-Z]{2})?$/.test(lang || '')) q.set('ui_locales', lang);   // + "ja", "en"</code></pre></div>
+  <p>Only pass values that are checked like this. Anything from the query string comes from the browser.</p>
+  <h4 id="oidc-5b">5b. The token request (dashboard server to service)</h4>
+  <p><code>finish()</code> (<code>oidc.js:170-179</code>) posts <code>application/x-www-form-urlencoded</code> to the token endpoint:</p>
+  <div class="table-wrap"><table>
+    <tr><th>Parameter</th><th>Value</th></tr>
+    <tr><td><code>grant_type</code></td><td><code>authorization_code</code></td></tr>
+    <tr><td><code>code</code></td><td>from the callback</td></tr>
+    <tr><td><code>redirect_uri</code></td><td>the same value as in 5a</td></tr>
+    <tr><td><code>code_verifier</code></td><td>the PKCE verifier from 5a</td></tr>
+    <tr><td>client authentication</td><td>HTTP Basic <code>client_id:client_secret</code> (URL-encoded, as RFC 6749 requires) if the discovery document lists <code>client_secret_basic</code> or lists nothing; otherwise <code>client_id</code> and <code>client_secret</code> in the body (<code>client_secret_post</code>)</td></tr>
+  </table></div>
+  <p>If the token endpoint answers <code>invalid_client</code> although the secret is right, the service probably wants the other method. This often happens with secrets that contain <code>+</code>, <code>/</code> or <code>=</code>, which some services do not URL-decode. Force one:</p>
+  <div class="code"><div class="label">server/src/config.js, inside oidc: { … }</div><pre><code class="lang-js">    /** client_secret_basic | client_secret_post; empty: what the discovery document offers */
+    tokenAuth: env('OIDC_TOKEN_AUTH', ''),</code></pre></div>
+  <div class="code"><div class="label">server/src/services/oidc.js, finish(), line 172</div><pre><code class="lang-js">  const methods = config.oidc.tokenAuth ? [config.oidc.tokenAuth] : (doc.token_endpoint_auth_methods_supported || ['client_secret_basic']);   // CHANGED</code></pre></div>
+  <p>Extra token parameters (for example <code>audience</code> for an API) go right after <code>const body = new URLSearchParams(…)</code> (line 170):</p>
+  <pre><code class="lang-js">  body.set('audience', 'eval-dashboard');   // + only if the service asks for it</code></pre>
+  <h3 id="oidc-step6">Step 6. Retrieving user information</h3>
+  <p><code>finish()</code> turns the service's answer into the identity used to find or create the account (<code>oidc.js:183-191</code>):</p>
+  <div class="table-wrap"><table>
+    <tr><th>Dashboard field</th><th>Taken from</th><th>When it is used</th></tr>
+    <tr><td><code>externalId</code></td><td><code>sub</code> (required)</td><td>every sign-in: the account is found by (<code>OIDC_ISSUER</code>, <code>sub</code>)</td></tr>
+    <tr><td><code>username</code></td><td><code>preferred_username</code>, else <code>nickname</code>, else the part of <code>email</code> before <code>@</code>, else the display name; lowercased, other characters become <code>-</code>, <code>-2</code>, <code>-3</code> … added if taken</td><td>only when the account is created; it never changes later</td></tr>
+    <tr><td><code>displayName</code></td><td><code>name</code>, else <code>preferred_username</code></td><td>at creation and updated at every sign-in</td></tr>
+    <tr><td><code>email</code></td><td><code>email</code></td><td>at creation and updated at every sign-in</td></tr>
+  </table></div>
+  <p>The claims come from the ID token. The user-info endpoint is called only when the ID token has none of <code>preferred_username</code>, <code>email</code> and <code>name</code>.</p>
+  <p><b>First see what the service sends.</b> Add a temporary line in <code>finish()</code> after <code>checkClaims(…)</code> (line 182), sign in once, and read <code>runtime\logs\server.out.log</code>:</p>
+  <pre><code class="lang-js">  console.log('[oidc] ID token claims', JSON.stringify(claims));   // TEMPORARY: remove after checking (personal data in the log)</code></pre>
+  <h4 id="oidc-6a">6a. Other claim names</h4>
+  <p>Example: the service sends the login name as <code>employee_no</code>, the name as <code>full_name</code>, the email as <code>mail</code>, and groups as <code>realm_access.roles</code>. Make the claim names settings.</p>
+  <div class="code"><div class="label">server/src/config.js, inside oidc: { … }</div><pre><code class="lang-js">    /** claim names (a dot reaches into objects: "realm_access.roles") */
+    claims: {
+      username: env('OIDC_USERNAME_CLAIM', 'preferred_username'),
+      displayName: env('OIDC_NAME_CLAIM', 'name'),
+      email: env('OIDC_EMAIL_CLAIM', 'email'),
+      groups: env('OIDC_GROUPS_CLAIM', 'groups'),
+    },</code></pre></div>
+  <div class="code"><div class="label">server/src/services/oidc.js, end of finish(). Replace the return { identity: …, next: p.next }; block (lines 188-191) with</div><pre><code class="lang-js">  const pick = (path) =&gt; path.split('.').reduce((o, k) =&gt; (o == null ? undefined : o[k]), info);
+  const c = config.oidc.claims;
+  const groups = pick(c.groups);
+  return {
+    identity: {
+      provider: s.issuer,
+      externalId: String(claims.sub),
+      username: pick(c.username) || info.preferred_username || info.nickname,
+      displayName: pick(c.displayName) || info.name || info.preferred_username || '',
+      email: pick(c.email) || info.email || '',
+      // + groups or roles, as a list of strings ("a,b" and "a b" are split)
+      groups: Array.isArray(groups) ? groups.map(String) : groups ? String(groups).split(/[\s,]+/).filter(Boolean) : [],
+    },
+    next: p.next,
+  };</code></pre></div>
+  <p>and in <code>.env</code>:</p>
+  <pre><code class="lang-sh">OIDC_USERNAME_CLAIM=employee_no
+OIDC_NAME_CLAIM=full_name
+OIDC_EMAIL_CLAIM=mail
+OIDC_GROUPS_CLAIM=realm_access.roles</code></pre>
+  <p><code>groups</code> is used in step 7. <code>externalUser()</code> ignores it until then.</p>
+  <h4 id="oidc-6b">6b. Always read the user-info endpoint</h4>
+  <p>Some services put only <code>sub</code> in the ID token, or send groups only through user-info. Then always call it.</p>
+  <div class="code"><div class="label">server/src/services/oidc.js, finish(). Replace the if ((!claims.preferred_username &amp;&amp; …) …) { … } block (lines 184-187) with</div><pre><code class="lang-js">  if (doc.userinfo_endpoint &amp;&amp; tokens.access_token) {
+    const extra = await getJson(doc.userinfo_endpoint, { headers: { Authorization: `Bearer ${tokens.access_token}` } });
+    if (String(extra.sub) !== String(claims.sub)) throw new Error('the user-info answer is for another user');
+    info = { ...extra, ...claims };   // claims of the verified ID token win
+  }</code></pre></div>
+  <p>Unlike the original block, this one does not ignore errors: if the user-info endpoint fails, sign-in stops with its message, because the information is required.</p>
+  <h4 id="oidc-6c">6c. User details from another system (a directory or HR API)</h4>
+  <p>Example: the account service knows only the id, and names and departments come from <code>https://people.lab.local/api/people/&lt;id&gt;</code>. Add the call in <code>finish()</code>, after <code>let info = claims;</code> and the user-info block:</p>
+  <pre><code class="lang-js">  // + details from the directory (the access token is accepted there; otherwise use an API key from .env)
+  const person = await getJson(`https://people.lab.local/api/people/${encodeURIComponent(claims.sub)}`,
+    { headers: { Authorization: `Bearer ${tokens.access_token}` } });
+  info = { ...info, name: person.fullName, email: person.mail, groups: person.departments };</code></pre>
+  <p>Put the URL in a setting like those above if it differs between installations.</p>
+  <h4 id="oidc-6d">6d. Groups in Keycloak</h4>
+  <p>Keycloak does not send groups by default. Either:</p>
+  <ul>
+    <li><b>groups</b>: Clients → eval-dashboard → <i>Client scopes</i> → <code>eval-dashboard-dedicated</code> → <i>Add mapper</i> → <i>By configuration</i> → <i>Group Membership</i>. Token claim name <code>groups</code>; <i>Full group path</i> off; <i>Add to ID token</i> and <i>Add to userinfo</i> on. Then <code>OIDC_GROUPS_CLAIM=groups</code>.</li>
+    <li><b>realm roles</b>: the <code>roles</code> client scope maps them to <code>realm_access.roles</code>. Turn on <i>Add to ID token</i> in its <i>realm roles</i> mapper. Then <code>OIDC_GROUPS_CLAIM=realm_access.roles</code>.</li>
+  </ul>
+  <h3 id="oidc-step7">Step 7. Registering and enrolling users</h3>
+  <p>Today a person gets a dashboard account in one of two ways. Both end in <code>externalUser()</code> (<code>server/src/services/auth.js:84</code>):</p>
+  <ul>
+    <li><b>"Create an account with …"</b> → <code>/api/auth/oidc/start?signup=1</code> → the authorization request with <code>prompt=create</code> → the service's registration page → after registering, the service sends the browser back with a code → the dashboard account is created (role <i>user</i>) and the person is signed in.</li>
+    <li><b>"Sign in with …"</b> by someone who already has a service account → the dashboard account is created at the first sign-in.</li>
+  </ul>
+  <p>New accounts are regular users. The first account in an empty database becomes administrator, and an administrator grants roles on the Users page. Steps 7c-7d change this.</p>
+  <h4 id="oidc-7a">7a. Test it with the real service</h4>
+  <p>Click <b>Create an account with Lab account</b> and check that the service shows its registration page. If it shows the sign-in page instead, the service does not support <code>prompt=create</code>. Use 7b.</p>
+  <h4 id="oidc-7b">7b. The service's registration page</h4>
+  <p>Option 1: <b>a fixed page</b> (a self-service portal, or a page explaining how to request an account). After registering, the person comes back and clicks "Sign in with …". No code change:</p>
+  <pre><code class="lang-sh">OIDC_SIGNUP_URL=https://sso.lab.local/realms/lab/account</code></pre>
+  <p>Option 2: <b>a registration endpoint that takes the same parameters as the authorization endpoint</b>, so the person is signed in right after registering. Keycloak has <code>&lt;issuer&gt;/protocol/openid-connect/registrations</code>.</p>
+  <div class="code"><div class="label">server/src/config.js, inside oidc: { … }</div><pre><code class="lang-js">    /** registration endpoint taking the authorization parameters (Keycloak: &lt;issuer&gt;/protocol/openid-connect/registrations) */
+    registrationUrl: env('OIDC_REGISTRATION_URL', ''),</code></pre></div>
+  <div class="code"><div class="label">server/src/services/oidc.js, end of startUrl(). Replace</div><pre><code class="lang-js">  if (signup) q.set('prompt', 'create');
+  return { url: `${doc.authorization_endpoint}${doc.authorization_endpoint.includes('?') ? '&amp;' : '?'}${q}`, state };</code></pre></div>
+  <p>with:</p>
+  <pre><code class="lang-js">  const endpoint = signup &amp;&amp; config.oidc.registrationUrl ? config.oidc.registrationUrl : doc.authorization_endpoint;
+  if (signup &amp;&amp; !config.oidc.registrationUrl) q.set('prompt', 'create');
+  return { url: `${endpoint}${endpoint.includes('?') ? '&amp;' : '?'}${q}`, state };</code></pre>
+  <p>and in <code>.env</code>: <code>OIDC_REGISTRATION_URL=https://sso.lab.local/realms/lab/protocol/openid-connect/registrations</code>. In Keycloak, <b>Realm settings → Login → User registration</b> must be on.</p>
+  <h4 id="oidc-7c">7c. Decide who may enter (groups)</h4>
+  <p>By default, anyone who can sign in at the service gets a dashboard account. To allow only members of certain groups, use the <code>groups</code> from step 6a and check them in <code>externalUser()</code>.</p>
+  <div class="code"><div class="label">server/src/config.js. Add a helper next to env and bool at the top</div><pre><code class="lang-js">const list = (key) =&gt; env(key, '').split(',').map((s) =&gt; s.trim()).filter(Boolean);</code></pre></div>
+  <p>and inside <code>oidc: { … }</code>:</p>
+  <pre><code class="lang-js">    /** only members of these groups may use the dashboard (empty: everyone the service signs in) */
+    allowedGroups: list('OIDC_ALLOWED_GROUPS'),
+    /** members of these groups are administrators, the others regular users (empty: roles are set on the Users page) */
+    adminGroups: list('OIDC_ADMIN_GROUPS'),</code></pre>
+  <div class="code"><div class="label">server/src/services/auth.js. Add the import at the top</div><pre><code class="lang-js">import { config } from '../config.js';</code></pre></div>
+  <p>and replace <code>externalUser()</code> (line 84) with:</p>
+  <pre><code class="lang-js">export async function externalUser({ provider, externalId, username, displayName, email, groups = [] }) {
+  if (!provider || !externalId) throw Object.assign(new Error('the account service sent no user id'), { status: 502 });
+  const { allowedGroups, adminGroups } = config.oidc;
+  // + only members of the allowed groups (checked at every sign-in)
+  if (allowedGroups.length &amp;&amp; !groups.some((g) =&gt; allowedGroups.includes(g))) {
+    throw Object.assign(new Error('your account may not use the dashboard (not in an allowed group); ask an administrator'), { status: 403 });
+  }
+  // + the role follows the service's groups (null: roles are managed on the Users page)
+  const role = adminGroups.length ? (groups.some((g) =&gt; adminGroups.includes(g)) ? 'admin' : 'user') : null;
+  const existing = await User.findOne({ provider, externalId });
+  if (existing) {
+    const patch = {};
+    if (displayName &amp;&amp; displayName !== existing.displayName) patch.displayName = String(displayName).slice(0, 64);
+    if (email !== undefined &amp;&amp; email !== existing.email) patch.email = String(email || '');
+    if (role &amp;&amp; role !== existing.role) {
+      const lastAdmin = existing.role === 'admin' &amp;&amp; (await User.countDocuments({ role: 'admin' })) &lt;= 1;
+      if (!lastAdmin) patch.role = role;   // never remove the last administrator
+    }
+    if (Object.keys(patch).length) { existing.set(patch); await existing.save(); }
+    return existing;
+  }
+  return createAccount({ username: await freeUsername(username, email, displayName), displayName, email: String(email || ''),
+    source: 'external', provider, externalId: String(externalId), ...(role &amp;&amp; { role }) });
+}</code></pre>
+  <p><code>createAccount()</code> (line 62) currently always sets the role itself. Let it take the role given (the very first account stays administrator):</p>
+  <pre><code class="lang-js">  const user = await User.create({ ...fields, displayName: String(fields.displayName || '').trim().slice(0, 64),
+    role: first ? 'admin' : (fields.role || 'user') });   // CHANGED</code></pre>
+  <p>and in <code>.env</code>:</p>
+  <pre><code class="lang-sh">OIDC_ALLOWED_GROUPS=eval-users,eval-admins
+OIDC_ADMIN_GROUPS=eval-admins</code></pre>
+  <p>Effects to be aware of:</p>
+  <ul>
+    <li>A refused person sees "external sign-in failed: your account may not use the dashboard …" on the sign-in page.</li>
+    <li>Removing someone from a group takes effect at their <b>next</b> sign-in. Sessions last 30 days. To end access at once, delete the account on the Users page (it signs the person out and transfers their data to you).</li>
+    <li>With <code>OIDC_ADMIN_GROUPS</code> set, the service decides roles. A change made on the Users page lasts only until the person's next sign-in.</li>
+    <li>Local dashboard accounts are not affected.</li>
+  </ul>
+  <h4 id="oidc-7d">7d. Enrol people before their first sign-in</h4>
+  <p>Example: make someone an administrator before they ever sign in. Accounts are keyed by (<code>OIDC_ISSUER</code>, <code>sub</code>), so you need the person's <code>sub</code> (Keycloak: <b>Users → the user → ID</b>). A one-off script:</p>
+  <div class="code"><div class="label">server/enrol-external.mjs (new; run from server/)</div><pre><code class="lang-js">// node enrol-external.mjs &lt;sub&gt; &lt;username&gt; [admin|user] [display name]
+import mongoose from 'mongoose';
+import { config } from './src/config.js';
+import { User } from './src/models/index.js';
+
+const [sub, username, role = 'user', displayName = ''] = process.argv.slice(2);
+if (!sub || !username || !['admin', 'user'].includes(role)) {
+  console.error('usage: node enrol-external.mjs &lt;sub&gt; &lt;username&gt; [admin|user] [display name]');
+  process.exit(1);
+}
+await mongoose.connect(config.mongoUri);
+const user = await User.create({ username: username.toLowerCase(), displayName, role, source: 'external',
+  provider: config.oidc.issuer, externalId: sub });
+console.log('enrolled', user.username, user.role);
+await mongoose.disconnect();</code></pre></div>
+  <pre><code class="lang-ps">cd server; ..\.tools\node\node.exe enrol-external.mjs 3f1c2a9e-6b1d-4c55-9e0a-2a7b1d0c8e11 tanaka admin "Tanaka Ken"</code></pre>
+  <p>At the first sign-in the person lands in this account, with its role.</p>
+  <h4 id="oidc-7e">7e. Move existing dashboard accounts to the service</h4>
+  <p>People who already have a local dashboard account (with evaluations) can keep it. Link it to their service identity, and from then on they sign in only through the service:</p>
+  <div class="code"><div class="label">server/link-local-account.mjs (new; run from server/)</div><pre><code class="lang-js">// node link-local-account.mjs &lt;dashboard username&gt; &lt;sub at the account service&gt;
+import mongoose from 'mongoose';
+import { config } from './src/config.js';
+import { User } from './src/models/index.js';
+
+const [username, sub] = process.argv.slice(2);
+if (!username || !sub) { console.error('usage: node link-local-account.mjs &lt;dashboard username&gt; &lt;sub&gt;'); process.exit(1); }
+await mongoose.connect(config.mongoUri);
+const r = await User.updateOne({ username, source: { $ne: 'external' } },
+  { $set: { source: 'external', provider: config.oidc.issuer, externalId: sub, passwordHash: '' } });   // the local password stops working
+console.log(r.matchedCount ? `linked ${username}` : `no local account ${username} (or it is already linked)`);
+await mongoose.disconnect();</code></pre></div>
+  <p>Do this per person, deliberately. <b>Do not</b> match local accounts to service accounts automatically by username or email at sign-in. Anyone able to register <code>tanaka</code> at the service would take over the dashboard account <code>tanaka</code>.</p>
+  <p>Keep at least one local administrator account. It still works when the account service is down or misconfigured.</p>
+  <h4 id="oidc-7f">7f. Create accounts at the service from the dashboard</h4>
+  <p>If people may not register themselves, an administrator can create their service account from the Users page, through the service's admin API. Keycloak example:</p>
+  <ol>
+    <li>Keycloak: <b>Clients → eval-dashboard → Settings → Capability config → Service accounts roles</b> <i>On</i>.</li>
+    <li><b>Service account roles</b> tab → <i>Assign role</i> → filter by clients → <code>realm-management</code> <code>manage-users</code>.</li>
+  </ol>
+  <div class="code"><div class="label">server/src/routes/users.js (already administrators only). Add the import, and the route before export default router</div><pre><code class="lang-js">import { config } from '../config.js';
+
+// POST /api/users/enrol {username, email, firstName, lastName, password}: create the person at the account service
+router.post('/enrol', ah(async (req, res) =&gt; {
+  const { username, email = '', firstName = '', lastName = '', password } = req.body || {};
+  if (!username || !password) throw httpError(400, 'username and a temporary password are required');
+  const { issuer, clientId, clientSecret } = config.oidc;   // https://sso.lab.local/realms/lab
+  // 1. a token for the dashboard's own service account (client credentials grant)
+  const t = await fetch(`${issuer}/protocol/openid-connect/token`, {
+    method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({ grant_type: 'client_credentials', client_id: clientId, client_secret: clientSecret }),
+  }).then((r) =&gt; r.json());
+  if (!t.access_token) throw httpError(502, `account service: ${t.error_description || t.error || 'no token'}`);
+  // 2. create the user; the temporary password must be changed at the first sign-in
+  const r = await fetch(`${issuer.replace('/realms/', '/admin/realms/')}/users`, {
+    method: 'POST', headers: { Authorization: `Bearer ${t.access_token}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ username, email, firstName, lastName, enabled: true, emailVerified: Boolean(email),
+      credentials: [{ type: 'password', value: password, temporary: true }] }),
+  });
+  if (r.status === 409) throw httpError(409, 'this username or email already exists at the account service');
+  if (!r.ok) throw httpError(502, `account service: ${r.status} ${(await r.text()).slice(0, 200)}`);
+  // 3. the new user's id at the service (= sub) is the last part of the Location header
+  res.status(201).json({ ok: true, sub: r.headers.get('location')?.split('/').pop() });
+}));</code></pre></div>
+  <div class="code"><div class="label">client/src/pages/Users.jsx. Add the button and the form</div><pre><code class="lang-js">import { Alert, Button, Form, Input, Modal, Popconfirm, Space, Tag, Tooltip, Typography } from 'antd';   // CHANGED: + Form, Modal
+import { CrownOutlined, DeleteOutlined, UserAddOutlined, UserOutlined } from '@ant-design/icons';      // CHANGED: + UserAddOutlined
+
+// inside Users(), next to the other useState:
+const [enrolOpen, setEnrolOpen] = useState(false);
+const enrol = async (v) =&gt; {
+  await act(() =&gt; api.post('/users/enrol', v), t('{name} created at the account service', { name: v.username }));
+  setEnrolOpen(false);
+};
+
+// PageTitle extra: add a button before the search box
+&lt;Button key="enrol" icon={&lt;UserAddOutlined /&gt;} onClick={() =&gt; setEnrolOpen(true)}&gt;{t('Enrol at the account service')}&lt;/Button&gt;,
+
+// at the end of the returned fragment:
+&lt;Modal open={enrolOpen} title={t('Enrol at the account service')} footer={null} onCancel={() =&gt; setEnrolOpen(false)} destroyOnClose&gt;
+  &lt;Form layout="vertical" onFinish={enrol}&gt;
+    &lt;Form.Item name="username" label={t('Username')} rules={[{ required: true }]}&gt;&lt;Input /&gt;&lt;/Form.Item&gt;
+    &lt;Form.Item name="firstName" label={t('First name')}&gt;&lt;Input /&gt;&lt;/Form.Item&gt;
+    &lt;Form.Item name="lastName" label={t('Last name')}&gt;&lt;Input /&gt;&lt;/Form.Item&gt;
+    &lt;Form.Item name="email" label={t('Email')}&gt;&lt;Input /&gt;&lt;/Form.Item&gt;
+    &lt;Form.Item name="password" label={t('Temporary password')} rules={[{ required: true }]}&gt;&lt;Input.Password /&gt;&lt;/Form.Item&gt;
+    &lt;Button type="primary" htmlType="submit"&gt;{t('Enrol')}&lt;/Button&gt;
+  &lt;/Form&gt;
+&lt;/Modal&gt;</code></pre></div>
+  <p>Add the new texts to <code>client/src/i18n/ja/shell.js</code> and run <code>node client/scripts/i18n-check.mjs</code>. The dashboard account is created at the person's first sign-in. To set its role beforehand, pass the returned <code>sub</code> to the script in 7d.</p>
+  <p>For other services the shape is the same: a client-credentials token, then the service's "create user" call. Take the URL and body from its admin API documentation.</p>
+  <h4 id="oidc-7g">7g. Turn off local sign-up</h4>
+  <p>Once everyone comes through the service, you can stop people creating local accounts. Local sign-in stays, for the emergency administrator.</p>
+  <div class="code"><div class="label">server/src/routes/auth.js. Add the import, and change /me (line 18) and /signup (line 55)</div><pre><code class="lang-js">import { config } from '../config.js';
+
+const localSignup = !config.oidc.issuer;   // + no local sign-up once the account service is connected
+
+router.get('/me', (req, res) =&gt; res.json({ user: publicUser(req.user), signupOpen: localSignup, passwordMin: PASSWORD_MIN,   // CHANGED
+  external: publicOidcInfo(req) }));
+
+router.post('/signup', ah(async (req, res) =&gt; {
+  if (!localSignup) throw httpError(403, 'accounts are created at the account service');   // +
+  // … unchanged …</code></pre></div>
+  <div class="code"><div class="label">client/src/auth.jsx. In AuthProvider, keep the flag</div><pre><code class="lang-js">      setState({ loading: false, user: r.user, passwordMin: r.passwordMin || 8, external: r.external || { enabled: false },
+        signupOpen: r.signupOpen !== false });   // CHANGED</code></pre></div>
+  <p>In <code>AuthPage</code>, take it from <code>useAuth()</code> and show the local sign-up form and its divider only when it is open:</p>
+  <pre><code class="lang-js">  const { signIn, signUp, passwordMin, external, signupOpen } = useAuth();   // CHANGED
+  // the divider under the external button:
+  {(tab === 'signin' || signupOpen) &amp;&amp; &lt;Divider plain style={{ fontSize: 12 }}&gt;…&lt;/Divider&gt;}
+  // the form:
+  {tab === 'signin' ? (&lt;Form …sign in…&gt;…&lt;/Form&gt;) : signupOpen &amp;&amp; (&lt;Form …create account…&gt;…&lt;/Form&gt;)}</code></pre>
+  <h3 id="oidc-step8">Step 8. Sign-out</h3>
+  <p><code>POST /api/auth/logout</code> deletes the dashboard session. For external accounts it returns <code>logoutUrl</code> = <code>&lt;end_session_endpoint&gt;?client_id=…&amp;post_logout_redirect_uri=&lt;dashboard&gt;/login</code> (<code>endSessionUrl()</code>, <code>oidc.js:196</code>), and the browser goes there. If the service has no end-session endpoint, only the dashboard session ends, and the next "Sign in with …" may pass through the service without asking for the password.</p>
+  <p>Keycloak (and some other services) ask "Do you want to log out?" unless the request carries <code>id_token_hint</code>, the ID token received at sign-in. To send it, keep the ID token with the session:</p>
+  <div class="code"><div class="label">server/src/models/Session.js, in the schema</div><pre><code class="lang-js">  idToken: { type: String, default: '' },   // + external sign-in: the ID token, sent back as id_token_hint at sign-out</code></pre></div>
+  <div class="code"><div class="label">server/src/services/auth.js, createSession(), plus a new helper</div><pre><code class="lang-js">export async function createSession(user, req, { idToken = '' } = {}) {   // CHANGED: + idToken
+  const token = crypto.randomBytes(32).toString('base64url');
+  const expiresAt = new Date(Date.now() + SESSION_DAYS * 86400000);
+  await Session.create({ tokenHash: sha256(token), user: user._id, expiresAt, userAgent: String(req.headers['user-agent'] || '').slice(0, 200), idToken });
+  return { token, expiresAt };
+}
+
+export async function sessionIdToken(token) {   // +
+  return token ? (await Session.findOne({ tokenHash: sha256(token) }, { idToken: 1 }).lean())?.idToken || '' : '';
+}</code></pre></div>
+  <div class="code"><div class="label">server/src/services/oidc.js. At the end of finish(), return the token as well (next: p.next, idToken: tokens.id_token,). In endSessionUrl()</div><pre><code class="lang-js">export async function endSessionUrl(req, idToken) {   // CHANGED: + idToken
+  // … unchanged …
+  if (idToken) q.set('id_token_hint', idToken);   // + before the return</code></pre></div>
+  <div class="code"><div class="label">server/src/routes/auth.js. Import sessionIdToken from ../services/auth.js. In /oidc/callback</div><pre><code class="lang-js">    const { identity, next, idToken } = await finish(req, { /* unchanged */ });   // CHANGED: + idToken
+    const user = await externalUser(identity);
+    const { token, expiresAt } = await createSession(user, req, { idToken });     // CHANGED</code></pre></div>
+  <p>and in <code>/logout</code>:</p>
+  <pre><code class="lang-js">router.post('/logout', ah(async (req, res) =&gt; {
+  const idToken = req.user?.source === 'external' ? await sessionIdToken(req.sessionToken) : '';   // + before the session is deleted
+  await destroySession(req.sessionToken);
+  res.setHeader('Set-Cookie', sessionCookie('', null, req));
+  res.json({ ok: true, logoutUrl: req.user?.source === 'external' ? await endSessionUrl(req, idToken) : null });   // CHANGED
+}));</code></pre>
+  <h3 id="oidc-step9">Step 9. Switch off the virtual service and clean up</h3>
+  <ol>
+    <li><code>OIDC_MOCK=false</code> in <code>.env</code> (and <code>.env.docker</code>).</li>
+    <li>Accounts created through the virtual service belong to the issuer <code>http://&lt;host&gt;:4000/mock-idp</code>. They show as <i>external</i> on the Users page but can no longer sign in. Delete them there; their evaluations, models and suites are transferred to you.</li>
+    <li>The virtual service's own accounts are in the collection <code>mock_idp_accounts</code>: <code>.\.tools\mongodb\bin\mongo.exe eval_dashboard --eval "db.mock_idp_accounts.drop()"</code>.</li>
+    <li>Keep <code>OIDC_ISSUER</code> stable. If the service's address must change later, update existing accounts in the same step: <code>db.users.updateMany({ provider: '&lt;old issuer&gt;' }, { $set: { provider: '&lt;new issuer&gt;' } })</code>. The <code>sub</code> values must stay the same, which holds for a moved service but not for a different one.</li>
+  </ol>
+  <h3 id="oidc-step10">Step 10. Test</h3>
+  <ol>
+    <li>Try everything on a test database first: <code>PORT=4100 MONGO_URI=mongodb://127.0.0.1:27017/eval_dashboard_authtest node src/index.js</code> (register <code>http://evaldash.lab.local:4100/api/auth/oidc/callback</code> at the service for it). In an empty database, the first account (also an external one) becomes administrator and takes over records without an owner.</li>
+    <li><code>GET /api/auth/me</code> shows <code>"external":{"enabled":true,"name":"Lab account","mock":false,…}</code>.</li>
+    <li>In a private browser window: <b>Sign in with Lab account</b> → the service's page → back in the dashboard, signed in. The Users page lists the person with <i>external</i> sign-in and the right name and email.</li>
+    <li>Sign out, sign in again: same account (no <code>-2</code> username), and the service asks for the password again (step 8).</li>
+    <li><b>Create an account with Lab account</b> → the registration page → back in the dashboard, signed in as a regular user.</li>
+    <li>With 7c: someone outside the allowed groups gets the refusal message, and a member of <code>eval-admins</code> is an administrator.</li>
+    <li><code>cd server; npm test</code> still passes. The test <code>external sign-in: …</code> covers signature, claim and redirect checks. Extend it when you change <code>verifyJwt</code>, <code>checkClaims</code> or <code>discover</code>.</li>
+  </ol>
+  <h3 id="oidc-troubleshooting">Troubleshooting</h3>
+  <p>Sign-in errors return to the sign-in page as "external sign-in failed: …". Errors that the service shows itself appear on the service's page.</p>
+  <div class="table-wrap"><table>
+    <tr><th>Message</th><th>Cause</th><th>Fix</th></tr>
+    <tr><td><code>account service: cannot reach https://… (ENOTFOUND)</code></td><td>the dashboard server cannot resolve the name</td><td>hosts file / DNS / Docker <code>extra_hosts</code> (step 3)</td></tr>
+    <tr><td><code>… (UNABLE_TO_VERIFY_LEAF_SIGNATURE)</code>, <code>(SELF_SIGNED_CERT_IN_CHAIN)</code></td><td>internal certificate authority</td><td>step 3, internal certificate authority</td></tr>
+    <tr><td><code>… (no answer within 10 s)</code>, <code>(ECONNREFUSED)</code></td><td>firewall, wrong port, service down</td><td>step 3</td></tr>
+    <tr><td><code>account service: issuer is "X", expected "Y"</code></td><td><code>OIDC_ISSUER</code> differs from what the service publishes (often http/https, port, or an internal name)</td><td>copy <code>issuer</code> from the discovery document into <code>OIDC_ISSUER</code></td></tr>
+    <tr><td>Service page: <i>Invalid parameter: redirect_uri</i> / <i>redirect_uri mismatch</i></td><td>the redirect URI is not registered exactly</td><td>register <code>&lt;address&gt;/api/auth/oidc/callback</code> exactly as the browser uses it, or set <code>OIDC_REDIRECT_URI</code> (step 4)</td></tr>
+    <tr><td><code>account service: 401 invalid_client</code></td><td>wrong secret, or the other client authentication method</td><td>check the secret; step 5b <code>OIDC_TOKEN_AUTH</code></td></tr>
+    <tr><td><code>account service: 400 invalid_grant</code></td><td>the code was used twice or expired, or <code>redirect_uri</code>/PKCE differ</td><td>start again; check that PKCE S256 is allowed for the client</td></tr>
+    <tr><td><code>the account service sent no ID token</code></td><td><code>openid</code> missing in <code>OIDC_SCOPES</code>, or a plain OAuth 2.0 service</td><td>add <code>openid</code>, or step 4b</td></tr>
+    <tr><td><code>unsupported ID token algorithm HS256</code></td><td>the service signs with the client secret</td><td>set RS256 at the service (step 1)</td></tr>
+    <tr><td><code>no signing key … in the account service's JWKS</code></td><td>the key rotated, or <code>jwks_uri</code> is wrong</td><td>normally fixed by the automatic reload; else check <code>jwks_uri</code> in the discovery document</td></tr>
+    <tr><td><code>the ID token has expired</code> / <code>is issued in the future</code></td><td>clocks differ by more than 2 minutes</td><td>time sync (step 3)</td></tr>
+    <tr><td><code>the ID token is for another client</code></td><td><code>aud</code> does not contain <code>OIDC_CLIENT_ID</code></td><td>the client id must equal the registered one (Keycloak: case-sensitive)</td></tr>
+    <tr><td><code>this sign-in was not started in this browser (state)</code></td><td>the state cookie was lost: the sign-in started at one address and came back at another (e.g. <code>localhost</code> vs <code>evaldash.lab.local</code>), or the browser blocks cookies</td><td>use one address everywhere (step 2)</td></tr>
+    <tr><td><code>the sign-in took too long</code></td><td>more than 10 minutes on the service's page, or the dashboard server restarted meanwhile (pending sign-ins are kept in memory)</td><td>try again</td></tr>
+    <tr><td><code>the account service sent no user id</code></td><td>no <code>sub</code> (and for 4b no <code>id</code>)</td><td>step 4b/6: map the service's id field</td></tr>
+    <tr><td><code>your account may not use the dashboard …</code></td><td>step 7c: not in <code>OIDC_ALLOWED_GROUPS</code></td><td>add the person to the group at the service, or check <code>OIDC_GROUPS_CLAIM</code> with the temporary log line (step 6)</td></tr>
+    <tr><td>Signed in, but the username is <code>user-2</code> or similar</td><td>no <code>preferred_username</code> / email in the claims</td><td>step 6a/6b</td></tr>
+  </table></div>
 
   <h2 id="verification">Dataset verification</h2>
   <p><code>server/python/verify_datasets.py &lt;eval_project&gt; &lt;out.json&gt; [--workers 4]</code> builds <b>every</b> leaf task that has local files (or builds
@@ -1234,7 +1951,7 @@ npm --prefix server start        # API + client/dist + /docs on :4000</code></pr
   <!-- ============================================================ -->
   <h2 id="analysis-llm">Analysis LLM</h2>
   <p><code>services/llm.js</code> wraps one optional, stronger model used by <a href="#flow-ai">AI analysis</a>. Its config is a single <code>Setting</code> document,
-    <code>key: 'analysisLlm'</code>, edited on the System page (<code>LlmCard</code> in <code>pages/System.jsx</code>).</p>
+    <code>key: 'analysisLlm'</code>, edited on the Settings page (<code>pages/Settings.jsx</code>, sidebar section Manage, which renders <code>LlmCard</code> from <code>pages/System.jsx</code>).</p>
   <div class="table-wrap"><table>
     <tr><th>Field</th><th>Default</th><th><code>cleanLlmConfig</code> rule</th></tr>
     <tr><td><code>enabled</code></td><td><code>false</code></td><td>Boolean.</td></tr>
@@ -1343,8 +2060,7 @@ npm --prefix server start        # API + client/dist + /docs on :4000</code></pr
   <p><b>2026 frontier tables:</b> <code>scripts/reference-sources/frontier_2026.py</code> writes <code>references/anthropic_fable52.yaml</code>,
     <code>anthropic_opus55.yaml</code>, <code>openai_gpt6_astra.yaml</code>, <code>google_gemini4_argon.yaml</code>, <code>google_gemini4_hydrogen.yaml</code>
     (models of each vendor plus the rivals they print; <code>model_kind: instruct</code>; no <code>evalkit</code> mappings, so they are not used by
-    Compare with mine). For the decks, <code>docs/projects-lecture/build/sota.py</code> pools them per benchmark (own vendor's value first) and writes
-    <code>sota.json</code> and the newest-models matrix <code>frontier.json</code>, which both lecture builders read.</p>
+    Compare with mine).</p>
 
   <h3 id="ref-compare">Comparison</h3>
   <p><code>compareWithReferences()</code> computes “your” value per benchmark from the source's <code>evalkit</code> parts, averaged:</p>
@@ -1371,10 +2087,12 @@ npm --prefix server start        # API + client/dist + /docs on :4000</code></pr
     <code>nSessions</code> / <code>nModels</code>), <code>sourceInfo</code> (for explicitly chosen sources: their benchmarks and what an evaluation needs) and
     model metadata. The page (<code>pages/ReferenceStandings.jsx</code>) then:</p>
   <ol>
-    <li>groups sessions by <code>uses</code> (one row per benchmark of <i>your</i> evaluation) and pools their published models, keeping one score per
-      model (non-leaderboard sources first);</li>
-    <li>ranks fairly: a published model is ahead when its score exceeds <b>your value by its own source's formula</b> (<code>oursS</code>);</li>
-    <li>applies the size / kind / family filters, then computes the Average (models with ≥ half of the rows, compared on the same rows);</li>
+    <li>groups sessions by <code>uses</code> <i>and</i> your value (one row per benchmark of <i>your</i> evaluation, split when sources compute your
+      score differently, flagged <code>formula</code>) and pools their published models, keeping one score per model (non-leaderboard sources first);</li>
+    <li>ranks against the one value of yours in the row: rank = models scoring higher + 1, i.e. your place in the sorted list;</li>
+    <li>applies the size / kind / family filters, then computes the Average over models that have <b>every</b> benchmark (a split benchmark through
+      its biggest row), so the averages cover the same benchmarks as yours; <code>partial</code> counts the models left out. Invariant: in every
+      ranking, all rows above you score higher and none below does.</li>
     <li>flags rankings with fewer than <code>SMALL_FIELD</code> (10) published models.</li>
   </ol>
   <p>Leaderboard v2 definitions were checked against its detailed result files: IFEval = mean of prompt- and instruction-level strict accuracy; BBH and MuSR =
@@ -1412,22 +2130,9 @@ npm --prefix server start        # API + client/dist + /docs on :4000</code></pr
       against the cached source.</td></tr>
   </table></div>
 
-  <h2 id="dev-lecture">Lecture material (docs/lecture)</h2>
-  <div class="table-wrap"><table>
-    <tr><th>File</th><th>Built by</th><th>Notes</th></tr>
-    <tr><td><code>llm-evaluation-lecture.pptx</code></td><td><code>node docs/lecture/build/build-deck.js</code>, then<br><code>python scripts/office-equations/inject_equations.py docs/lecture/llm-evaluation-lecture.pptx docs/lecture/build/equations.json</code></td>
-      <td>pptxgenjs from <code>.tools/lecture-node</code> (install there with npm if missing); slide text and speaker notes in <code>build/slides.json</code>;
-      screenshots in <code>build/img/</code> (copied from <code>docs/site/assets/img</code>); Part 4 numbers taken from <code>references/*.yaml</code>.</td></tr>
-    <tr><td><code>lecture-script.md</code> / <code>.html</code></td><td><code>python docs/lecture/build/build-script.py</code></td><td>Generated from the same text as the speaker notes, with timings.</td></tr>
-    <tr><td><code>technical-notes.md</code> / <code>.html</code></td><td><code>python docs/lecture/build/build-notes.py</code> (Markdown → HTML)</td><td>One section per slide + appendices; edit the Markdown.</td></tr>
-  </table></div>
-  <p>The server serves the folder at <code>/lecture/</code> (<code>server/src/app.js</code>), next to <code>/papers/</code> and <code>/docs/</code>.
-    The lecture v2 deck (<code>docs/projects-lecture/</code>, served at <code>/projects-lecture/</code>) is built the same way:
-    <code>python docs/projects-lecture/build/sota.py</code>, <code>node docs/projects-lecture/build/build-lecture.js</code>, the equation step below with
-    <code>docs/projects-lecture/build/equations.json</code>, and <code>python docs/projects-lecture/build/build-script.py</code>.</p>
-
   <h3 id="dev-equations">Formulas as Office equations (OMML)</h3>
-  <p>Formulas in the decks are native Microsoft Office equations — editable in PowerPoint's equation editor — not text in a math font.
+  <p>Tool in <code>scripts/office-equations/</code> for PowerPoint decks built by a script (it was written for the lecture decks, which were removed in December 2026).
+    Formulas become native Microsoft Office equations — editable in PowerPoint's equation editor — not text in a math font.
     A formula box is drawn by the deck builder as a text box named <code>eq:&lt;key&gt;</code> with a plain-text version of the formula; then:</p>
   <ol class="steps">
     <li><strong>Spec</strong><code>build/equations.json</code> holds, per key, one or more lines: <code>{"math": "&lt;UnicodeMath&gt;"}</code> or <code>{"text": "…"}</code>
@@ -1447,6 +2152,80 @@ npm --prefix server start        # API + client/dist + /docs on :4000</code></pr
       Verified 2026-12-01 in Microsoft PowerPoint 16: all 21 equation shapes (12 in the lecture, 9 in lecture v2) contain math zones and render correctly.</p></div></div>
 
   <!-- ============================================================ -->
+  <h2 id="internals">Server internals added in December 2026</h2>
+  <p>How the newer server pieces work and where to change them. Each section names the files, the data, and the rules a change must keep.</p>
+  <h3 id="internals-runs">Runs survive server restarts; the run queue</h3>
+  <p><code>main.py</code> does not depend on the server process. <code>launch()</code> (<code>services/runner.js</code>) starts it <b>detached</b>, and its output goes straight to <code>runtime/logs/&lt;id&gt;.log</code>. The server <b>follows</b> that file (<code>services/logTail.js</code>) and stores how far it has read in <code>Evaluation.runLog.offset</code>, together with <code>pid</code> and <code>logFile</code>.</p>
+  <div class="table-wrap"><table>
+    <tr><th>Situation</th><th>What happens</th></tr>
+    <tr><td>Server stops normally</td><td><code>shutdownRunner()</code> saves progress, the log offset and the job id; <code>main.py</code> keeps running</td></tr>
+    <tr><td>Server crashes</td><td><code>index.js</code>: an unhandled promise rejection is logged and the server goes on; an uncaught exception is logged, the runner state is saved, and the process exits. <code>src/supervisor.js</code> starts it again after 2 s (doubling up to 1 min while it keeps failing), writing everything to <code>runtime/logs/server.log</code></td></tr>
+    <tr><td>Server starts</td><td><code>recover()</code> → <code>recoverRuns()</code> for every evaluation still <i>running</i>: if its pid is alive <b>and</b> that process is the dashboard's run bridge (<code>isRunProcess</code>: the command line contains <code>run_evalkit.py</code>, which runs <code>main.py</code>), <code>reattach()</code> takes a run slot again and reads the log from the stored offset. Otherwise <code>settleEnded()</code> decides from the log and <code>job.json</code>: <i>completed</i>, or <i>error</i> with the finished tasks kept (Resume continues)</td></tr>
+    <tr><td><b>Check status</b> button</td><td><code>POST /api/evaluations/:id/check</code> → <code>checkEvaluation()</code>: the same test for one evaluation, at any time</td></tr>
+  </table></div>
+  <p>The <b>run queue</b>: <code>startEvaluation()</code> sets <code>queued: true, queuedAt</code> when no slot is free. <code>pump()</code> starts queued evaluations, oldest <code>queuedAt</code> first, while <code>active.size &lt; maxConcurrent</code> and the queue is not paused.</p>
+  <ul>
+    <li><code>services/runSettings.js</code> keeps <code>{maxConcurrent, paused}</code> in <code>settings</code> (key <code>runQueue</code>). <code>MAX_CONCURRENT_RUNS</code> in <code>.env</code> is only the starting value (default 3, at most 64).</li>
+    <li><code>PUT /api/evaluations/queue/settings</code> (administrators) saves them, broadcasts <code>runs:changed</code> and pumps at once.</li>
+    <li><code>POST /api/evaluations/queue/move {id, to: top|up|down|bottom}</code> reorders the queue by renumbering <code>queuedAt</code>.</li>
+    <li><code>GET /api/evaluations/slots</code> feeds the <b>Run queue</b> page (<code>client/src/pages/RunQueue.jsx</code>) and the run-slot panel (<code>components/RunSlots.jsx</code>).</li>
+  </ul>
+  <p>Rules: never keep run state only in memory, because the next server must be able to pick it up from the evaluation document. Never hold <code>job.json</code> open (see <a href="#jobjson">The job.json rule</a>). <code>scripts/stop-services.ps1</code> refuses while something is running or queued.</p>
+  <h3 id="internals-trash">Soft delete and the Trash</h3>
+  <p><code>models/softDelete.js</code> is a Mongoose plugin. It adds <code>deletedAt</code>, <code>deletedBy</code> and <code>deletedNote</code>, and hides documents with <code>deletedAt</code> set from <code>find</code>, <code>findOne</code>, <code>countDocuments</code>, <code>distinct</code>, <code>findOneAndUpdate</code>, <code>findOneAndDelete</code> and <code>aggregate</code>. A missing <code>deletedAt</code> counts as not deleted, so old documents need no migration.</p>
+  <ul>
+    <li>To read deleted documents too: <code>.setOptions(WITH_DELETED)</code> (import <code>WITH_DELETED</code> from <code>models/softDelete.js</code>), or <code>.option({ withDeleted: true })</code> on an aggregate. A filter that names <code>deletedAt</code> itself is left alone.</li>
+    <li>Updates are <b>not</b> filtered.</li>
+    <li>The plugin is applied to Evaluation, ModelProfile, Suite, Dataset and User, and to TaskResult, EntryResult and Sample with <code>{ index: false }</code>, because their compound indexes already cover them.</li>
+    <li><b>New collection that users can delete?</b> Add <code>schema.plugin(softDelete)</code> and a kind in <code>services/trash.js</code>: <code>KINDS</code>, <code>modelFor</code>, <code>dependencies</code>, <code>moveToTrash</code>, <code>restore</code>, <code>purge</code>, <code>listTrash</code>. Then use <code>&lt;DeleteConfirm&gt;</code> in the client.</li>
+  </ul>
+  <p><code>services/trash.js</code> decides what a delete may do:</p>
+  <div class="table-wrap"><table>
+    <tr><th>Kind</th><th>Blocks the delete (409 with the list)</th><th>Affected (shown, not blocking)</th><th>Move to the Trash also</th></tr>
+    <tr><td>model, suite</td><td>running or queued evaluations that use it</td><td>its other evaluations (results stay; Run again, Resume and Copy need it back)</td><td>—</td></tr>
+    <tr><td>dataset</td><td>a catalog dataset (it comes from eval_project); suites that contain it</td><td>—</td><td>—</td></tr>
+    <tr><td>evaluation</td><td>running (the route's <code>?force=1</code> force-stops it first)</td><td>leaves the queue; its results; its analysis reports</td><td>hides TaskResult, EntryResult and Sample</td></tr>
+    <tr><td>user</td><td>the last administrator</td><td>owned evaluations, models and suites are transferred to the deleting admin</td><td><code>externalId</code> → <code>deletedExternalId</code>; its sessions are deleted</td></tr>
+    <tr><td>reference source</td><td>—</td><td>its models and scores</td><td>hides its evaluations and scores; <code>syncReferenceModels()</code></td></tr>
+  </table></div>
+  <ul>
+    <li>Routes: <code>GET /api/trash</code>; <code>GET /api/trash/dependencies/:kind/:id</code>, which the delete dialog calls when it opens; <code>POST /api/trash/:kind/:id/restore</code>; <code>DELETE /api/trash/:kind/:id</code>, which is permanent and for administrators.</li>
+    <li>A deleted item <b>keeps its name</b>. Create and rename checks query <code>WITH_DELETED</code>, and restore refuses a name that is in use by now.</li>
+    <li>Owners, and whoever deleted the item, restore their evaluations, models and suites. Users, datasets and reference sources are restored by administrators, who can restore everything (<code>canRestore</code>).</li>
+    <li>Job folders are never removed.</li>
+  </ul>
+  <h3 id="internals-approval">Registration approval</h3>
+  <p>The User fields are <code>approval</code> (<code>pending | approved | denied</code>, where missing means approved), <code>approvalBy</code>, <code>approvalAt</code> and <code>approvalNote</code>. The setting <code>requireApproval</code> is stored in <code>settings</code> (key <code>registration</code>); its default comes from <code>REGISTRATION_APPROVAL</code> (anything but <code>false</code> means on).</p>
+  <ul>
+    <li><code>services/auth.js</code> <code>createAccount()</code>: the first account is the administrator and is approved. Every later account, local sign-up or first external sign-in, is <i>pending</i> while approval is required, and <code>notifyAdmins()</code> sends <code>users:pending {pending}</code> to the socket room <code>admins</code>.</li>
+    <li><b>One gate</b>, <code>approvalBlock(user)</code> in <code>services/registration.js</code>, returns a 403 with code <code>approval_pending</code> or <code>approval_denied</code>. It is checked in <code>routes/auth.js</code>: sign-up answers <code>202 {pending: true}</code> without a session; login checks the password first, then the block; the OIDC callback redirects to <code>/login?notice=</code> or <code>?error=</code>. <code>userFromToken()</code> returns null for a blocked user, so a session that somehow exists does not work either.</li>
+    <li>Administrators decide with <code>PUT /api/users/:id/approval {decision: approve|deny, note?}</code>. <i>Deny</i> deletes the user's sessions and disconnects their sockets. An administrator cannot decide on their own account, and an administrator account must be made a regular user before it can be denied.</li>
+    <li><code>GET</code> and <code>PUT /api/users/registration</code> read and change the setting. <code>GET /api/auth/me</code> returns <code>requireApproval</code>, and for administrators also <code>pendingApprovals</code>, which drives the badge on the Users menu.</li>
+  </ul>
+  <h3 id="internals-updates">Automatic updates of published scores</h3>
+  <p><code>services/referenceUpdates.js</code>, started by <code>startReferenceUpdates()</code> in <code>index.js</code>:</p>
+  <ul>
+    <li><b>Settings</b> in <code>settings</code> key <code>referenceUpdates</code>: <code>{enabled: false, everyHours: 24, sources: [cards, project, evalplus], watchFolder: true}</code>. The available sources are <code>cards</code> (<code>references/*.yaml</code>), <code>project</code> (eval_project <code>configs/references</code>), <code>evalplus</code>, <code>leaderboard_v2</code> and <code>leaderboard_v1</code>. The online ones fail with an error entry when there is no network; their cached copy stays.</li>
+    <li><b>Schedule</b>: a <code>setTimeout</code> to the next run, capped at 6 h so that a changed clock or setting is picked up.</li>
+    <li><b>Folder watch</b>: <code>fs.watch</code> on <code>references/</code>. A changed <code>*.yaml</code> is imported 1.5 s after the last change (source <code>cards</code>, trigger <code>folder</code>; one retry after 30 s).</li>
+    <li><b>A run</b> (<code>runReferenceUpdate</code>) takes a snapshot of every published EntryResult, imports the sources, and compares. The log entry holds, per source, the scores added, changed and removed, plus <code>newModels</code>. It goes into <code>settings</code> key <code>referenceUpdateLog</code> (the last 50 runs). When something changed, the run broadcasts <code>references:updated {newModels, sources}</code>.</li>
+    <li>Sources in the Trash are skipped (<code>skipTrashed</code> in <code>services/references.js</code>).</li>
+    <li>Routes: <code>GET /api/references/updates</code> returns settings, state and log; <code>PUT /api/references/updates</code> and <code>POST /api/references/updates/run</code> are for administrators. UI: <code>components/ReferenceUpdates.jsx</code>, on Reference → Sources.</li>
+  </ul>
+  <h3 id="internals-report">Analysis report of one evaluation</h3>
+  <p><code>services/evaluationReport.js</code> <code>buildEvaluationReport()</code>, called by <code>POST /api/analysis/evaluation-report {evaluation, language, teacher, perTask}</code>:</p>
+  <ol>
+    <li><b>Internal analysis, no LLM.</b> Each benchmark is compared against the reference levels in <code>references/standards/llm-thresholds.json</code>: random baseline, <i>minimum</i>, <i>usable</i> and <i>strong</i>, with aliases that map dashboard dataset names. The file's README says where the levels come from; no standard sets fixed numbers. The analysis computes the score above chance, a summary per domain, the weakest subjects (subtasks or a document field), setup warnings (cut-off answers, no answer extracted, request errors) and training suggestions per weak domain.</li>
+    <li><b>Teacher LLM, optional.</b> The analysis LLM from Settings labels failed samples of the weakest benchmarks with an error category and the decisive part of the output, then writes the narrative. Benchmark scores stay authoritative.</li>
+  </ol>
+  <p>The result is stored as an Insight (<code>scope: 'evaluation-report'</code>, <code>key</code> = the evaluation id); <code>GET /api/analysis/evaluation-report?evaluation=</code> lists the stored reports. <code>GET /api/analysis/standards</code> returns the levels; the Leaderboard uses it to group by domain. To change levels, edit the JSON file (it is read again when it changes) and keep <code>aliases</code> in step with dataset names.</p>
+  <h3 id="internals-datasets">Dataset background and per-dataset generation settings</h3>
+  <ul>
+    <li><code>datasets/info/benchmarks.json</code> is maintained by hand and read by <code>services/datasetInfo.js</code>, which reloads it when its time stamp changes. Per dataset it holds the authors, organization, release, paper, homepage, licence, description and subjects; <code>current</code> (what this project runs); <code>recommended</code> (what the paper or model cards use); and <code>verdict</code> with <code>reason</code> (ok, check or change). It feeds the Datasets drawer and the suite editor's <b>Task defaults</b> line (<code>taskDefaults</code> in <code>/api/suites/preview</code>). Entries marked <code>unverified: true</code> were not checked online.</li>
+    <li><code>Dataset.genKwargs</code>, set with <code>PUT /api/datasets/:name/generation</code> (permission <i>Models &amp; suites</i>), holds the task's own generation settings. <code>runner.withTaskSettings()</code> merges them into every suite entry of that dataset, under the entry's own <code>gen_kwargs</code>. The full order of all layers is in the user guide, <a href="user-guide.html#generation-settings">Generation settings</a>, and in evalkit's <code>src/evalkit/generation.py</code>.</li>
+    <li><b>Samples highlight</b> (<code>client/src/components/AnswerHighlight.jsx</code>) finds where the extracted answer, or the target, occurs in the model output and marks it. Nothing is stored for it.</li>
+  </ul>
+
   <h2 id="api">REST API</h2>
   <p>Everything is under <code>/api</code>. Errors are <code>{ "error": "message" }</code> with an HTTP status (<code>routes/util.js</code>: <code>httpError</code>, <code>errorHandler</code>); async handlers are wrapped with <code>ah()</code>.</p>
   <div class="ep-group"><h4>System</h4>
@@ -1467,6 +2246,7 @@ npm --prefix server start        # API + client/dist + /docs on :4000</code></pr
     <div class="ep"><span class="m post">POST</span><code>/api/datasets/sync</code> <code>{verify?}</code> · <code>/:name/inspect</code><span class="d">sync: admin</span></div>
     <div class="ep"><span class="m post">POST</span><code>/api/datasets/upload</code><span class="d">admin. Body <code>{filename, payload, addToInventory?}</code>: payload = the parsed dataset JSON. Merges it into the catalog (<code>loadDatasets</code>, source <code>json:&lt;file&gt;</code>), saves it to <code>DATASET_JSON_DIR</code>, adds the names to the inventory unless <code>addToInventory: false</code>. Returns <code>{loaded, file, names, addedToInventory, unverified}</code> (<code>unverified</code> = names without a catalog <code>status</code>).</span></div>
     <div class="ep"><span class="m put">PUT</span><code>/api/datasets/:name</code></div>
+    <div class="ep"><span class="m put">PUT</span><code>/api/datasets/:name/generation</code><span class="d"><code>{genKwargs | null}</code>: the dataset's own generation settings (permission <i>Models &amp; suites</i>)</span></div>
     <div class="ep"><span class="m del">DEL</span><code>/api/datasets/:name</code></div>
   </div>
   <div class="ep-group"><h4>Suites</h4>
@@ -1478,7 +2258,14 @@ npm --prefix server start        # API + client/dist + /docs on :4000</code></pr
   <div class="ep-group"><h4>Evaluations</h4>
     <div class="ep"><span class="m get">GET</span><code>/api/evaluations</code> · <code>/:id</code></div>
     <div class="ep"><span class="m post">POST</span><code>/api/evaluations</code><span class="d">body <code>{model, suite, name, options, notes, checkpoint: {label, step}, start}</code></span></div>
-    <div class="ep"><span class="m post">POST</span><code>/:id/start</code> · <code>/:id/resume</code> · <code>/:id/cancel</code> · <code>/:id/rerun</code> · <code>/:id/reimport</code> · <code>/:id/watch</code><span class="d">watch body <code>{watch}</code></span></div>
+    <div class="ep"><span class="m post">POST</span><code>/:id/start</code> · <code>/:id/resume</code> · <code>/:id/cancel</code> · <code>/:id/rerun</code> · <code>/:id/reimport</code> · <code>/:id/watch</code><span class="d">watch body <code>{watch}</code>; rerun only for <i>error</i>, in place</span></div>
+    <div class="ep"><span class="m post">POST</span><code>/:id/force-stop</code><span class="d">kill and free the slot at once (manage rights)</span></div>
+    <div class="ep"><span class="m post">POST</span><code>/:id/duplicate</code><span class="d">body <code>{name?, model?, checkpoint?, notes?, start?}</code>; copy owned by the caller; 201</span></div>
+    <div class="ep"><span class="m del">DEL</span><code>/api/evaluations/:id?force=1</code><span class="d">a running evaluation: force stop, then delete (without <code>force</code>: 409)</span></div>
+    <div class="ep"><span class="m put">PUT</span><code>/api/evaluations/queue/settings</code><span class="d">admin: <code>{maxConcurrent?, paused?}</code>; starts queued evaluations at once</span></div>
+    <div class="ep"><span class="m post">POST</span><code>/api/evaluations/queue/move</code><span class="d">admin: <code>{id, to: top|up|down|bottom}</code></span></div>
+    <div class="ep"><span class="m post">POST</span><code>/:id/check</code><span class="d">is main.py still running? follow it again or settle it</span></div>
+    <div class="ep"><span class="m get">GET</span><code>/api/evaluations/slots</code><span class="d"><code>{max, used, runs, queue}</code>; others' private evaluations as <code>{hidden: true}</code></span></div>
     <div class="ep"><span class="m post">POST</span><code>/:id/exclude</code> · <code>/:id/restore</code><span class="d">owner / admin, not while running. Body <code>{entries, reason?}</code>.
       Exclude deletes the entries' EntryResult / TaskResult / Sample docs and records them in <code>Evaluation.excludedEntries</code> (<code>importTask</code> skips them);
       restore removes them from the list and re-imports their tasks from the job folder (<code>services/importer.js</code> <code>excludeEntries</code> / <code>restoreEntries</code>).
@@ -1500,7 +2287,17 @@ npm --prefix server start        # API + client/dist + /docs on :4000</code></pr
       <code>/compare</code> (pick-models comparison) is still used by Model progress's reference gaps.</span></div>
     <div class="ep"><span class="m post">POST</span><code>/api/references/import</code> <code>{kind: project | leaderboard_v2 | leaderboard_v1}</code> · <code>/upload</code> · <code>/scores</code><span class="d">admin</span></div>
     <div class="ep"><span class="m put">PUT</span><code>/api/references/sources/:key/benchmarks/:benchmark</code><span class="d">admin: label, setting, note, evalkit mapping</span></div>
-    <div class="ep"><span class="m del">DEL</span><code>/api/references/sources/:key</code><span class="d">admin</span></div>
+    <div class="ep"><span class="m del">DEL</span><code>/api/references/sources/:key</code><span class="d">admin; moves the source to the Trash</span></div>
+    <div class="ep"><span class="m get">GET</span><code>/api/references/models/:name/similar?limit=</code><span class="d">similar reference models</span></div>
+    <div class="ep"><span class="m get">GET</span><code>/api/references/dossiers</code><span class="d">dossier coverage</span></div>
+    <div class="ep"><span class="m get">GET</span><code>/api/references/updates</code><span class="d">automatic updates: settings, state, log</span></div>
+    <div class="ep"><span class="m put">PUT</span><code>/api/references/updates</code><span class="d">admin: <code>{enabled?, everyHours?, sources?, watchFolder?}</code>; <code>POST /updates/run {sources?}</code> runs one now</span></div>
+  </div>
+  <div class="ep-group"><h4>Trash</h4>
+    <div class="ep"><span class="m get">GET</span><code>/api/trash</code><span class="d">items in the Trash the caller may see</span></div>
+    <div class="ep"><span class="m get">GET</span><code>/api/trash/dependencies/:kind/:id</code><span class="d"><code>{blocking, affected}</code> for the delete dialog</span></div>
+    <div class="ep"><span class="m post">POST</span><code>/api/trash/:kind/:id/restore</code><span class="d">owner, deleter or admin</span></div>
+    <div class="ep"><span class="m del">DEL</span><code>/api/trash/:kind/:id</code><span class="d">admin: delete permanently</span></div>
   </div>
   <div class="ep-group"><h4>Analysis</h4>
     <div class="ep"><span class="m get">GET</span><code>/api/analysis/overview</code> · <code>/leaderboard</code> · <code>/compare?ids=</code> · <code>/history?model=</code></div>
@@ -1520,6 +2317,10 @@ npm --prefix server start        # API + client/dist + /docs on :4000</code></pr
     <div class="ep"><span class="m get">GET</span><code>/report?scope=model|benchmark&amp;key=&amp;suite=</code><span class="d">the factual report (<code>text/markdown</code>)</span></div>
     <div class="ep"><span class="m get">GET</span><code>/ai?scope=&amp;key=&amp;suite=</code><span class="d">up to 10 stored Insights, visibility-filtered</span></div>
     <div class="ep"><span class="m post">POST</span><code>/ai</code><span class="d">body <code>{scope, key, suite?, language}</code>: run an analysis</span></div>
+    <div class="ep"><span class="m post">POST</span><code>/evaluation-report</code><span class="d">body <code>{evaluation, language, teacher, perTask}</code>: analysis report of one evaluation (<a href="#internals-report">details</a>)</span></div>
+    <div class="ep"><span class="m get">GET</span><code>/evaluation-report?evaluation=</code><span class="d">stored reports, newest first</span></div>
+    <div class="ep"><span class="m get">GET</span><code>/standards</code><span class="d">reference levels per benchmark</span></div>
+    <div class="ep"><span class="m post">POST</span><code>/training-report</code><span class="d">body <code>{model, suite?, language, useLlm}</code>; <code>GET /training-report?model=&amp;suite=</code> lists earlier ones</span></div>
   </div>
   <pre><code class="lang-sh">curl localhost:4000/api/system                      # setup check + last runtime warmup
 curl localhost:4000/api/evaluations/&lt;id&gt;            # status, progress, error, command
@@ -1535,6 +2336,12 @@ curl -X POST localhost:4000/api/evaluations/&lt;id&gt;/cancel</code></pre>
     <tr><td><code>evaluation:alert</code></td><td>who can see it*</td><td>Checkpoint alert (see <a href="#checkpoint-alerts">Checkpoint alerts</a>).</td></tr>
     <tr><td><code>evaluation:log</code></td><td><code>eval:&lt;id&gt;</code></td><td><code>{ id, lines }</code>, batched log lines.</td></tr>
     <tr><td><code>datasets:sync</code></td><td>all</td><td>The dataset catalog was reloaded.</td></tr>
+    <tr><td><code>datasets:changed</code></td><td>all</td><td>A dataset JSON file in <code>datasets/</code> was loaded again.</td></tr>
+    <tr><td><code>runs:changed</code></td><td>all</td><td>Run slots or the queue changed (settings, check, move).</td></tr>
+    <tr><td><code>references:import</code></td><td>all</td><td>Progress of a reference import (<code>importState</code>).</td></tr>
+    <tr><td><code>references:updated</code></td><td>all</td><td><code>{newModels, sources}</code>: an automatic update found changes.</td></tr>
+    <tr><td><code>users:pending</code></td><td><code>admins</code></td><td><code>{pending}</code>: accounts waiting for approval.</td></tr>
+    <tr><td><code>auth:changed</code></td><td><code>user:&lt;id&gt;</code></td><td>The user's role or permissions changed (new <code>publicUser</code>).</td></tr>
   </table></div>
   <p>* <code>emitEvaluation()</code>: room <code>users</code> for public evaluations, <code>user:&lt;owner&gt;</code> for private ones. Client → server: <code>eval:join</code>, <code>eval:leave</code>.</p>
   <p>The client joins <code>eval:&lt;id&gt;</code> with <code>useEvaluationRoom(id)</code> while an evaluation page is open.</p>
@@ -1580,10 +2387,10 @@ curl -X POST localhost:4000/api/evaluations/&lt;id&gt;/cancel</code></pre>
 
   <!-- ============================================================ -->
   <h2 id="testing">Testing</h2>
-  <pre><code class="lang-ps">npm --prefix server test          # node --test test/core.test.js  (13 tests)
+  <pre><code class="lang-ps">npm --prefix server test          # node --test test/core.test.js test/features.test.js  (25 tests)
 npm --prefix client run i18n:check # translations: missing keys, placeholders, conflicts (exit 1 on a problem)
 npm --prefix client run build      # the client compiles (Vite)</code></pre>
-  <p><code>server/test/core.test.js</code> holds 13 <code>node:test</code> tests:</p>
+  <p><code>server/test/core.test.js</code> (1–20) and <code>server/test/features.test.js</code> (21–25) hold 25 <code>node:test</code> tests:</p>
   <div class="table-wrap"><table>
     <tr><th>#</th><th>Test</th><th>Covers</th></tr>
     <tr><td>1–3</td><td>progress events · tqdm bars and errors · <code>\n</code> / <code>\r\n</code> / <code>\r</code> splitting</td><td><code>progressParser.js</code></td></tr>
@@ -1592,9 +2399,21 @@ npm --prefix client run build      # the client compiles (Vite)</code></pre>
     <tr><td>8</td><td>runtime warmup creates, probes and cleans</td><td><code>runtime.js</code></td></tr>
     <tr><td>9</td><td>passwords are salted scrypt hashes</td><td><code>services/auth.js</code></td></tr>
     <tr><td>10</td><td>access rules for public / private models and evaluations</td><td><code>access.js</code></td></tr>
-    <tr><td>11</td><td>analysis LLM, both providers, against a local fake HTTP server (thinking, effort, fallback beta header, <code>&lt;think&gt;</code> stripping)</td><td><code>llm.js</code></td></tr>
-    <tr><td>12</td><td>progress insights: improved, regressed, past-best, plateau</td><td><code>progress.js</code> <code>modelInsights</code></td></tr>
-    <tr><td>13</td><td>Japanese server templates keep placeholders; findings are localized</td><td><code>messages.js</code>, <code>benchmarkInsights</code></td></tr>
+    <tr><td>11</td><td>permissions: defaults, grants, administrators, <code>canOperateEvaluation</code>, <code>requirePermission</code></td><td><code>access.js</code>, <code>auth.js</code></td></tr>
+    <tr><td>12</td><td>analysis LLM, both providers, against a local fake HTTP server (thinking, effort, fallback beta header, <code>&lt;think&gt;</code> stripping)</td><td><code>llm.js</code></td></tr>
+    <tr><td>13</td><td>progress insights: improved, regressed, past-best, plateau</td><td><code>progress.js</code> <code>modelInsights</code></td></tr>
+    <tr><td>14</td><td>Japanese server templates keep placeholders; findings are localized</td><td><code>messages.js</code>, <code>benchmarkInsights</code></td></tr>
+    <tr><td>15</td><td>live job folders are never read from <code>job.json</code></td><td><code>liveJobs.js</code></td></tr>
+    <tr><td>16</td><td>a code task counts as finished only after the sandbox scored it</td><td><code>runner.js</code> progress handling</td></tr>
+    <tr><td>17</td><td>external sign-in: ID token signature, claims, redirect checks</td><td><code>oidc.js</code></td></tr>
+    <tr><td>18</td><td>force stop frees the slot at once; the late process end changes nothing</td><td><code>runner.js</code></td></tr>
+    <tr><td>19</td><td>log tail: complete lines, tqdm redraws, offsets to continue from</td><td><code>logTail.js</code></td></tr>
+    <tr><td>20</td><td>resume keeps the settings that change answers; dataset generation settings between suite defaults and entry</td><td><code>runner.js</code></td></tr>
+    <tr><td>21</td><td>soft delete: reads hide deleted documents unless <code>WITH_DELETED</code> or the filter names <code>deletedAt</code>; aggregate gets a <code>$match</code></td><td><code>models/softDelete.js</code></td></tr>
+    <tr><td>22</td><td>registration approval: pending / denied blocked, missing = approved, the reason is shown</td><td><code>registration.js</code></td></tr>
+    <tr><td>23</td><td>delete rules answer 409 with the list; who may restore</td><td><code>trash.js</code></td></tr>
+    <tr><td>24</td><td>run queue settings: 1–64 runs, paused boolean, saved to <code>settings.runQueue</code></td><td><code>runSettings.js</code></td></tr>
+    <tr><td>25</td><td>analysis report: reference levels, lower-is-better, score above chance, aliases</td><td><code>evaluationReport.js</code></td></tr>
   </table></div>
   <ul>
     <li>Tests must not need MongoDB, Python or eval_project; keep pure logic in separate functions.</li>
@@ -1796,7 +2615,7 @@ return &lt;Chart option={option} height={320} /&gt;;</code></pre></div>
   <details><summary>Suite writes recompute the dataset inventory</summary><div class="body"><p>Writing suites directly in MongoDB (scripts, the shell) bypasses the middleware in <code>routes/suites.js</code>. Restart the server or call <code>POST /api/datasets/inventory/refresh</code> afterwards.</p></div></details>
   <details><summary>Findings must be built with msg()</summary><div class="body"><p>A finding pushed as <code>{text: '…'}</code> works in English but is never translated: <code>translateMessage</code> needs <code>key</code> and <code>vars</code>. The messages test catches untranslated benchmark findings only.</p></div></details>
   <details><summary>Insights outlive their evaluations</summary><div class="body"><p>Deleting an evaluation does not delete Insight documents based on it; <code>GET /api/analysis/ai</code> then hides them (not all <code>evaluationIds</code> are visible any more).</p></div></details>
-  <details><summary>The LLM key is read per request</summary><div class="body"><p><code>.env</code> is loaded once at start; after adding the key restart the server. <code>keySet</code> on the System page tells whether the variable is set in the running process.</p></div></details>
+  <details><summary>The LLM key is read per request</summary><div class="body"><p><code>.env</code> is loaded once at start; after adding the key restart the server. <code>keySet</code> on the Settings page tells whether the variable is set in the running process.</p></div></details>
   <details><summary>The client bundle is large</summary><div class="body"><p>antd + ECharts; expected for a local tool. Code-split pages if it becomes a problem.</p></div></details>
 
   <div class="pager">

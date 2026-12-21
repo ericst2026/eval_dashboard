@@ -11,6 +11,7 @@ import { useI18n } from '../i18n.jsx';
 import { api } from '../api.js';
 import { useAuth } from '../auth.jsx';
 import { PageTitle, useAction, useApi } from '../components/common.jsx';
+import RunSlots from '../components/RunSlots.jsx';
 
 export default function System() {
   const { t } = useI18n();
@@ -43,6 +44,7 @@ export default function System() {
           </Space>
         )}
       </Card>
+      <div style={{ marginTop: 16 }}><RunSlots /></div>
       {isAdmin && <Alert type="info" showIcon style={{ marginTop: 16 }} message={<span>{t('The analysis LLM (vLLM / Claude) is configured on the')} <Link to="/settings">{t('Settings')}</Link> {t('page.')}</span>} />}
       {data && <RuntimeCard report={data.runtime} canRun={isAdmin} onWarmup={async () => {
         const r = await act(() => api.post('/system/warmup'), (rep) => (rep.ok ? t('Runtime folders ready') : t('Some runtime folders are not usable')));

@@ -6,7 +6,6 @@ runtime
 .git
 client/dist
 docs/papers
-docs/lecture/build
 **/*.log
 **/__pycache__
 **/.pytest_cache

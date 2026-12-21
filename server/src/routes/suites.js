@@ -4,13 +4,18 @@ import yaml from 'js-yaml';
 import { Router } from 'express';
 import { config } from '../config.js';
 import { Dataset, Evaluation, Suite } from '../models/index.js';
-import { canEditSuite, evaluationFilter, ownerNames } from '../services/access.js';
-import { requireAdmin } from '../services/auth.js';
+import { WITH_DELETED } from '../models/softDelete.js';
+import { canEditSuite, evaluationFilter, ownerNames, PERMISSION_DENIED } from '../services/access.js';
+import { requireAdmin, requirePermission } from '../services/auth.js';
+
+const configure = requirePermission('configure');
 import { refreshInventory } from '../services/inventory.js';
 import { cleanSuite, validateSuite } from '../services/evalkitSchema.js';
 import { importProjectSuites } from '../services/projectConfigs.js';
 import { dumpYaml, sameData, suiteYamlData } from '../services/yamlFiles.js';
 import { ah, httpError } from './util.js';
+import { assertDeletable, dependencies, moveToTrash } from '../services/trash.js';
+import { datasetInfo } from '../services/datasetInfo.js';
 
 const router = Router();
 
@@ -25,10 +30,7 @@ async function editableSuite(id, user) {
   let doc = null;
   try { doc = await Suite.findById(id); } catch { /* bad id */ }
   if (!doc) throw httpError(404, 'suite not found');
-  if (!canEditSuite(doc, user)) {
-    throw httpError(403, doc.owner ? 'only the owner of this suite (or an administrator) can change it'
-      : 'shared project suites can only be changed by an administrator');
-  }
+  if (!canEditSuite(doc, user)) throw httpError(403, PERMISSION_DENIED.configure);
   return doc;
 }
 
@@ -42,9 +44,22 @@ function checked(body) {
 /** Datasets behind the suite's entries: status, request types and document counts. */
 async function withDatasetInfo(suite) {
   const names = suite.tasks.map((t) => t.name);
-  const ds = await Dataset.find({ name: { $in: names } }, { name: 1, kind: 1, status: 1, requestTypes: 1, nDocs: 1, nSubtasks: 1, nAvailable: 1, needsJudge: 1 }).lean();
+  const ds = await Dataset.find({ name: { $in: names } }, { name: 1, kind: 1, status: 1, requestTypes: 1, nDocs: 1, nSubtasks: 1, nAvailable: 1, needsJudge: 1, genKwargs: 1 }).lean();
   const byName = new Map(ds.map((d) => [d.name, d]));
-  const tasks = suite.tasks.map((t) => ({ ...t, dataset: byName.get(t.name) || null }));
+  // the task's own settings, shown next to each entry: what applies when the entry leaves a field empty.
+  // num_fewshot / generation: the task YAML as described in datasets/info/benchmarks.json;
+  // genKwargs: the dataset's generation settings (Datasets page), merged at run time under the entry's gen_kwargs
+  // (runner.withTaskSettings; full order: user guide, "Generation settings: where each belongs").
+  const taskDefaults = (name, d) => {
+    const cur = datasetInfo(name)?.current || {};
+    const out = {
+      num_fewshot: typeof cur.num_fewshot === 'number' ? cur.num_fewshot : null,
+      generation: cur.generation || cur.mode || null,
+      genKwargs: d?.genKwargs && Object.keys(d.genKwargs).length ? d.genKwargs : null,
+    };
+    return out.num_fewshot === null && !out.generation && !out.genKwargs ? null : out;
+  };
+  const tasks = suite.tasks.map((t) => ({ ...t, dataset: byName.get(t.name) || null, taskDefaults: taskDefaults(t.name, byName.get(t.name)) }));
   const known = tasks.filter((t) => t.dataset);
   const docs = (t) => {
     const n = t.dataset?.nDocs;
@@ -92,13 +107,13 @@ router.get('/:id', ah(async (req, res) => {
   res.json({ ...(await withDatasetInfo(s)), yaml: dumpYaml(suiteYamlData(s)), canEdit: canEditSuite(s, req.user) });
 }));
 
-router.post('/', ah(async (req, res) => {
+router.post('/', configure, ah(async (req, res) => {
   const suite = checked(req.body);
-  if (await Suite.exists({ name: suite.name, category: { $ne: 'reference' } })) throw httpError(409, `a suite named "${suite.name}" exists already`);
+  if (await Suite.exists({ name: suite.name, category: { $ne: 'reference' } }).setOptions(WITH_DELETED)) throw httpError(409, `a suite named "${suite.name}" exists already (perhaps in the Trash)`);
   res.status(201).json(await Suite.create({ ...suite, source: 'dashboard', owner: req.user._id }));
 }));
 
-router.put('/:id', ah(async (req, res) => {
+router.put('/:id', configure, ah(async (req, res) => {
   const doc = await editableSuite(req.params.id, req.user);
   const suite = checked(req.body);
   if (suite.name !== doc.name && doc.source === 'project') throw httpError(400, 'project suites keep their name; duplicate the suite to rename it');
@@ -116,15 +131,32 @@ router.put('/:id', ah(async (req, res) => {
   res.json(doc);
 }));
 
-router.post('/:id/duplicate', ah(async (req, res) => {
+/**
+ * Copy a suite into a new dashboard suite owned by the user (anyone who can see a suite may copy it).
+ * Body (all optional): name (default: the first free "<name>-copy", "<name>-copy-2", …), description,
+ * content: the suite as edited but not saved ({priority, defaults, tasks, exclude}); without it the saved suite is copied.
+ */
+router.post('/:id/duplicate', configure, ah(async (req, res) => {
   const doc = await Suite.findById(req.params.id).lean().catch(() => null);
-  if (!doc) throw httpError(404, 'suite not found');
-  const suite = checked({ ...doc, name: req.body?.name || `${doc.name}-copy` });
-  if (await Suite.exists({ name: suite.name, category: { $ne: 'reference' } })) throw httpError(409, `a suite named "${suite.name}" exists already`);
+  if (!doc || doc.category === 'reference') throw httpError(404, 'suite not found');
+  const body = req.body || {};
+  const content = body.content && typeof body.content === 'object' ? body.content : doc;
+  const name = String(body.name || '').trim() || await freeName(`${doc.name}-copy`);
+  const suite = checked({ ...content, name, description: body.description ?? content.description ?? doc.description });
+  if (await Suite.exists({ name: suite.name, category: { $ne: 'reference' } }).setOptions(WITH_DELETED)) throw httpError(409, `a suite named "${suite.name}" exists already (perhaps in the Trash)`);
   res.status(201).json(await Suite.create({ ...suite, source: 'dashboard', owner: req.user._id }));
 }));
 
-router.post('/:id/reset', ah(async (req, res) => {
+/** `base`, or `base-2`, `base-3`, … whichever is not taken by a suite yet. */
+async function freeName(base) {
+  const taken = new Set((await Suite.find({ category: { $ne: 'reference' } }, { name: 1 }).setOptions(WITH_DELETED).lean()).map((s) => s.name));
+  if (!taken.has(base)) return base;
+  let i = 2;
+  while (taken.has(`${base}-${i}`)) i += 1;
+  return `${base}-${i}`;
+}
+
+router.post('/:id/reset', configure, ah(async (req, res) => {
   const doc = await editableSuite(req.params.id, req.user);
   if (doc.source !== 'project') throw httpError(400, 'only project suites can be reset');
   const original = cleanSuite({ ...yaml.load(await fs.readFile(path.join(config.evalProject, doc.projectFile), 'utf8')), name: doc.name });
@@ -133,11 +165,12 @@ router.post('/:id/reset', ah(async (req, res) => {
   res.json(doc);
 }));
 
-router.delete('/:id', ah(async (req, res) => {
+router.delete('/:id', configure, ah(async (req, res) => {
   const doc = await editableSuite(req.params.id, req.user);
-  if (await Evaluation.exists({ suite: doc._id, status: { $in: ['running', 'pending'] } })) throw httpError(409, 'the suite is used by a pending or running evaluation');
-  await doc.deleteOne();
-  res.json({ ok: true });
+  const deps = await dependencies('suite', doc);
+  assertDeletable(deps, 'suite');
+  await moveToTrash('suite', doc, req.user);
+  res.json({ ok: true, trash: true, ...deps });
 }));
 
 export default router;

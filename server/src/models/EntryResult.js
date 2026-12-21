@@ -1,5 +1,6 @@
 // Collection `entryresults`.
 import mongoose, { Schema, Mixed } from './_common.js';
+import { softDelete } from './softDelete.js';
 
 // One suite entry (benchmark) of one evaluation: size-weighted combination of its leaf tasks.
 const entryResultSchema = new Schema({
@@ -19,5 +20,6 @@ const entryResultSchema = new Schema({
 entryResultSchema.index({ evaluation: 1, entry: 1 }, { unique: true });
 entryResultSchema.index({ modelName: 1, entry: 1 });
 
+entryResultSchema.plugin(softDelete, { index: false }); // deletedAt: hidden everywhere unless asked for (models/softDelete.js)
 export const EntryResult = mongoose.model('EntryResult', entryResultSchema);
 export default EntryResult;

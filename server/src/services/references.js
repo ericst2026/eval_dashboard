@@ -26,11 +26,13 @@ import path from 'node:path';
 import yaml from 'js-yaml';
 import { config } from '../config.js';
 import { EntryResult, Evaluation, Suite, TaskResult } from '../models/index.js';
+import { WITH_DELETED } from '../models/softDelete.js';
 import {
   hasReferenceSource, listReferenceModels, listReferenceSources, referenceScores, writeReferenceSource,
 } from './referenceStore.js';
 import { broadcast } from '../socket.js';
 import { isProportion as isProportionMetric } from './stats.js';
+import { dossierFor } from './dossiers.js';
 
 const isNum = (v) => typeof v === 'number' && Number.isFinite(v);
 const cacheDir = () => path.join(config.runtimeDir, 'references', 'cache');
@@ -83,6 +85,11 @@ export function parseModelName(name, hint = {}) {
 /** Replace all scores of a source (suite + reference models + reference evaluations). */
 const writeSource = (source, models, scores) => writeReferenceSource(source, models, scores);
 
+/** A table whose source is in the Trash is not imported again (restore it there first). */
+async function skipTrashed(fn, file) {
+  try { return await fn(); } catch (err) { if (err.status === 409) return { file, skipped: err.message }; throw err; }
+}
+
 /* ---------------------------------------------------- import: eval_project */
 export async function importProjectReferences() {
   const dir = path.join(config.evalProject, 'configs', 'references');
@@ -91,8 +98,8 @@ export async function importProjectReferences() {
   const out = [];
   for (const f of files) {
     const data = yaml.load(await fs.readFile(path.join(dir, f), 'utf8')) || {};
-    out.push(await importReferenceDocument(data, { key: `project:${data.id || f.replace(/\.ya?ml$/, '')}`, origin: 'project',
-      kind: 'report', file: `configs/references/${f}` }));
+    out.push(await skipTrashed(() => importReferenceDocument(data, { key: `project:${data.id || f.replace(/\.ya?ml$/, '')}`, origin: 'project',
+      kind: 'report', file: `configs/references/${f}` }), f));
   }
   return out;
 }
@@ -104,8 +111,8 @@ export async function importDashboardReferences() {
   const out = [];
   for (const f of files) {
     const data = yaml.load(await fs.readFile(path.join(config.referencesDir, f), 'utf8')) || {};
-    out.push(await importReferenceDocument(data, { key: `card:${data.id || f.replace(/\.ya?ml$/, '')}`, origin: 'card', kind: 'report',
-      file: `references/${f}` }));
+    out.push(await skipTrashed(() => importReferenceDocument(data, { key: `card:${data.id || f.replace(/\.ya?ml$/, '')}`, origin: 'card', kind: 'report',
+      file: `references/${f}` }), f));
   }
   return out;
 }
@@ -395,7 +402,7 @@ export async function importLeaderboardV1({ refresh = false, progress = () => {}
 
 /** A shared suite that reproduces a leaderboard's settings (created once; edits are kept). */
 async function ensureSuite(name, description, tasks) {
-  if (await Suite.exists({ name, category: { $ne: 'reference' } })) return;
+  if (await Suite.exists({ name, category: { $ne: 'reference' } }).setOptions(WITH_DELETED)) return;
   await Suite.create({ name, description, priority: 5, defaults: {}, tasks, exclude: [], source: 'dashboard', owner: null });
 }
 
@@ -572,9 +579,9 @@ export async function compareWithReferences({ evaluations, models = [], sources 
  *
  * A "session" is one published benchmark of one source (e.g. GSM8K in the Qwen3 report) that the
  * evaluation can be scored on (its `evalkit` mapping). For each session: your score and every
- * reference model that has it, ranked. The aggregate covers the reference models that have at
- * least half of the sessions in scope: each one's average over the sessions it has, your average
- * over THE SAME sessions (so the comparison is fair) and the rank that follows.
+ * reference model that has it, ranked. The aggregate covers the reference models that have ALL
+ * sessions in scope (`partial` counts the others): their averages and yours span the same sessions,
+ * so the rank is your place in the list sorted by average.
  *
  * @param ev        the evaluation (lean document)
  * @param sources   limit to these source keys; empty = all sources the evaluation matches
@@ -633,29 +640,27 @@ export async function evaluationStandings(ev, { sources = [] } = {}) {
   }).filter((x) => x.refs.length);
   out.sessions = sessions;
 
-  // aggregate: reference models with >= 50 % of the sessions
-  const need = Math.ceil(sessions.length / 2);
+  // aggregate: the reference models that have EVERY session, so each average covers the same sessions
+  // as yours and the rank is your place in the list sorted by average (no score/rank contradiction)
   const per = new Map();
   for (const s of sessions) {
     for (const r of s.refs) {
       if (!per.has(r.model)) per.set(r.model, []);
-      per.get(r.model).push({ key: s.key, value: r.value, ours: s.ours.value });
+      per.get(r.model).push(r.value);
     }
   }
   const avg = (xs) => xs.reduce((a, b) => a + b, 0) / xs.length;
-  const rows = [...per.entries()].filter(([, xs]) => sessions.length && xs.length >= need).map(([model, xs]) => {
-    const value = avg(xs.map((x) => x.value));
-    const oursSame = avg(xs.map((x) => x.ours));
-    return { model, n: xs.length, value, oursSame, delta: oursSame - value, complete: xs.length === sessions.length };
-  }).sort((a, b) => b.value - a.value);
-  const ahead = rows.filter((r) => r.value > r.oursSame).length;
+  const ours = sessions.length ? avg(sessions.map((s) => s.ours.value)) : null;
+  const rows = [...per.entries()].filter(([, xs]) => sessions.length && xs.length === sessions.length)
+    .map(([model, xs]) => { const value = avg(xs); return { model, value, delta: ours - value }; })
+    .sort((a, b) => b.value - a.value);
   out.aggregate = {
-    nSessions: sessions.length, need, ours: sessions.length ? avg(sessions.map((s) => s.ours.value)) : null,
-    rows, rank: ahead + 1, of: rows.length + 1,
+    nSessions: sessions.length, ours, rows, rank: rows.filter((r) => r.value > ours).length + 1, of: rows.length + 1,
+    partial: per.size - rows.length,
   };
   const names = [...new Set([...per.keys()])];
   const meta = await listReferenceModels({ names });
-  for (const m of meta) out.models[m.name] = { family: m.family, sizeB: m.sizeB, activeB: m.activeB, kind: m.kind, version: m.version };
+  for (const m of meta) out.models[m.name] = { family: m.family, sizeB: m.sizeB, activeB: m.activeB, kind: m.kind, version: m.version, ...dossierFacets(m) };
   return out;
 }
 
@@ -751,4 +756,16 @@ export async function benchmarkField({ source, benchmark, scope }) {
     note: spec.note || spec.why || null, mapped: Boolean(spec.evalkit?.length),
     needs: [spec.evalkit, ...(spec.evalkit_alt || [])].filter((x) => x?.length).map((set) => set.map(describe).join(' + ')),
     ranking, evaluations };
+}
+
+/**
+ * Filter facets of a reference model from its dossier (Compare with mine): organization, release month,
+ * dense or mixture-of-experts, context length (max_position_embeddings), license. null where unknown.
+ */
+function dossierFacets(m) {
+  const { architecture: a, family: f } = dossierFor(m.name, { family: m.family });
+  const released = f?.release_date?.value ? String(f.release_date.value).slice(0, 7) : null;
+  const moe = a ? Boolean(a.moe || a.num_experts || a.n_routed_experts) : (isNum(m.activeB) ? true : null);
+  return { organization: f?.organization || null, released, moe, context: a?.max_position_embeddings || null,
+    license: a?.license || f?.license?.value || null };
 }

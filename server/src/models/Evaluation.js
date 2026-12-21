@@ -1,5 +1,6 @@
 // Collection `evaluations`.
 import mongoose, { Schema, Mixed, VISIBILITY } from './_common.js';
+import { softDelete } from './softDelete.js';
 
 const taskProgressSchema = new Schema({
   name: String,
@@ -12,6 +13,7 @@ const taskProgressSchema = new Schema({
   finishedAt: Date,
   error: String,
   skipped: Boolean, // finished in an earlier attempt (resume)
+  stages: { type: Mixed, default: undefined }, // [{stage, startedAt, endedAt}]: load, prompts, requests, scoring, sandbox
 }, { _id: false });
 
 const evaluationSchema = new Schema({
@@ -40,13 +42,16 @@ const evaluationSchema = new Schema({
   exitCode: Number,
   error: String,
   logFile: String,
+  // how far the server has read the log of the current attempt (runner.js / logTail.js): a restarted server
+  // continues following a still running main.py from here
+  runLog: { offset: Number, startOffset: Number, lastOutputAt: Date },
   progress: {
     phase: { type: String, default: null }, // starting | planning | running | finishing
     jobStatus: { type: String, default: null }, // evalkit's job status from job_done
     nTasks: { type: Number, default: 0 },
     nDone: { type: Number, default: 0 },
     nFailed: { type: Number, default: 0 },
-    current: { type: Mixed, default: null }, // {task, entry, index, nDocs, startedAt, requests: {label, done, total}}
+    current: { type: Mixed, default: null }, // {task, entry, index, nDocs, startedAt, stage, stages, cached, toRequest, requests: {label, done, total, eta, rate}}
     remaining: { type: [String], default: [] },
     tasks: { type: [taskProgressSchema], default: [] },
     lastEventAt: Date,
@@ -73,5 +78,6 @@ evaluationSchema.index({ visibility: 1, owner: 1 });
 evaluationSchema.index({ origin: 1, suiteName: 1, modelName: 1 });
 evaluationSchema.index({ modelName: 1, suiteName: 1, createdAt: -1 });
 
+evaluationSchema.plugin(softDelete); // deletedAt: hidden everywhere unless asked for (models/softDelete.js)
 export const Evaluation = mongoose.model('Evaluation', evaluationSchema);
 export default Evaluation;

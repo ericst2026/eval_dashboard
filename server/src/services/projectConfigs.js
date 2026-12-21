@@ -5,7 +5,8 @@ import path from 'node:path';
 import yaml from 'js-yaml';
 import { config } from '../config.js';
 import { ModelProfile, Suite } from '../models/index.js';
-import { cleanSuite } from './evalkitSchema.js';
+import { WITH_DELETED } from '../models/softDelete.js';
+import { cleanSuite, DEFAULT_TOKENIZER_PATH } from './evalkitSchema.js';
 import { sameData } from './yamlFiles.js';
 
 const configsDir = () => path.join(config.evalProject, 'configs');
@@ -51,14 +52,16 @@ export async function importProjectModels({ overwrite = false } = {}) {
     if (item.error) { report.errors.push(`${item.file}: ${item.error}`); continue; }
     const cfg = item.data;
     const name = cfg.name || path.basename(item.file).replace(/\.ya?ml$/, '');
-    const existing = await ModelProfile.findOne({ name, category: { $ne: 'reference' } });
+    const existing = await ModelProfile.findOne({ name, category: { $ne: 'reference' } }).setOptions(WITH_DELETED); // a deleted one stays deleted
     if (!existing) {
-      await ModelProfile.create({ name, description: cfg.description || '', config: { ...cfg, name },
+      await ModelProfile.create({ name, description: cfg.description || '', config: { ...cfg, name, tokenizer_path: DEFAULT_TOKENIZER_PATH },
         source: 'project', projectFile: item.file, comments: item.comments });
       report.created += 1;
     } else if (existing.source === 'project' && (!existing.modified || overwrite)) {
-      if (!sameData(existing.config, { ...cfg, name }) || existing.modified) {
-        existing.set({ config: { ...cfg, name }, description: cfg.description || '', modified: false,
+      // keep the dashboard-only tokenizer_path (it is not in the project file)
+      const next = { ...cfg, name, tokenizer_path: existing.config?.tokenizer_path ?? DEFAULT_TOKENIZER_PATH };
+      if (!sameData(existing.config, next) || existing.modified) {
+        existing.set({ config: next, description: cfg.description || '', modified: false,
           projectFile: item.file, comments: item.comments });
         existing.markModified('config');
         await existing.save();
@@ -77,7 +80,7 @@ export async function importProjectSuites({ overwrite = false } = {}) {
     if (item.error) { report.errors.push(`${item.file}: ${item.error}`); continue; }
     const name = item.data.name || path.basename(item.file).replace(/\.ya?ml$/, '');
     const suite = cleanSuite({ ...item.data, name });
-    const existing = await Suite.findOne({ name, category: { $ne: 'reference' } });
+    const existing = await Suite.findOne({ name, category: { $ne: 'reference' } }).setOptions(WITH_DELETED); // a deleted one stays deleted
     const doc = { ...suite, source: 'project', projectFile: item.file, comments: item.comments, modified: false };
     if (!existing) {
       await Suite.create(doc);

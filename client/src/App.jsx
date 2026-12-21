@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
-import { App as AntApp, Avatar, Badge, Button, ConfigProvider, Dropdown, Grid, Layout, Menu, Space, Tag, Tooltip, Typography, theme as antTheme } from 'antd';
+import { App as AntApp, Avatar, Badge, Button, ConfigProvider, Dropdown, Grid, Layout, Menu, Result, Space, Tag, Tooltip, Typography, theme as antTheme } from 'antd';
 import {
   AppstoreOutlined, BarChartOutlined, BulbOutlined, CloudServerOutlined, DashboardOutlined, DatabaseOutlined,
   BookOutlined, DiffOutlined, ExperimentOutlined, FundOutlined, LinkOutlined, TableOutlined, ImportOutlined, LineChartOutlined, OrderedListOutlined,
-  AimOutlined, ControlOutlined, GlobalOutlined, KeyOutlined, LogoutOutlined, NodeIndexOutlined, RobotOutlined, SettingOutlined, TrophyOutlined,
+  AimOutlined, ControlOutlined, GlobalOutlined, HourglassOutlined, KeyOutlined, LogoutOutlined, RestOutlined, NodeIndexOutlined, RobotOutlined, SettingOutlined, TeamOutlined, TrophyOutlined,
 } from '@ant-design/icons';
 import enUS from 'antd/locale/en_US';
 import jaJP from 'antd/locale/ja_JP';
@@ -29,8 +29,11 @@ import {
   ReferenceComparePage, ReferenceModelsPage, ReferenceScoresPage, ReferenceSourcesPage,
 } from './pages/ReferenceScores.jsx';
 import ImportJobs from './pages/ImportJobs.jsx';
+import RunQueue from './pages/RunQueue.jsx';
 import System from './pages/System.jsx';
 import Settings from './pages/Settings.jsx';
+import Users from './pages/Users.jsx';
+import Trash from './pages/Trash.jsx';
 
 const { Sider, Content, Header } = Layout;
 
@@ -42,16 +45,17 @@ const MENU = [
     { key: '/suites', icon: <AppstoreOutlined />, label: tk('Test suites') },
   ] },
   { type: 'group', label: tk('Evaluate'), children: [
-    { key: '/evaluations/new', icon: <ExperimentOutlined />, label: tk('New evaluation') },
+    { key: '/evaluations/new', icon: <ExperimentOutlined />, label: tk('New evaluation'), perm: 'run' },
     { key: '/evaluations', icon: <OrderedListOutlined />, label: tk('Evaluations') },
+    { key: '/queue', icon: <HourglassOutlined />, label: tk('Run queue') },
     { key: '/import', icon: <ImportOutlined />, label: tk('Import jobs'), admin: true },
   ] },
   { type: 'group', label: tk('Analyze'), children: [
-    { key: '/analysis/leaderboard', icon: <TrophyOutlined />, label: tk('Leaderboard') },
-    { key: '/analysis/compare', icon: <DiffOutlined />, label: tk('Compare') },
-    { key: '/analysis/progress', icon: <NodeIndexOutlined />, label: tk('Model progress') },
-    { key: '/analysis/benchmark', icon: <AimOutlined />, label: tk('Benchmark view') },
-    { key: '/analysis/history', icon: <LineChartOutlined />, label: tk('Trends & regressions') },
+    { key: '/analysis/leaderboard', icon: <TrophyOutlined />, label: tk('Leaderboard'), perm: 'analysis' },
+    { key: '/analysis/compare', icon: <DiffOutlined />, label: tk('Compare'), perm: 'analysis' },
+    { key: '/analysis/progress', icon: <NodeIndexOutlined />, label: tk('Model progress'), perm: 'analysis' },
+    { key: '/analysis/benchmark', icon: <AimOutlined />, label: tk('Benchmark view'), perm: 'analysis' },
+    { key: '/analysis/history', icon: <LineChartOutlined />, label: tk('Trends & regressions'), perm: 'analysis' },
   ] },
   { type: 'group', label: tk('Reference'), children: [
     { key: '/reference/models', icon: <BookOutlined />, label: tk('Reference models') },
@@ -59,9 +63,29 @@ const MENU = [
     { key: '/reference/compare', icon: <FundOutlined />, label: tk('Compare with mine') },
     { key: '/reference/sources', icon: <LinkOutlined />, label: tk('Sources') },
   ] },
-  { key: '/settings', icon: <ControlOutlined />, label: tk('Settings'), admin: true },
-  { key: '/system', icon: <SettingOutlined />, label: tk('System') },
+  { type: 'group', label: tk('Manage'), children: [
+    { key: '/users', icon: <TeamOutlined />, label: tk('Users'), admin: true },
+    { key: '/trash', icon: <RestOutlined />, label: tk('Trash') },
+    { key: '/settings', icon: <ControlOutlined />, label: tk('Settings'), admin: true },
+    { key: '/system', icon: <SettingOutlined />, label: tk('System'), admin: true },
+  ] },
 ];
+
+/** Pages that need a permission (Users page); without it a short note is shown (the API refuses anyway). */
+function NeedsPermission({ permission, children }) {
+  const { can } = useAuth();
+  const { t } = useI18n();
+  const what = { run: t('running evaluations'), analysis: t('the analysis pages') }[permission] || permission;
+  return can(permission) ? children
+    : <Result status="403" title={t('No permission')} subTitle={t('Your account has no permission for {what}. An administrator can grant it on the Users page.', { what })} />;
+}
+
+/** Pages for administrators: others see a short note instead (the API refuses them anyway). */
+function AdminOnly({ children }) {
+  const { isAdmin } = useAuth();
+  const { t } = useI18n();
+  return isAdmin ? children : <Result status="403" title={t('Administrators only')} subTitle={t('This page is for administrators. Ask an administrator if you need a change here.')} />;
+}
 
 /** Old links (/analysis/reference?evaluation=…) → Reference → Compare with mine. */
 function LegacyReferenceRedirect() {
@@ -72,8 +96,8 @@ function LegacyReferenceRedirect() {
 function selectedKey(pathname) {
   if (pathname === '/') return '/';
   if (pathname.startsWith('/evaluations/new')) return '/evaluations/new';
-  const keys = ['/models', '/datasets', '/suites', '/evaluations', '/import', '/analysis/leaderboard', '/analysis/compare',
-    '/analysis/progress', '/analysis/benchmark', '/analysis/history', '/reference/models', '/reference/scores', '/reference/compare', '/reference/sources', '/settings', '/system'];
+  const keys = ['/models', '/datasets', '/suites', '/evaluations', '/queue', '/import', '/analysis/leaderboard', '/analysis/compare',
+    '/analysis/progress', '/analysis/benchmark', '/analysis/history', '/reference/models', '/reference/scores', '/reference/compare', '/reference/sources', '/users', '/trash', '/settings', '/system'];
   return keys.find((k) => pathname.startsWith(k)) || '/';
 }
 
@@ -94,7 +118,7 @@ function Shell({ mode, setMode }) {
   useSocketEvent('evaluation:update', () => {
     fetch('/api/system').then((r) => r.json()).then((s) => setRunning(s.running || 0)).catch(() => {});
   });
-  const { user, isAdmin, signOut } = useAuth();
+  const { user, isAdmin, can, signOut, pendingApprovals } = useAuth();
   const { t, lang, setLang } = useI18n();
   const { notification } = AntApp.useApp();
   const navigate = useNavigate();
@@ -117,11 +141,13 @@ function Shell({ mode, setMode }) {
   });
   const [passwordOpen, setPasswordOpen] = useState(false);
   const items = useMemo(() => {
-    const visible = (i) => !i.admin || isAdmin;
+    const visible = (i) => (!i.admin || isAdmin) && (!i.perm || can(i.perm));
     const link = (i) => (i.children ? { ...i, label: t(i.label), children: i.children.filter(visible).map(link) }
-      : i.type ? { ...i, label: t(i.label) } : { key: i.key, icon: i.icon, label: <Link to={i.key}>{t(i.label)}</Link> });
-    return MENU.filter(visible).map(link);
-  }, [isAdmin, t]);
+      : i.type ? { ...i, label: t(i.label) } : { key: i.key, icon: i.icon, label: <Link to={i.key}>{t(i.label)}
+        {/* administrators: registration requests waiting for approval */}
+        {i.key === '/users' && pendingApprovals > 0 && <Badge count={pendingApprovals} size="small" style={{ marginInlineStart: 8 }} />}</Link> });
+    return MENU.filter(visible).map(link).filter((g) => !g.children || g.children.length); // no empty groups (Manage for users)
+  }, [isAdmin, can, t, pendingApprovals]);
   const initials = (user.displayName || user.username).slice(0, 1).toUpperCase();
   const tokens = PALETTE[mode];
 
@@ -153,12 +179,12 @@ function Shell({ mode, setMode }) {
             <Dropdown trigger={['click']} menu={{ items: [
               { key: 'who', disabled: true, label: <Space direction="vertical" size={0}>
                 <Typography.Text strong>{user.displayName || user.username}</Typography.Text>
-                <Typography.Text type="secondary" style={{ fontSize: 12 }}>@{user.username}{isAdmin ? ` · ${t('administrator')}` : ''}</Typography.Text>
+                <Typography.Text type="secondary" style={{ fontSize: 12 }}>@{user.username}{isAdmin ? ` · ${t('administrator')}` : ''}{user.source === 'external' ? ` · ${t('external account')}` : ''}</Typography.Text>
               </Space> },
               { type: 'divider' },
-              { key: 'password', icon: <KeyOutlined />, label: t('Change password'), onClick: () => setPasswordOpen(true) },
+              user.source !== 'external' && { key: 'password', icon: <KeyOutlined />, label: t('Change password'), onClick: () => setPasswordOpen(true) },
               { key: 'logout', icon: <LogoutOutlined />, label: t('Sign out'), onClick: signOut },
-            ] }}>
+            ].filter(Boolean) }}>
               <Button type="text" style={{ paddingInline: 6 }} aria-label={t('account menu')}>
                 <Space size={8}>
                   <Avatar size={26} style={{ background: tokens.series[0], fontSize: 13 }}>{initials}</Avatar>
@@ -179,22 +205,25 @@ function Shell({ mode, setMode }) {
             <Route path="/suites/new" element={<SuiteEditor />} />
             <Route path="/suites/:id" element={<SuiteEditor />} />
             <Route path="/evaluations" element={<Evaluations />} />
-            <Route path="/evaluations/new" element={<NewEvaluation />} />
+            <Route path="/evaluations/new" element={<NeedsPermission permission="run"><NewEvaluation /></NeedsPermission>} />
             <Route path="/evaluations/:id" element={<EvaluationDetail />} />
-            <Route path="/import" element={<ImportJobs />} />
-            <Route path="/analysis/leaderboard" element={<Leaderboard />} />
-            <Route path="/analysis/compare" element={<Compare />} />
-            <Route path="/analysis/history" element={<History />} />
-            <Route path="/analysis/progress" element={<ModelProgress />} />
-            <Route path="/analysis/benchmark" element={<BenchmarkView />} />
+            <Route path="/queue" element={<RunQueue />} />
+            <Route path="/trash" element={<Trash />} />
+            <Route path="/import" element={<AdminOnly><ImportJobs /></AdminOnly>} />
+            <Route path="/analysis/leaderboard" element={<NeedsPermission permission="analysis"><Leaderboard /></NeedsPermission>} />
+            <Route path="/analysis/compare" element={<NeedsPermission permission="analysis"><Compare /></NeedsPermission>} />
+            <Route path="/analysis/history" element={<NeedsPermission permission="analysis"><History /></NeedsPermission>} />
+            <Route path="/analysis/progress" element={<NeedsPermission permission="analysis"><ModelProgress /></NeedsPermission>} />
+            <Route path="/analysis/benchmark" element={<NeedsPermission permission="analysis"><BenchmarkView /></NeedsPermission>} />
             <Route path="/reference/models" element={<ReferenceModelsPage />} />
             <Route path="/reference/scores" element={<ReferenceScoresPage />} />
             <Route path="/reference/compare" element={<ReferenceComparePage />} />
             <Route path="/reference/sources" element={<ReferenceSourcesPage />} />
             <Route path="/reference" element={<Navigate to="/reference/models" replace />} />
             <Route path="/analysis/reference" element={<LegacyReferenceRedirect />} />
-            <Route path="/system" element={<System />} />
-            <Route path="/settings" element={<Settings />} />
+            <Route path="/users" element={<AdminOnly><Users /></AdminOnly>} />
+            <Route path="/system" element={<AdminOnly><System /></AdminOnly>} />
+            <Route path="/settings" element={<AdminOnly><Settings /></AdminOnly>} />
             <Route path="*" element={<Navigate to="/" />} />
           </Routes>
         </Content>

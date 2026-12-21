@@ -9,7 +9,7 @@ export function errorHandler(err, _req, res, _next) {
   let message = err.message || String(err);
   if (err.code === 11000) {
     status = 409;
-    message = `already exists: ${JSON.stringify(err.keyValue || {})}`;
+    message = `already exists: ${JSON.stringify(err.keyValue || {})} (a deleted item may hold the name: see the Trash)`;
   } else if (err.name === 'CastError') {
     status = 400;
     message = `invalid id: ${err.value}`;

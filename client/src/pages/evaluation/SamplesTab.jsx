@@ -3,6 +3,7 @@ import { Button, Card, Col, Empty, Input, List, Modal, Row, Select, Space, Switc
 import { CheckCircleFilled, CloseCircleFilled, FileSearchOutlined, MinusCircleOutlined } from '@ant-design/icons';
 import { api } from '../../api.js';
 import { CodeBlock, useApi } from '../../components/common.jsx';
+import { MarkLegend, MarkedGold, MarkedOutput, MARK } from '../../components/AnswerHighlight.jsx';
 import { isNum } from '../../format.js';
 import { useTokens } from '../../theme.js';
 import { useI18n } from '../../i18n.jsx';
@@ -16,6 +17,23 @@ function Outcome({ score }) {
   if (score >= 1) return <Tag icon={<CheckCircleFilled style={{ color: tokens.status.good }} />}>{t('correct')}</Tag>;
   if (score <= 0) return <Tag icon={<CloseCircleFilled style={{ color: tokens.status.critical }} />}>{t('wrong')}</Tag>;
   return <Tag>{t('score {n}', { n: score.toFixed(2) })}</Tag>;
+}
+
+/** Multiple choice: the reference option and the one the model picked (highest log-likelihood) marked. */
+function OptionList({ options, gold }) {
+  const { t } = useI18n();
+  const best = options.reduce((bi, o, i) => (isNum(o.loglikelihood) && (bi < 0 || o.loglikelihood > options[bi].loglikelihood) ? i : bi), -1);
+  const goldIdx = new Set((Array.isArray(gold) ? gold : [gold]).filter((g) => Number.isInteger(g)));
+  const goldText = new Set((Array.isArray(gold) ? gold : [gold]).filter((g) => typeof g === 'string').map((g) => g.trim()));
+  return (
+    <CodeBlock maxHeight={160}>{options.map((o, i) => {
+      const isGold = goldIdx.has(i) || goldText.has(String(o.text || '').trim());
+      const kind = isGold && i === best ? 'both' : isGold ? 'gold' : i === best ? 'extracted' : null;
+      const line = `${i}. ${o.loglikelihood?.toFixed?.(3)}${o.is_greedy ? ' (greedy)' : ''}  ${o.text}`;
+      return <div key={i}>{kind ? <mark title={t(kind === 'extracted' ? 'the model\'s choice' : MARK[kind].label)}
+        style={{ background: MARK[kind].bg, color: 'inherit', borderRadius: 3 }}>{line}</mark> : line}</div>;
+    })}</CodeBlock>
+  );
 }
 
 export default function SamplesTab({ ev, tasks, initialTask }) {
@@ -55,6 +73,7 @@ export default function SamplesTab({ ev, tasks, initialTask }) {
           onChange={(v) => setMeta({ ...meta, value: v })} options={(metaValues.data || []).map((m) => ({ value: m.value, label: `${m.value} (${m.n})` }))} />}
         <Space><Switch size="small" checked={errorsOnly} onChange={setErrorsOnly} /><Typography.Text>{t('request errors only')}</Typography.Text></Space>
       </Space>
+      <MarkLegend />
       <List loading={loading} dataSource={data?.items || []} pagination={{ current: page, pageSize: 10, total: data?.total, onChange: setPage, showTotal: (total) => t('{n} documents', { n: total }), showSizeChanger: false }}
         renderItem={(s) => (
           <Card size="small" style={{ marginBottom: 12 }} title={<Space wrap><span>{t('doc {id}', { id: s.docId })}</span><Outcome score={s.score} />
@@ -64,12 +83,13 @@ export default function SamplesTab({ ev, tasks, initialTask }) {
             <Row gutter={12}>
               <Col xs={24} lg={12}><Typography.Text type="secondary">{s.truncated ? t('Prompt (cut)') : t('Prompt')}</Typography.Text><CodeBlock maxHeight={220}>{s.prompt}</CodeBlock></Col>
               <Col xs={24} lg={12}>
-                <Typography.Text type="secondary">{t('Expected')}</Typography.Text><CodeBlock maxHeight={90}>{show(s.gold)}</CodeBlock>
+                <Typography.Text type="secondary">{t('Expected')}</Typography.Text><MarkedGold gold={s.gold} />
                 {s.options ? (<>
-                  <Typography.Text type="secondary">{t('Options (log-likelihood)')}</Typography.Text>
-                  <CodeBlock maxHeight={120}>{s.options.map((o, i) => `${i}. ${o.loglikelihood?.toFixed?.(3)}${o.is_greedy ? ' (greedy)' : ''}  ${o.text}`).join('\n')}</CodeBlock>
+                  <Typography.Text type="secondary">{t('Options (log-likelihood): the model picks the most likely one')}</Typography.Text>
+                  <OptionList options={s.options} gold={s.gold} />
                 </>) : (<>
-                  <Typography.Text type="secondary">{t('Model output')}</Typography.Text><CodeBlock maxHeight={160}>{show(s.outputs)}</CodeBlock>
+                  <Typography.Text type="secondary">{t('Model output')}</Typography.Text>
+                  <MarkedOutput outputs={s.outputs} gold={s.gold} extracted={s.extracted} />
                 </>)}
                 {s.extracted != null && <><Typography.Text type="secondary">{t('Extracted answer')}</Typography.Text><CodeBlock maxHeight={60}>{show(s.extracted)}</CodeBlock></>}
                 <Space size={[4, 4]} wrap style={{ marginTop: 6 }}>

@@ -13,7 +13,7 @@
     "references": "node scripts/import-references.mjs project cards v2 v1",
     "dev": "node --watch-path=src src/index.js",
     "debug": "node --inspect --watch-path=src src/index.js",
-    "test": "node --test test/core.test.js",
+    "test": "node --test test/core.test.js test/features.test.js",
     "db:export": "node scripts/db-transfer.mjs export",
     "db:import": "node scripts/db-transfer.mjs import",
     "db:backup": "node scripts/backup.mjs create",
@@ -21,7 +21,8 @@
     "db:restore": "node scripts/backup.mjs restore",
     "refs:import": "node scripts/import-references.mjs",
     "db:copy-test": "node scripts/copy-test-db.mjs",
-    "e2e": "node scripts/e2e-check.mjs"
+    "e2e": "node scripts/e2e-check.mjs",
+    "jobs:rename": "node scripts/rename-jobs.mjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.14.0",

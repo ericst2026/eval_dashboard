@@ -1,5 +1,6 @@
 // Collection `taskresults`.
 import mongoose, { Schema, Mixed } from './_common.js';
+import { softDelete } from './softDelete.js';
 
 const metricRowSchema = new Schema({
   metric: String,
@@ -37,5 +38,6 @@ const taskResultSchema = new Schema({
 taskResultSchema.index({ evaluation: 1, task: 1 }, { unique: true });
 taskResultSchema.index({ modelName: 1, task: 1 });
 
+taskResultSchema.plugin(softDelete, { index: false }); // deletedAt: hidden everywhere unless asked for (models/softDelete.js)
 export const TaskResult = mongoose.model('TaskResult', taskResultSchema);
 export default TaskResult;

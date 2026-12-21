@@ -153,6 +153,10 @@ test('access rules: public / private models and evaluations', async () => {
   assert.equal(access.canEditModel(pub, bob), false);
   assert.equal(access.canEditModel(shared, bob), false);
   assert.equal(access.canEditModel(shared, admin), true);
+  assert.equal(access.canEditModel(priv, alice), false, 'only administrators manage models, also their own');
+  assert.equal(access.canEditModel(pub, admin), true);
+  assert.equal(access.canEditSuite({ owner: 'a1' }, alice), false, 'only administrators manage suites');
+  assert.equal(access.canEditSuite({ owner: null }, admin), true);
   assert.equal(access.canSeeEvaluation(priv, bob), false);
   assert.equal(access.canSeeEvaluation({ owner: 'b2' }, alice), true); // old records without visibility = public
   assert.equal(access.canManageEvaluation(pub, bob), false);
@@ -160,6 +164,42 @@ test('access rules: public / private models and evaluations', async () => {
   assert.equal(access.canManageEvaluation(priv, admin), false);
   assert.deepEqual(access.evaluationFilter(bob), { $and: [{ origin: { $ne: 'reference' } }, { $or: [{ visibility: { $ne: 'private' } }, { owner: 'b2' }] }] });
   assert.deepEqual(access.modelFilter(bob).$and[0], { category: { $ne: 'reference' } });
+});
+
+test('permissions: defaults, grants and revokes, administrators have all', async () => {
+  const access = await import('../src/services/access.js');
+  const { requirePermission } = await import('../src/services/auth.js');
+  const plain = { _id: 'u1', role: 'user' };
+  const operator = { _id: 'u2', role: 'user', permissions: { operate: true, configure: true } };
+  const viewer = { _id: 'u3', role: 'user', permissions: { run: false, analysis: false } };
+  const admin = { _id: 'z9', role: 'admin', permissions: { run: false } };
+  assert.deepEqual(access.permissionsOf(plain), { run: true, operate: false, analysis: true, configure: false });
+  assert.deepEqual(access.permissionsOf(operator), { run: true, operate: true, analysis: true, configure: true });
+  assert.deepEqual(access.permissionsOf(viewer), { run: false, operate: false, analysis: false, configure: false });
+  assert.equal(access.can(admin, 'run'), true, 'administrators have every permission, whatever is stored');
+  assert.equal(access.can(null, 'analysis'), false);
+  const othersPublic = { owner: 'u9', visibility: 'public' };
+  const othersPrivate = { owner: 'u9', visibility: 'private' };
+  const own = { owner: 'u3', visibility: 'public' };
+  assert.equal(access.canOperateEvaluation(othersPublic, plain), false);
+  assert.equal(access.canOperateEvaluation(othersPublic, operator), true);
+  assert.equal(access.canOperateEvaluation(othersPrivate, operator), false, 'private stays the owner\'s');
+  assert.equal(access.canManageEvaluation(othersPublic, operator), false, 'operate does not allow rename / delete');
+  assert.equal(access.canOperateEvaluation(own, viewer), true, 'an owner can always stop their own run');
+  assert.equal(access.canEditModel({ owner: null, visibility: 'public' }, operator), true);
+  assert.equal(access.canEditModel({ owner: 'u9', visibility: 'private' }, operator), false);
+  assert.equal(access.canEditSuite({ owner: null }, operator), true);
+  assert.equal(access.canEditSuite({ owner: null }, plain), false);
+  const run = (user, perm) => {
+    let status = 200; let body = null; let passed = false;
+    const res = { status(s) { status = s; return this; }, json(b) { body = b; return this; } };
+    requirePermission(perm)({ user }, res, () => { passed = true; });
+    return { status, body, passed };
+  };
+  assert.equal(run(viewer, 'analysis').status, 403);
+  assert.match(run(viewer, 'analysis').body.error, /analysis/);
+  assert.equal(run(plain, 'analysis').passed, true);
+  assert.equal(run(null, 'run').status, 401);
 });
 
 test('analysis LLM: OpenAI-compatible and Anthropic providers (local fake servers)', async () => {
@@ -241,4 +281,183 @@ test('live job folders are never read from job.json', async () => {
   const { importJobResults } = await import('../src/services/importer.js');
   await assert.rejects(importJobResults({ _id: 'x' }, dir), /running/);
   registerLiveJobs(() => []);
+});
+
+test('a code task counts as finished only after the sandbox scored it, or once the run moved on', async () => {
+  const { default: Evaluation } = await import('../src/models/Evaluation.js');
+  const original = Evaluation.updateOne;
+  Evaluation.updateOne = async () => ({});
+  try {
+    const { _internal: { handleEvent } } = await import('../src/services/runner.js');
+    const state = { id: 'x', progress: { tasks: [], current: null, nDone: 0, nTasks: 0 }, importChain: Promise.resolve() };
+    const ev = (event, extra = {}) => handleEvent(state, { event, n_tasks: 2, ...extra });
+    ev('plan', { tasks: [{ name: 'humaneval', n_docs: 5 }, { name: 'mbpp', n_docs: 5 }] });
+    ev('task_start', { task: 'humaneval', n_done: 0 });
+    ev('task_done', { task: 'humaneval', status: 'awaiting_sandbox', n_done: 1 });
+    assert.equal(state.progress.nDone, 0, 'being scored in the sandbox: not finished yet');
+    assert.equal(state.progress.current.stage, 'sandbox');
+    ev('task_done', { task: 'humaneval', status: 'done', n_done: 1 });
+    assert.equal(state.progress.nDone, 1);
+    // code execution disabled: the task stays awaiting_sandbox and the next one starts
+    ev('task_start', { task: 'mbpp', n_done: 1 });
+    ev('task_done', { task: 'mbpp', status: 'awaiting_sandbox', n_done: 2 });
+    assert.equal(state.progress.nDone, 1);
+    ev('job_done', { status: 'done', n_done: 2 });
+    assert.equal(state.progress.nDone, 2, 'the run moved on: counted as finished (unscored)');
+    await state.importChain;
+  } finally {
+    Evaluation.updateOne = original;
+  }
+});
+
+test('external sign-in: ID token signature, claims and redirect checks', async () => {
+  const crypto = await import('node:crypto');
+  const http = await import('node:http');
+  const { checkClaims, discover, safeNext, verifyJwt } = await import('../src/services/oidc.js');
+  const rsa = crypto.generateKeyPairSync('rsa', { modulusLength: 2048 });
+  const ec = crypto.generateKeyPairSync('ec', { namedCurve: 'P-256' });
+  const keys = [{ ...rsa.publicKey.export({ format: 'jwk' }), kid: 'r1', alg: 'RS256' }, { ...ec.publicKey.export({ format: 'jwk' }), kid: 'e1', alg: 'ES256' }];
+  // /jwks, and discovery documents whose issuer has a trailing slash (/slash) or is another one (/other)
+  const server = http.createServer((q, r) => {
+    r.setHeader('Content-Type', 'application/json');
+    const base = `http://127.0.0.1:${server.address().port}`;
+    if (q.url === '/slash/.well-known/openid-configuration') return r.end(JSON.stringify({ issuer: `${base}/slash/` }));
+    if (q.url === '/other/.well-known/openid-configuration') return r.end(JSON.stringify({ issuer: `${base}/elsewhere` }));
+    return r.end(JSON.stringify({ keys }));
+  });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  const base = `http://127.0.0.1:${server.address().port}`;
+  const jwks = `${base}/jwks`;
+  const sign = (alg, kid, key, claims, opts) => {
+    const h = Buffer.from(JSON.stringify({ alg, kid })).toString('base64url');
+    const b = Buffer.from(JSON.stringify(claims)).toString('base64url');
+    return `${h}.${b}.${crypto.sign('sha256', Buffer.from(`${h}.${b}`), opts ? { key, ...opts } : key).toString('base64url')}`;
+  };
+  try {
+    const now = Math.floor(Date.now() / 1000);
+    const claims = { iss: 'https://idp', aud: 'dash', sub: 'u1', exp: now + 300, iat: now, nonce: 'n1' };
+    assert.deepEqual(await verifyJwt(sign('RS256', 'r1', rsa.privateKey, claims), jwks), claims);
+    assert.deepEqual(await verifyJwt(sign('ES256', 'e1', ec.privateKey, claims, { dsaEncoding: 'ieee-p1363' }), jwks), claims);
+    const forged = sign('RS256', 'r1', rsa.privateKey, claims).split('.');
+    forged[1] = Buffer.from(JSON.stringify({ ...claims, sub: 'admin' })).toString('base64url');
+    await assert.rejects(verifyJwt(forged.join('.'), jwks), /signature/);
+    await assert.rejects(verifyJwt(sign('HS256', 'r1', rsa.privateKey, claims), jwks), /unsupported/);
+    const expect = { issuer: 'https://idp', clientId: 'dash', nonce: 'n1' };
+    checkClaims(claims, expect);
+    assert.throws(() => checkClaims({ ...claims, iss: 'https://evil' }, expect), /issuer/);
+    assert.throws(() => checkClaims({ ...claims, aud: 'other' }, expect), /client/);
+    assert.throws(() => checkClaims({ ...claims, exp: now - 600 }, expect), /expired/);
+    assert.throws(() => checkClaims({ ...claims, nonce: 'x' }, expect), /nonce/);
+    // discovery: a trailing slash in the service's issuer is accepted, another issuer is not
+    assert.equal((await discover(`${base}/slash`)).issuer, `${base}/slash/`);
+    await assert.rejects(discover(`${base}/other`), /issuer is/);
+  } finally {
+    await new Promise((r) => server.close(r));
+  }
+  // an unreachable service (the port just closed) names the cause instead of "fetch failed"
+  await assert.rejects(discover(`${base}/slash-2`), /cannot reach .*\(ECONN(REFUSED|RESET)\)/);
+  assert.equal(safeNext('/evaluations?x=1'), '/evaluations?x=1');
+  for (const bad of ['//evil.example', '/\\evil', 'https://evil.example', '/api/auth/logout', undefined]) assert.equal(safeNext(bad), '/');
+});
+
+test('force stop kills the run, frees its slot at once, and the late process end changes nothing', async () => {
+  const { spawn } = await import('node:child_process');
+  const fs = await import('node:fs');
+  const path = await import('node:path');
+  const { default: Evaluation } = await import('../src/models/Evaluation.js');
+  const runner = await import('../src/services/runner.js');
+  const { _internal: { active, finish } } = runner;
+  const saved = [];
+  const doc = { _id: 'f1', status: 'running', progress: { tasks: [{ name: 't1', status: 'running' }, { name: 't0', status: 'done' }] },
+    set(o) { Object.assign(this, o); }, markModified() {}, async save() { saved.push({ status: this.status, error: this.error }); } };
+  const originals = { findById: Evaluation.findById, findOne: Evaluation.findOne };
+  Evaluation.findById = async () => doc;
+  Evaluation.findOne = () => ({ sort: async () => null }); // the queue (pump) is empty
+  const child = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { stdio: ['ignore', 'pipe', 'pipe'] });
+  const exited = new Promise((r) => child.on('exit', r));
+  const logFile = path.join(DASHBOARD_ROOT, 'runtime', `.force-test-${process.pid}.log`);
+  fs.writeFileSync(logFile, '');
+  const state = { id: 'f1', child, pid: child.pid, logFile, tail: null, ring: [], pendingLines: [], progress: doc.progress,
+    importChain: Promise.resolve(), saveTimer: null, logTimer: null, released: false, jobId: 'j1', jobDir: null };
+  active.set('f1', state);
+  try {
+    assert.equal(runner.activeCount(), 1);
+    assert.equal(runner.runSlots()[0].processAlive, true);
+    await runner.forceStopEvaluation('f1', { reason: 'force-stopped by tester' });
+    assert.equal(runner.activeCount(), 0, 'the slot is free right away');
+    assert.deepEqual(saved.at(-1), { status: 'error', error: 'force-stopped by tester' });
+    assert.equal(doc.progress.tasks[0].status, 'failed');
+    assert.equal(doc.progress.tasks[1].status, 'done');
+    await Promise.race([exited, new Promise((_, no) => setTimeout(() => no(new Error('the process was not killed')), 15000))]);
+    const nSaves = saved.length;
+    await finish(state, 1, null); // the process's own end arrives later: must not overwrite or re-free anything
+    assert.equal(saved.length, nSaves);
+    assert.equal(runner.activeCount(), 0);
+    await assert.rejects(runner.forceStopEvaluation('f1'), /not running/); // status is error now
+  } finally {
+    Object.assign(Evaluation, originals);
+    active.delete('f1');
+    try { child.kill(); } catch { /* gone */ }
+    fs.rmSync(logFile, { force: true });
+  }
+});
+
+test('log tail: complete lines only, tqdm redraws, offsets to continue from, last line at the end', async () => {
+  const fs = await import('node:fs');
+  const path = await import('node:path');
+  const { createTail, lastLineEnd } = await import('../src/services/logTail.js');
+  assert.equal(lastLineEnd(Buffer.from('ab\ncd')), 2);
+  assert.equal(lastLineEnd(Buffer.from('abc')), -1);
+  const file = path.join(DASHBOARD_ROOT, 'runtime', `.tail-test-${process.pid}.log`);
+  fs.writeFileSync(file, 'old line\n');
+  const start = fs.statSync(file).size;
+  const got = [];
+  const tail = createTail(file, start, (line, cr) => got.push([line, cr]), { interval: 50 });
+  try {
+    fs.appendFileSync(file, 'first\r\nbar 1/3\rbar 2/3\rpartial');
+    await tail.drain();
+    assert.deepEqual(got, [['first', false], ['bar 1/3', true], ['bar 2/3', true]], 'nothing before the offset; a line without end waits');
+    assert.equal(tail.offset(), fs.statSync(file).size - 'partial'.length);
+    fs.appendFileSync(file, ' done\nnäive ünïcode\n');
+    await tail.drain();
+    assert.deepEqual(got.slice(3), [['partial done', false], ['näive ünïcode', false]]);
+    const resumeAt = tail.offset();
+    tail.stop();
+    // a restarted server continues from the saved offset
+    fs.appendFileSync(file, 'later\nunterminated');
+    const again = [];
+    const tail2 = createTail(file, resumeAt, (line) => again.push(line), { interval: 50 });
+    await tail2.drain({ final: true });
+    assert.deepEqual(again, ['later', 'unterminated']);
+    assert.equal(tail2.offset(), fs.statSync(file).size);
+    tail2.stop();
+  } finally {
+    tail.stop();
+    fs.rmSync(file, { force: true });
+  }
+});
+
+test('resume: settings that change answers must stay; dataset generation settings sit between suite defaults and entry', async () => {
+  const runner = await import('../src/services/runner.js');
+  const before = { name: 'm', backend: 'vllm', base_urls: ['http://a/v1'], timeout_s: 300, max_gen_toks: 1024, gen_kwargs: { temperature: 0 } };
+  let d = runner.modelSettingChanges(before, { ...before, timeout_s: 900, base_urls: ['http://b/v1'], description: 'x' });
+  assert.deepEqual(d.generation, []);
+  assert.deepEqual(d.other.sort(), ['base_urls ["http://a/v1"] → ["http://b/v1"]', 'timeout_s 300 → 900']);
+  d = runner.modelSettingChanges(before, { ...before, max_gen_toks: 2048, gen_kwargs: { temperature: 0.6 } });
+  assert.deepEqual(d.generation.sort(), ['gen_kwargs', 'max_gen_toks']);
+  // evalkit's defaults: an unset value equals its default
+  assert.deepEqual(runner.modelSettingChanges({ name: 'm' }, { name: 'm', max_length: 4096, endpoint: 'completions' }).generation, []);
+  const { default: Dataset } = await import('../src/models/Dataset.js');
+  const original = Dataset.find;
+  Dataset.find = () => ({ lean: async () => [{ name: 'aime24', genKwargs: { max_gen_toks: 32768, temperature: 0.6 } }, { name: 'empty', genKwargs: {} }] });
+  try {
+    const suite = { name: 's', defaults: { gen_kwargs: { max_gen_toks: 2048, top_p: 0.9 } },
+      tasks: [{ name: 'aime24', gen_kwargs: { temperature: 0 } }, { name: 'gsm8k' }, { name: 'empty' }] };
+    const r = await runner.withTaskSettings(suite);
+    assert.deepEqual(r.applied, ['aime24']);
+    assert.deepEqual(r.suiteData.tasks[0].gen_kwargs, { max_gen_toks: 32768, top_p: 0.9, temperature: 0 }, 'defaults < dataset < entry');
+    assert.deepEqual(r.suiteData.tasks[1], { name: 'gsm8k' }, 'others untouched (they keep the suite defaults)');
+  } finally {
+    Dataset.find = original;
+  }
 });

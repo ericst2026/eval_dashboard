@@ -10,6 +10,7 @@
 #   DASHBOARD_PORT    host port of the dashboard           (default 4000)
 #   MONGO_HOST_PORT   host port of MongoDB, localhost only (default 27017)
 #   ANALYSIS_LLM_URL / ANALYSIS_LLM_MODEL / VLLM_API_KEY   analysis LLM (vLLM) defaults
+#   OIDC_*            external account service (same names as in .env.example)
 # Full guide: docs/site/developer-guide.html#docker
 name: eval-dashboard
 
@@ -48,11 +49,22 @@ services:
       EVAL_PROJECT: /workspace/eval_project
       IMPORT_JOB_DIRS: /workspace/eval_project/outputs/jobs
       PYTHON: python3
-      MAX_CONCURRENT_RUNS: ${MAX_CONCURRENT_RUNS:-1}
+      MAX_CONCURRENT_RUNS: ${MAX_CONCURRENT_RUNS:-3}
       ANALYSIS_LLM_URL: ${ANALYSIS_LLM_URL:-http://192.168.170.108:8000/v1}
       ANALYSIS_LLM_MODEL: ${ANALYSIS_LLM_MODEL:-Qwen/Qwen3-32B}
       VLLM_API_KEY: ${VLLM_API_KEY:-}
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      # external account service (developer guide: "Connecting the real account service")
+      OIDC_ISSUER: ${OIDC_ISSUER:-}
+      OIDC_CLIENT_ID: ${OIDC_CLIENT_ID:-}
+      OIDC_CLIENT_SECRET: ${OIDC_CLIENT_SECRET:-}
+      OIDC_NAME: ${OIDC_NAME:-}
+      OIDC_SCOPES: ${OIDC_SCOPES:-openid profile email}
+      OIDC_REDIRECT_URI: ${OIDC_REDIRECT_URI:-}
+      OIDC_SIGNUP_URL: ${OIDC_SIGNUP_URL:-}
+      OIDC_MOCK: ${OIDC_MOCK:-false}
+      # internal certificate authority of the account service (a PEM file mounted into the container)
+      NODE_EXTRA_CA_CERTS: ${NODE_EXTRA_CA_CERTS:-}
     extra_hosts:
       # model servers on the Docker host are reachable as http://host.docker.internal:<port>/v1
       - "host.docker.internal:host-gateway"

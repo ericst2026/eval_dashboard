@@ -6,7 +6,9 @@ import { api } from '../api.js';
 import { CodeBlock, EvalProgress, StatusTag, Visibility, useAction, useApi } from '../components/common.jsx';
 import { cpLabel, fmtDate, fmtMetric } from '../format.js';
 import { useEvaluationRoom, useSocketEvent } from '../socket.js';
+import DeleteConfirm from '../components/DeleteConfirm.jsx';
 import { useI18n } from '../i18n.jsx';
+import { useAuth } from '../auth.jsx';
 import { EvalActions } from './Evaluations.jsx';
 import ProgressTab from './evaluation/ProgressTab.jsx';
 import ResultsTab from './evaluation/ResultsTab.jsx';
@@ -14,6 +16,7 @@ import SamplesTab from './evaluation/SamplesTab.jsx';
 import BreakdownTab from './evaluation/BreakdownTab.jsx';
 import PerformanceTab from './evaluation/PerformanceTab.jsx';
 import LogTab from './evaluation/LogTab.jsx';
+import EvaluationReportPanel from '../components/EvaluationReportPanel.jsx';
 
 function ConfigTab({ ev }) {
   const { t } = useI18n();
@@ -42,6 +45,7 @@ function ConfigTab({ ev }) {
 
 export default function EvaluationDetail() {
   const { t } = useI18n();
+  const { can } = useAuth();
   const { id } = useParams();
   const [params, setParams] = useSearchParams();
   const navigate = useNavigate();
@@ -92,7 +96,7 @@ export default function EvaluationDetail() {
             {ev.origin === 'imported' && <Tag>{t('imported from {source}', { source: ev.jobDir?.includes('eval_project') ? 'eval_project' : t('job folder') })}</Tag>}
           </Space>
           <Typography.Text type="secondary">
-            {t('model')} <Link to={`/analysis/history?model=${encodeURIComponent(ev.modelName)}`}><b>{ev.modelName}</b></Link> · {t('suite')} <b>{ev.suiteName}</b> · {ev.subset}
+            {t('model')} {can('analysis') ? <Link to={`/analysis/history?model=${encodeURIComponent(ev.modelName)}`}><b>{ev.modelName}</b></Link> : <b>{ev.modelName}</b>} · {t('suite')} <b>{ev.suiteName}</b> · {ev.subset}
             · {t('created {date}', { date: fmtDate(ev.createdAt) })}{ev.finishedAt ? ` · ${t('finished {date}', { date: fmtDate(ev.finishedAt) })}` : ''}
             {ev.summary?.meanScore != null && <> · {t('mean score')} <b>{fmtMetric(ev.summary.meanScore, 'acc', 1)}</b></>}
           </Typography.Text>
@@ -104,30 +108,38 @@ export default function EvaluationDetail() {
               <Space><Switch checked={ev.watch} onChange={async (w) => { await act(() => api.post(`/evaluations/${id}/watch`, { watch: w })); reload(); }} /><Typography.Text>{t('follow')}</Typography.Text></Space>
             </Tooltip>)}
           {ev.status === 'completed' && <Button icon={<FundOutlined />} onClick={() => navigate(`/reference/compare?evaluation=${id}`)}>{t('vs published models')}</Button>}
-          {ev.status !== 'pending' && <Button icon={<DiffOutlined />} onClick={() => navigate(`/analysis/compare?ids=${id}`)}>{t('Compare…')}</Button>}
+          {ev.status !== 'pending' && can('analysis') && <Button icon={<DiffOutlined />} onClick={() => navigate(`/analysis/compare?ids=${id}`)}>{t('Compare…')}</Button>}
           {ev.canManage && ev.jobDir && !running && <Tooltip title={t('Read the job folder again')}><Button icon={<SyncOutlined />} onClick={async () => { await act(() => api.post(`/evaluations/${id}/reimport`), (r) => t('{n} tasks re-imported', { n: r.imported })); results.reload(); }} /></Tooltip>}
-          {ev.canManage && !running && <Popconfirm title={t('Delete this evaluation and its stored results?')} description={t('The evalkit job folder is kept.')} onConfirm={async () => { await act(() => api.del(`/evaluations/${id}`), t('deleted')); navigate('/evaluations'); }}>
-            <Button danger icon={<DeleteOutlined />} /></Popconfirm>}
+          {ev.canManage && !running && <DeleteConfirm kind="evaluation" id={id} url={`/evaluations/${id}`} title={t('Delete this evaluation?')} description={t('The evalkit job folder is kept.')} onDone={() => navigate('/evaluations')}>
+            <Button danger icon={<DeleteOutlined />} /></DeleteConfirm>}
+          {ev.canManage && running && <DeleteConfirm kind="evaluation" id={id} url={`/evaluations/${id}?force=1`} ignore={['running']} title={t('Force stop and delete this evaluation?')} description={t('main.py is killed and its run slot freed. The evalkit job folder is kept.')}
+            onDone={() => navigate('/evaluations')}>
+            <Tooltip title={t('Force stop and delete')}><Button danger icon={<DeleteOutlined />} /></Tooltip></DeleteConfirm>}
         </Space>
       </div>
       {running && <div style={{ maxWidth: 520, marginBottom: 8 }}><EvalProgress progress={ev.progress} status={ev.status} /></div>}
       {ev.notes && <Alert type="info" message={ev.notes} style={{ marginBottom: 12 }} />}
       <Tabs activeKey={tab} onChange={(k) => { const n = new URLSearchParams(params); n.set('tab', k); setParams(n, { replace: true }); }} items={[
-        { key: 'progress', label: t('Progress'), children: <ProgressTab ev={ev} /> },
-        { key: 'results', label: `${t('Results')}${results.data?.entries?.length ? ` (${results.data.entries.length})` : ''}`, children: <ResultsTab ev={ev} results={results.data} onChanged={() => { results.reload(); reload(); }} /> },
-        { key: 'samples', label: t('Samples'), children: <SamplesTab ev={ev} tasks={tasks} initialTask={params.get('task')} /> },
-        { key: 'breakdown', label: t('Breakdown'), children: <BreakdownTab ev={ev} tasks={tasks} /> },
-        { key: 'performance', label: t('Performance'), children: <PerformanceTab tasks={tasks} /> },
-        { key: 'log', label: running ? <Space size={4}>{t('Log')} <Tag color="processing" style={{ marginInlineEnd: 0 }}>{t('live')}</Tag></Space> : t('Log'), children: <LogTab id={id} running={running} /> },
-        { key: 'config', label: t('Configuration'), children: <ConfigTab ev={ev} /> },
+        { key: 'progress', label: tabLabel(t('Progress'), t('Where the run is: datasets done, running and waiting, with start time, elapsed and remaining time.')), children: <ProgressTab ev={ev} /> },
+        { key: 'results', label: tabLabel(`${t('Results')}${results.data?.entries?.length ? ` (${results.data.entries.length})` : ''}`, t('The score of every benchmark (suite entry) with its metric, interval and number of documents.')), children: <ResultsTab ev={ev} results={results.data} onChanged={() => { results.reload(); reload(); }} /> },
+        { key: 'samples', label: tabLabel(t('Samples'), t('Each document: the prompt, the model output, the expected answer and the score; the matching answer is highlighted.')), children: <SamplesTab ev={ev} tasks={tasks} initialTask={params.get('task')} /> },
+        { key: 'breakdown', label: tabLabel(t('Breakdown'), t('Score per category (subject, difficulty, ...) with 95% intervals, and tokens / latency of correct vs wrong answers: where the model is weak.')), children: <BreakdownTab ev={ev} tasks={tasks} /> },
+        { key: 'performance', label: tabLabel(t('Performance'), t('Speed and cost of the run, not quality: time per dataset, documents per minute, tokens, latency and request errors.')), children: <PerformanceTab tasks={tasks} /> },
+        ...(can('analysis') && results.data?.entries?.length ? [{ key: 'report', label: tabLabel(t('Analysis report'), t('Scores against reference levels per domain, weakest subjects and what to train next; optionally explained by a teacher LLM.')), children: <EvaluationReportPanel ev={ev} /> }] : []),
+        { key: 'log', label: tabLabel(running ? <Space size={4}>{t('Log')} <Tag color="processing" style={{ marginInlineEnd: 0 }}>{t('live')}</Tag></Space> : t('Log'), t("Everything main.py printed, plus the dashboard's own lines.")), children: <LogTab id={id} running={running} /> },
+        { key: 'config', label: tabLabel(t('Configuration'), t('The model and suite settings this run used, the generated YAML and the command.')), children: <ConfigTab ev={ev} /> },
       ]} destroyInactiveTabPane />
     </>
   );
 }
 
+/** A tab title that explains itself on hover (the user guide has the details: "Evaluation details"). */
+const tabLabel = (label, help) => <Tooltip title={help} mouseEnterDelay={0.4}><span>{label}</span></Tooltip>;
+
 /** Training-stage tag: shows the checkpoint and lets the owner set or change it. */
 function CheckpointTag({ ev, onSaved }) {
   const { t } = useI18n();
+  const { can } = useAuth();
   const act = useAction();
   const [open, setOpen] = useState(false);
   const [label, setLabel] = useState(ev.checkpoint?.label || '');
@@ -150,7 +162,7 @@ function CheckpointTag({ ev, onSaved }) {
         <Input value={label} onChange={(e) => setLabel(e.target.value)} maxLength={80} placeholder={t('label, e.g. sft-v2')} />
         <InputNumber value={step} onChange={setStep} min={0} style={{ width: '100%' }} placeholder={t('training step (optional)')} />
         <Space><Button type="primary" size="small" onClick={save}>{t('Save')}</Button>
-          <Link to={`/analysis/progress?model=${encodeURIComponent(ev.modelName)}`}>{t('model progress →')}</Link></Space>
+          {can('analysis') && <Link to={`/analysis/progress?model=${encodeURIComponent(ev.modelName)}`}>{t('model progress →')}</Link>}</Space>
       </Space>)}>
       {tag}
     </Popover>);

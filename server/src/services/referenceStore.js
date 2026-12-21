@@ -14,6 +14,7 @@
  */
 import mongoose from 'mongoose';
 import { EntryResult, Evaluation, ModelProfile, Suite } from '../models/index.js';
+import { dependencies, moveToTrash, syncReferenceModels } from './trash.js';
 
 const isNum = (v) => typeof v === 'number' && Number.isFinite(v);
 const toPercent = (v) => (isNum(v) ? Math.round(v * 100 * 1e6) / 1e6 : null);
@@ -28,7 +29,7 @@ const sourceOut = (s) => ({ _id: s._id, ...(s.reference || {}), key: s.name, ben
 /* -------------------------------------------------------------- models */
 export async function upsertReferenceModels(entries) {
   const ops = entries.map((e) => {
-    const set = { category: 'reference', source: 'reference', visibility: 'public', owner: null };
+    const set = { category: 'reference', source: 'reference', visibility: 'public', owner: null, deletedAt: null }; // used again: shown again
     for (const k of META_KEYS) if (e[k] !== undefined && e[k] !== null) set[`reference.${k}`] = e[k];
     if (e.family || e.sizeB) set.description = [e.family, isNum(e.sizeB) ? `${e.sizeB}B` : null, e.kind].filter(Boolean).join(' · ');
     return { updateOne: { filter: { category: 'reference', name: e.name }, upsert: true,
@@ -83,6 +84,9 @@ export async function hasReferenceSource(filter = {}) {
 }
 
 async function saveSourceSuite(source, extra = {}) {
+  if (await Suite.exists({ ...REF, name: source.key, deletedAt: { $ne: null } })) {
+    throw Object.assign(new Error(`the source "${source.key}" is in the Trash: restore it, or delete it permanently before importing it again`), { status: 409 });
+  }
   const benchmarks = source.benchmarks || {};
   const ordered = Object.entries(benchmarks).sort((a, b) => (a[1].order ?? 0) - (b[1].order ?? 0)).map(([name]) => ({ name }));
   const { key, ...rest } = source;
@@ -197,19 +201,16 @@ export async function setReferenceBenchmark(key, benchmark, patch) {
   return spec;
 }
 
-export async function deleteReferenceSource(key) {
-  const evs = await sourceEvaluations(key);
-  const r = await EntryResult.deleteMany({ evaluation: { $in: evs.map((e) => e._id) } });
-  await Evaluation.deleteMany({ _id: { $in: evs.map((e) => e._id) } });
-  await Suite.deleteOne({ ...REF, name: key });
-  await removeOrphanReferenceModels();
-  return { scoresRemoved: r.deletedCount };
+/** Move a source with its scores to the Trash (services/trash.js); restore or purge it there. */
+export async function deleteReferenceSource(key, user) {
+  const suite = await Suite.findOne({ ...REF, name: key });
+  if (!suite) throw Object.assign(new Error('source not found'), { status: 404 });
+  const deps = await dependencies('reference', suite);
+  await moveToTrash('reference', suite, user);
+  return deps;
 }
 
-async function removeOrphanReferenceModels() {
-  const used = await Evaluation.distinct('modelName', { origin: 'reference' });
-  await ModelProfile.deleteMany({ ...REF, name: { $nin: used } });
-}
+const removeOrphanReferenceModels = syncReferenceModels;
 
 /* ----------------------------------------------------------- migration */
 /**

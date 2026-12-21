@@ -2,11 +2,15 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { Router } from 'express';
 import { config } from '../config.js';
-import { Dataset } from '../models/index.js';
+import { Dataset, EntryResult, Evaluation } from '../models/index.js';
+import { evaluationFilter } from '../services/access.js';
+import { datasetInfo } from '../services/datasetInfo.js';
 import { inspectDataset, loadDatasets, syncCatalog, syncState } from '../services/datasets.js';
-import { requireAdmin } from '../services/auth.js';
+import { requireAdmin, requirePermission } from '../services/auth.js';
 import { addToInventory, refreshInventory, removeFromInventory } from '../services/inventory.js';
+import { runPythonJson } from '../services/python.js';
 import { ah, escapeRegex, httpError, listParam } from './util.js';
+import { assertDeletable, dependencies, moveToTrash } from '../services/trash.js';
 
 const router = Router();
 
@@ -66,14 +70,11 @@ router.get('/facets', ah(async (_req, res) => {
 
 router.get('/sync', (_req, res) => res.json(syncState));
 
-/** Inventory: add candidates (any signed-in user) or remove hand-added datasets (admin). */
-router.post('/inventory', ah(async (req, res) => {
+/** Inventory: add candidates or remove hand-added datasets (administrators). */
+router.post('/inventory', requireAdmin, ah(async (req, res) => {
   const names = listParam(req.body?.names);
   if (!names.length) throw httpError(400, 'names is required');
-  if (req.body?.action === 'remove') {
-    if (req.user.role !== 'admin') throw httpError(403, 'only an administrator can remove datasets from the inventory');
-    return res.json(await removeFromInventory(names));
-  }
+  if (req.body?.action === 'remove') return res.json(await removeFromInventory(names));
   return res.json(await addToInventory(names, req.user));
 }));
 
@@ -99,13 +100,50 @@ router.post('/upload', requireAdmin, ah(async (req, res) => {
   res.json({ ...result, file: safe, names, addedToInventory: added.added, unverified });
 }));
 
+/**
+ * One dataset, with its background (datasets/info/benchmarks.json) and the models evaluated on it: the latest
+ * finished result per model of the evaluations the caller can see (the Benchmark view has the full history).
+ */
 router.get('/:name', ah(async (req, res) => {
   const d = await Dataset.findOne({ name: req.params.name }).lean();
   if (!d) throw httpError(404, 'dataset not found');
-  res.json(d);
+  const visible = await Evaluation.find(evaluationFilter(req.user), { _id: 1 }).lean();
+  const rows = await EntryResult.find({ entry: d.name, evaluation: { $in: visible.map((e) => e._id) }, 'headline.value': { $ne: null } },
+    { modelName: 1, suiteName: 1, headline: 1, finishedAt: 1, complete: 1, evaluation: 1 }).sort({ finishedAt: -1 }).lean();
+  const latest = new Map();
+  for (const r of rows) if (!latest.has(r.modelName)) latest.set(r.modelName, r);
+  const models = [...latest.values()].map((r) => ({ model: r.modelName, suite: r.suiteName, evaluation: r.evaluation, value: r.headline?.value,
+    metric: r.headline?.metric, complete: r.complete, finishedAt: r.finishedAt })).sort((a, b) => (b.value ?? -1) - (a.value ?? -1));
+  res.json({ ...d, info: datasetInfo(d.name), evaluated: { nEvaluations: new Set(rows.map((r) => String(r.evaluation))).size, models } });
 }));
 
-router.post('/:name/inspect', ah(async (req, res) => {
+/**
+ * Example documents grouped by subject (subtasks of a group, or a subject field such as mmlu_pro's category):
+ * python/dataset_samples.py builds the task offline. ?per=3 samples per group, ?subtask= one leaf task.
+ * Kept for an hour per (name, per, subtask); ?refresh=1 builds it again.
+ */
+const sampleCache = new Map();
+const SAMPLE_TTL = 60 * 60 * 1000;
+router.get('/:name/samples', ah(async (req, res) => {
+  const d = await Dataset.findOne({ name: req.params.name }, { name: 1 }).lean();
+  if (!d) throw httpError(404, 'dataset not found');
+  const per = Math.max(1, Math.min(20, Number(req.query.per) || 3));
+  const subtask = req.query.subtask ? String(req.query.subtask) : '';
+  if (subtask && !/^[\w.\-:]+$/.test(subtask)) throw httpError(400, 'invalid subtask name');
+  const key = `${d.name}|${per}|${subtask}`;
+  const hit = sampleCache.get(key);
+  if (hit && Date.now() - hit.at < SAMPLE_TTL && !req.query.refresh) return res.json({ ...(await hit.result), cachedAt: new Date(hit.at) });
+  const result = runPythonJson('dataset_samples.py', [d.name, String(per), ...(subtask ? [subtask] : [])], { timeoutMs: 10 * 60 * 1000 });
+  sampleCache.set(key, { at: Date.now(), result });
+  try {
+    res.json(await result);
+  } catch (e) {
+    sampleCache.delete(key);
+    throw httpError(500, `cannot build ${d.name} offline: ${e.message}`.slice(0, 600));
+  }
+}));
+
+router.post('/:name/inspect', requireAdmin, ah(async (req, res) => {
   const d = await Dataset.findOne({ name: req.params.name });
   if (!d) throw httpError(404, 'dataset not found');
   res.json(await inspectDataset(d.name));
@@ -119,12 +157,51 @@ router.put('/:name', requireAdmin, ah(async (req, res) => {
   res.json(d);
 }));
 
+/**
+ * Generation settings that belong to the task (benchmark), not to a model: e.g. a long max_gen_toks for
+ * competition maths, or the stop sequences a format needs. New runs put them into every suite entry of this
+ * task, between the suite defaults and the entry's own gen_kwargs (services/runner.js withTaskSettings).
+ * Body {genKwargs: {...} | null}; null or {} removes them.
+ */
+export function validateGenKwargs(value) {
+  if (value === null || value === undefined) return null;
+  if (typeof value !== 'object' || Array.isArray(value)) throw httpError(400, 'genKwargs must be an object of generation settings');
+  const out = {};
+  for (const [k, v] of Object.entries(value)) {
+    if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(k)) throw httpError(400, `invalid setting name: ${k}`);
+    if (v === null || v === undefined || v === '') continue;
+    if (['max_gen_toks', 'max_tokens', 'top_k', 'n', 'seed'].includes(k) && !(Number.isInteger(v) && v >= (k === 'top_k' || k === 'seed' ? -1 : 1))) {
+      throw httpError(400, `${k} must be a whole number`);
+    }
+    if (['temperature', 'top_p', 'min_p', 'presence_penalty', 'frequency_penalty', 'repetition_penalty'].includes(k) && typeof v !== 'number') {
+      throw httpError(400, `${k} must be a number`);
+    }
+    if (k === 'until' && !(typeof v === 'string' || (Array.isArray(v) && v.every((s) => typeof s === 'string')))) {
+      throw httpError(400, 'until must be a text or a list of texts');
+    }
+    out[k] = v;
+  }
+  if (JSON.stringify(out).length > 20000) throw httpError(400, 'genKwargs is too large');
+  return Object.keys(out).length ? out : null;
+}
+
+router.put('/:name/generation', requirePermission('configure'), ah(async (req, res) => {
+  const d = await Dataset.findOne({ name: req.params.name });
+  if (!d) throw httpError(404, 'dataset not found');
+  d.genKwargs = validateGenKwargs(req.body?.genKwargs);
+  d.genKwargsBy = d.genKwargs ? req.user?._id || null : null;
+  d.markModified('genKwargs');
+  await d.save();
+  res.json(d);
+}));
+
 router.delete('/:name', requireAdmin, ah(async (req, res) => {
   const d = await Dataset.findOne({ name: req.params.name });
   if (!d) throw httpError(404, 'dataset not found');
-  if (d.source === 'catalog') throw httpError(400, 'catalog entries come from eval_project; they disappear when the project no longer has them');
-  await d.deleteOne();
-  res.json({ ok: true });
+  const deps = await dependencies('dataset', d);
+  assertDeletable(deps, 'dataset');
+  await moveToTrash('dataset', d, req.user);
+  res.json({ ok: true, trash: true, ...deps });
 }));
 
 export default router;

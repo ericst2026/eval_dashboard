@@ -39,7 +39,8 @@ export const config = {
   datasetJsonDir: path.resolve(DASHBOARD_ROOT, env('DATASET_JSON_DIR', 'datasets')),
   importJobDirs: env('IMPORT_JOB_DIRS', path.join(evalProject, 'outputs', 'jobs'))
     .split(';').map((s) => s.trim()).filter(Boolean).map((p) => path.resolve(p)),
-  maxConcurrentRuns: Math.max(1, Number(env('MAX_CONCURRENT_RUNS', 1))),
+  /** starting value of the run queue's parallel runs; administrators change it in the UI (services/runSettings.js) */
+  maxConcurrentRuns: Math.max(1, Number(env('MAX_CONCURRENT_RUNS', 3))),
   importSamples: bool('IMPORT_SAMPLES', 'true'),
   sampleTextLimit: Number(env('SAMPLE_TEXT_LIMIT', 6000)),
   pythonDir: path.join(DASHBOARD_ROOT, 'server', 'python'),
@@ -47,4 +48,20 @@ export const config = {
   docsDir: path.join(DASHBOARD_ROOT, 'docs', 'site'),
   /** published-score tables kept with the dashboard (scripts/build-reference-tables.py) */
   referencesDir: path.join(DASHBOARD_ROOT, 'references'),
+  /**
+   * External account service (OpenID Connect). With OIDC_ISSUER set, the sign-in page offers "Sign in with <name>".
+   * OIDC_MOCK=true serves a virtual account service at /mock-idp (for testing) and uses it when OIDC_ISSUER is empty.
+   */
+  oidc: {
+    issuer: env('OIDC_ISSUER', '').replace(/\/+$/, ''),
+    clientId: env('OIDC_CLIENT_ID', ''),
+    clientSecret: env('OIDC_CLIENT_SECRET', ''),
+    name: env('OIDC_NAME', ''),
+    scopes: env('OIDC_SCOPES', 'openid profile email'),
+    /** default: <origin of the request>/api/auth/oidc/callback */
+    redirectUri: env('OIDC_REDIRECT_URI', ''),
+    /** where "Create an account" goes; default: the service's sign-in with prompt=create */
+    signupUrl: env('OIDC_SIGNUP_URL', ''),
+    mock: bool('OIDC_MOCK', 'false'),
+  },
 };
