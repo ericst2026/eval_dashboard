@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { Card, Empty, Input, Radio, Segmented, Select, Space, Switch, Table, Tag, Tooltip, Typography } from 'antd';
+import { Card, Col, Empty, Input, Radio, Row, Segmented, Select, Space, Switch, Table, Tag, Tooltip, Typography } from 'antd';
 import { Chart, PageTitle, useApi } from '../components/common.jsx';
 import { categoryAxis, seqCell, useThemeMode, valueAxis } from '../theme.js';
 import { fmtCi, fmtDate, fmtMetric, isNum } from '../format.js';
@@ -48,7 +48,7 @@ export default function Leaderboard() {
     suite, models, includeIncomplete: includeIncomplete ? 'true' : undefined, pick, level: entry ? 'task' : 'entry', entry: entry || undefined,
   });
   const set = (k, v) => { const n = new URLSearchParams(params); if (v) n.set(k, v); else n.delete(k); setParams(n); };
-  const bodyHeight = useBodyHeight(showChart ? 330 : 280);
+  const bodyHeight = useBodyHeight(280);
 
   const allRows = data?.rows || []; // models, best mean first
   const modelRows = topN ? allRows.slice(0, topN) : allRows;
@@ -209,10 +209,12 @@ export default function Leaderboard() {
         <Space size={4}><Switch size="small" checked={showChart} onChange={setShowChart} /><Typography.Text>{t('chart')}</Typography.Text></Space>
         <Typography.Text type="secondary" style={{ fontSize: 12 }}>{t('{m} models × {b} benchmarks', { m: modelRows.length, b: cols.length })}</Typography.Text>
       </Space>
-      {showChart && ranked.length > 1 && (
+      {/* chart left, table right (wide screens); stacked on narrow ones */}
+      <Row gutter={12} wrap>
+        {showChart && ranked.length > 1 && <Col xs={24} lg={8} xxl={6}>
         <Card size="small" style={{ marginBottom: 12 }} title={t('Mean score per model')}
-          extra={<Typography.Text type="secondary" style={{ fontSize: 12 }}>{t('Means over different benchmark sets are not comparable; filter to one suite for a fair ranking.')}</Typography.Text>}>
-          <div style={{ maxHeight: 320, overflowY: 'auto' }}>
+          extra={<Tooltip title={t('Means over different benchmark sets are not comparable; filter to one suite for a fair ranking.')}><Typography.Text type="secondary" style={{ fontSize: 12, cursor: 'help' }}>ⓘ</Typography.Text></Tooltip>}>
+          <div style={{ maxHeight: bodyHeight + 40, overflowY: 'auto' }}>
             <Chart height={chartHeight} option={{
               grid: { left: 8, right: 48, top: 4, bottom: 4, containLabel: true },
               legend: false,
@@ -228,7 +230,8 @@ export default function Leaderboard() {
             }} />
           </div>
         </Card>
-      )}
+        </Col>}
+        <Col xs={24} lg={showChart && ranked.length > 1 ? 16 : 24} xxl={showChart && ranked.length > 1 ? 18 : 24} style={{ minWidth: 0 }}>
       {layout === 'benchmarks' ? (
         <Table rowKey="key" loading={loading} dataSource={benchRows} columns={benchColumns} size="small" pagination={false} bordered
           scroll={{ x: 'max-content', y: bodyHeight }} sticky summary={modelRows.length ? benchSummary : undefined}
@@ -239,6 +242,8 @@ export default function Leaderboard() {
           scroll={{ x: 'max-content', y: bodyHeight }} showSorterTooltip={false}
           locale={{ emptyText: <Empty description={t('No completed evaluations yet')} /> }} />
       )}
+        </Col>
+      </Row>
       <Typography.Paragraph type="secondary" style={{ marginTop: 8, fontSize: 12 }}>
         {t('Shading runs light→dark from the lowest to the highest score of each benchmark; the best cell of each benchmark is bold. Hover a cell for its 95% interval and run; click a benchmark name for its subtasks, a model name for its history.')}{' '}
         {t('Cells can come from different suites, subsets or settings: check the tooltip before drawing conclusions.')}

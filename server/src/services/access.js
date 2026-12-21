@@ -4,7 +4,8 @@
  * Models
  *   public  (default): every signed-in user can see it, evaluate it and see its evaluations.
  *   private: only its owner can see it, evaluate it and see its evaluations.
- *   Creating / editing / copying / deleting: administrators only (a private model only by the admin who owns it).
+ *   Creating / editing / copying / deleting: administrators and users with the `configure` permission (a private
+ *   model only by its owner). Deleting moves it to the Trash (services/trash.js).
  * Evaluations copy their model's visibility.
  *   Seeing results: public -> everyone; private -> only the evaluation's owner.
  *   Start / stop / resume / run again: the owner; admins and users with `operate` also for public evaluations.

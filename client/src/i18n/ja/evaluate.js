@@ -434,4 +434,14 @@ export default {
   "Move {n} evaluation(s) to the Trash?": "{n} 件の評価をゴミ箱に移動しますか？",
   // SamplesTab
   "Options (log-likelihood): the model picks the most likely one": "選択肢（対数尤度）: モデルは最も尤度の高いものを選びます",
+  // EvaluationDetail tab help, RunSlots
+  "It moves to the Trash with its results; the evalkit job folder is kept.": "結果と一緒にゴミ箱へ移動します。evalkit のジョブフォルダーは残ります。",
+  "Where the run is: datasets done, running and waiting, with start time, elapsed and remaining time.": "実行の進み具合: 完了・実行中・待機中のデータセットと、開始時刻・経過時間・残り時間。",
+  "The score of every benchmark (suite entry) with its metric, interval and number of documents.": "各ベンチマーク（スイートのエントリ）のスコアと、その指標・信頼区間・ドキュメント数。",
+  "Each document: the prompt, the model output, the expected answer and the score; the matching answer is highlighted.": "ドキュメントごとのプロンプト、モデルの出力、期待される回答、スコア。一致した回答は強調表示されます。",
+  "Score per category (subject, difficulty, ...) with 95% intervals, and tokens / latency of correct vs wrong answers: where the model is weak.": "カテゴリ（科目・難易度など）ごとのスコアと 95% 区間、正解と不正解のトークン数・レイテンシ。モデルの弱点がわかります。",
+  "Speed and cost of the run, not quality: time per dataset, documents per minute, tokens, latency and request errors.": "品質ではなく実行の速度とコスト: データセットごとの時間、1 分あたりのドキュメント数、トークン数、レイテンシ、リクエストエラー。",
+  "Scores against reference levels per domain, weakest subjects and what to train next; optionally explained by a teacher LLM.": "分野ごとの基準レベルに対するスコア、最も弱い科目、次に学習すべき内容。教師 LLM による解説も付けられます。",
+  "Everything main.py printed, plus the dashboard's own lines.": "main.py が出力したすべての内容と、ダッシュボード自身の行。",
+  "The model and suite settings this run used, the generated YAML and the command.": "この実行で使われたモデルとスイートの設定、生成された YAML、実行コマンド。",
 };

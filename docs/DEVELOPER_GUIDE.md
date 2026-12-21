@@ -116,7 +116,8 @@ documents each one.
 | `RUNTIME_DIR` | `<eval_dashboard>/runtime` | generated data |
 | `EVALKIT_OUTPUT_DIR` | *(empty)* | where evalkit writes the jobs the dashboard starts. Empty → `runtime/outputs`. `project` → `<EVAL_PROJECT>/outputs` (evalkit's default; writes into eval_project!). Any other path → that folder. |
 | `IMPORT_JOB_DIRS` | `<EVAL_PROJECT>/outputs/jobs` | `;`-separated folders scanned by Import jobs (read-only) |
-| `MAX_CONCURRENT_RUNS` | `1` | parallel `main.py` processes; the rest are queued |
+| `MAX_CONCURRENT_RUNS` | `3` | parallel `main.py` processes; the rest are queued. Only the starting value: the Run queue page stores the setting in the database (`settings.runQueue`) |
+| `REGISTRATION_APPROVAL` | `true` | new accounts wait for an administrator's approval (`false` = they can sign in at once). Only the starting value: the Users page stores the setting (`settings.registration`) |
 | `IMPORT_SAMPLES` | `true` | store per-document records (needed for Samples, Breakdown and paired Compare) |
 | `SAMPLE_TEXT_LIMIT` | `6000` | characters kept per prompt / output in MongoDB; the full record is read from `samples.jsonl` on demand |
 | `OIDC_ISSUER` | *(empty)* | external account service (OpenID Connect issuer URL, e.g. `https://sso.example.com/realms/lab`). Set → the sign-in page offers **Sign in with …** |
@@ -247,7 +248,7 @@ eval_dashboard/
 │  │  └─ services/          all logic; see the codebase tour below
 │  ├─ python/               bridges into eval_project, run as child processes
 │  ├─ scripts/              import-references.mjs (npm run references)
-│  └─ test/core.test.js     13 node:test tests
+│  └─ test/                 core.test.js + features.test.js: 25 node:test tests
 ├─ client/
 │  ├─ scripts/              i18n-check.mjs (npm run i18n:check)
 │  ├─ vite.config.js        dev server :5173, proxies /api and /socket.io to :4000
@@ -2189,12 +2190,12 @@ job outputs). The next start recreates the folders and re-imports the project co
 ## 15. Testing
 
 ```powershell
-npm --prefix server test           # node --test test/core.test.js  (13 tests)
+npm --prefix server test           # node --test test/core.test.js test/features.test.js  (25 tests)
 npm --prefix client run i18n:check # translations: missing keys, placeholders, conflicts (exit 1 on a problem)
 npm --prefix client run build      # the client compiles (Vite)
 ```
 
-`server/test/core.test.js` holds 13 `node:test` tests:
+`server/test/core.test.js` (1–20) and `server/test/features.test.js` (21–25) hold 25 `node:test` tests:
 
 | # | Test | Covers |
 |---|---|---|
@@ -2212,6 +2213,13 @@ npm --prefix client run build      # the client compiles (Vite)
 | 16 | a code task counts as finished only after the sandbox scored it | `progress` handling in `runner.js` |
 | 17 | external sign-in: ID token signature, claims, redirect checks | `oidc.js` |
 | 18 | force stop frees the slot at once; the late process end changes nothing | `runner.js` |
+| 19 | log tail: complete lines, tqdm redraws, offsets to continue from | `logTail.js` |
+| 20 | resume keeps the settings that change answers; dataset generation settings between suite defaults and entry | `runner.js` |
+| 21 | soft delete: reads hide deleted documents unless `WITH_DELETED` or the filter names `deletedAt`; aggregate gets a `$match` | `models/softDelete.js` |
+| 22 | registration approval: pending / denied blocked, missing = approved, the reason is shown | `registration.js` |
+| 23 | delete rules answer 409 with the list; who may restore | `trash.js` |
+| 24 | run queue settings: 1–64 runs, paused boolean, saved to `settings.runQueue` | `runSettings.js` |
+| 25 | analysis report: reference levels, lower-is-better, score above chance, aliases | `evaluationReport.js` |
 
 Rules:
 
@@ -2248,7 +2256,7 @@ Run it twice: the second run's log must say "identical file exists" for both YAM
 | Colours | Charts and heat cells use tokens from `theme.js` (`useThemeMode()`): series colours by entity in a fixed order, `seqCell` for magnitudes, `status.*` only for good / bad. No hex values in pages. |
 | Modals | Width `Math.min(<px>, window.innerWidth - 32)` so they fit on phones. |
 | Data loading | `useApi` for reads, `useAction` for writes with a message; live data via `useSocketEvent`, never polling. |
-| Tests | Pure logic in exported functions, tested in `server/test/core.test.js` without MongoDB, Python or the network (use local fake servers as the LLM test does). |
+| Tests | Pure logic in exported functions, tested in `server/test/*.test.js` without MongoDB, Python or the network (use local fake servers as the LLM test does). |
 
 ---
 
@@ -2678,8 +2686,9 @@ database as it is, and adds what it needs on start.
    ..\.tools\node\node.exe scripts\backup.mjs verify ..\runtime\backups\<folder>
    ```
    Copy the backup folder, the new `eval_dashboard` folder (or a `git bundle` of branch `work`) and, if it changed,
-   `eval_project` to the offline machine (USB disk, network share). `.env` is not in git: keep the offline
-   machine's own, or copy it.
+   `eval_project` to the offline machine (USB disk, network share). `.env` and `.env.docker` are in git
+   (they hold no secrets here). If the offline machine has its own values (paths, ports, account service), copy
+   its `.env` aside before step 4 and put it back afterwards.
 2. **On the offline machine, back up the current database first**, with the server still running:
    ```
    cd eval_dashboard\server
@@ -2689,7 +2698,7 @@ database as it is, and adds what it needs on start.
    evaluation is running or queued; wait, or add `-Force` (running `main.py` processes keep running and are followed
    again after the start).
 4. **Put the new code in place**: copy the folder over the old one (keep `.env` and `runtime/`), or
-   `git pull <bundle> work`. `node_modules` and `client/dist` are part of the folder; if they are missing:
+   `git pull <bundle> work` (this replaces `.env` with the repository's copy: put your saved one back). `node_modules` and `client/dist` are part of the folder; if they are missing:
    `npm ci --offline --cache ..\.tools\npm-cache` in `server/` and `client/`, then `npm run build` in `client/`.
    Compare `.env` with `.env.example` for new keys (`REGISTRATION_APPROVAL`; `MAX_CONCURRENT_RUNS` is only the
    starting value now).

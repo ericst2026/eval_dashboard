@@ -106,17 +106,17 @@ export default function RunSlots({ enabled = true, bordered = true }) {
   const columns = [
     { title: '#', dataIndex: 'slot', width: 44 },
     { title: t('Held by'), render: (_, r) => (r.free ? <Typography.Text type="secondary">{t('free')}</Typography.Text> : <Holder r={r} t={t} />) },
-    { title: t('Running since'), width: 115, render: (_, r) => (r.free ? null : fromNow(r.startedAt)) },
-    { title: t('Last output'), width: 115, render: (_, r) => {
+    { title: t('Running since'), width: 115, responsive: ['xl'], render: (_, r) => (r.free ? null : fromNow(r.startedAt)) },
+    { title: t('Last output'), width: 115, responsive: ['lg'], render: (_, r) => {
       if (r.free) return null;
       const quiet = r.lastOutputAt && Date.now() - new Date(r.lastOutputAt) > QUIET_MIN * 60000;
       return <Typography.Text type={quiet ? 'warning' : undefined}>{r.lastOutputAt ? fromNow(r.lastOutputAt) : t('none yet')}</Typography.Text>;
     } },
-    { title: t('Progress'), width: 140, render: (_, r) => (r.free ? null : (
+    { title: t('Progress'), width: 140, responsive: ['md'], render: (_, r) => (r.free ? null : (
       <Typography.Text type="secondary" style={{ fontSize: 12 }}>{r.nTasks ? t('{done} of {n} tasks', { done: r.nDone, n: r.nTasks }) : t(PHASE[r.phase] || PHASE.starting)}{r.currentTask ? ` · ${r.currentTask}` : ''}</Typography.Text>)) },
-    { title: t('Process'), width: 170, render: (_, r) => (r.free ? null : <ProcessState r={r} t={t} />) },
-    { title: '', width: 250, render: (_, r) => (r.free || !(r.canOperate || r.canManage) ? null : (
-      <Space size={4}>
+    { title: t('Process'), width: 170, responsive: ['sm'], render: (_, r) => (r.free ? null : <ProcessState r={r} t={t} />) },
+    { title: '', width: 210, render: (_, r) => (r.free || !(r.canOperate || r.canManage) ? null : (
+      <Space size={4} wrap>
         <Tooltip title={t('Check now whether main.py is still running')}>
           <Button size="small" icon={<SearchOutlined />} onClick={() => check(r)} aria-label={t('Check status')} /></Tooltip>
         {!r.cancelRequested && !r.exited && r.processAlive && (
@@ -125,7 +125,7 @@ export default function RunSlots({ enabled = true, bordered = true }) {
         <Popconfirm title={t('Force stop?')} description={<div style={{ maxWidth: 300 }}>{t('Kills main.py and its child processes and frees the run slot at once. The evaluation is marked as stopped; finished tasks can be read again from the job folder or continued with Resume.')}</div>}
           okButtonProps={{ danger: true }} onConfirm={() => act(() => api.post(`/evaluations/${r._id}/force-stop`), t('force-stopped; the run slot is free')).then(done).catch(() => {})}>
           <Button size="small" danger icon={<ThunderboltOutlined />}>{t('Force stop')}</Button></Popconfirm>
-        {r.canManage && <Popconfirm title={t('Force stop and delete this evaluation?')} description={t('Its stored results are deleted; the evalkit job folder is kept.')}
+        {r.canManage && <Popconfirm title={t('Force stop and delete this evaluation?')} description={t('It moves to the Trash with its results; the evalkit job folder is kept.')}
           okButtonProps={{ danger: true }} onConfirm={() => act(() => api.del(`/evaluations/${r._id}?force=1`), t('moved to the Trash')).then(done).catch(() => {})}>
           <Tooltip title={t('Force stop and delete')}><Button size="small" danger icon={<DeleteOutlined />} /></Tooltip></Popconfirm>}
       </Space>)) },
@@ -160,7 +160,7 @@ export default function RunSlots({ enabled = true, bordered = true }) {
         description={t('Running evaluations go on, but nothing new starts until an administrator resumes the queue.')} />}
       {stuck.length > 0 && <Alert type="warning" showIcon style={{ marginBottom: 12 }} message={t('A run looks stuck')}
         description={t('Its process has ended or printed nothing for {min} minutes. Check its status; if it does not recover, force stop frees the slot for the queue.', { min: QUIET_MIN })} />}
-      <Table size="small" rowKey="slot" pagination={false} dataSource={rows} columns={columns} scroll={{ x: 900 }} />
+      <Table size="small" rowKey="slot" pagination={false} dataSource={rows} columns={columns} tableLayout="auto" />
       {queue.length > 0 && <>
         <Typography.Title level={5} style={{ marginTop: 16 }}>{t('Queue')}</Typography.Title>
         <Table size="small" rowKey={(r) => r._id || `h${r.position}`} pagination={false} dataSource={queue} columns={queueColumns} />

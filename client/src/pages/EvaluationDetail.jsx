@@ -120,18 +120,21 @@ export default function EvaluationDetail() {
       {running && <div style={{ maxWidth: 520, marginBottom: 8 }}><EvalProgress progress={ev.progress} status={ev.status} /></div>}
       {ev.notes && <Alert type="info" message={ev.notes} style={{ marginBottom: 12 }} />}
       <Tabs activeKey={tab} onChange={(k) => { const n = new URLSearchParams(params); n.set('tab', k); setParams(n, { replace: true }); }} items={[
-        { key: 'progress', label: t('Progress'), children: <ProgressTab ev={ev} /> },
-        { key: 'results', label: `${t('Results')}${results.data?.entries?.length ? ` (${results.data.entries.length})` : ''}`, children: <ResultsTab ev={ev} results={results.data} onChanged={() => { results.reload(); reload(); }} /> },
-        { key: 'samples', label: t('Samples'), children: <SamplesTab ev={ev} tasks={tasks} initialTask={params.get('task')} /> },
-        { key: 'breakdown', label: t('Breakdown'), children: <BreakdownTab ev={ev} tasks={tasks} /> },
-        { key: 'performance', label: t('Performance'), children: <PerformanceTab tasks={tasks} /> },
-        ...(can('analysis') && results.data?.entries?.length ? [{ key: 'report', label: t('Analysis report'), children: <EvaluationReportPanel ev={ev} /> }] : []),
-        { key: 'log', label: running ? <Space size={4}>{t('Log')} <Tag color="processing" style={{ marginInlineEnd: 0 }}>{t('live')}</Tag></Space> : t('Log'), children: <LogTab id={id} running={running} /> },
-        { key: 'config', label: t('Configuration'), children: <ConfigTab ev={ev} /> },
+        { key: 'progress', label: tabLabel(t('Progress'), t('Where the run is: datasets done, running and waiting, with start time, elapsed and remaining time.')), children: <ProgressTab ev={ev} /> },
+        { key: 'results', label: tabLabel(`${t('Results')}${results.data?.entries?.length ? ` (${results.data.entries.length})` : ''}`, t('The score of every benchmark (suite entry) with its metric, interval and number of documents.')), children: <ResultsTab ev={ev} results={results.data} onChanged={() => { results.reload(); reload(); }} /> },
+        { key: 'samples', label: tabLabel(t('Samples'), t('Each document: the prompt, the model output, the expected answer and the score; the matching answer is highlighted.')), children: <SamplesTab ev={ev} tasks={tasks} initialTask={params.get('task')} /> },
+        { key: 'breakdown', label: tabLabel(t('Breakdown'), t('Score per category (subject, difficulty, ...) with 95% intervals, and tokens / latency of correct vs wrong answers: where the model is weak.')), children: <BreakdownTab ev={ev} tasks={tasks} /> },
+        { key: 'performance', label: tabLabel(t('Performance'), t('Speed and cost of the run, not quality: time per dataset, documents per minute, tokens, latency and request errors.')), children: <PerformanceTab tasks={tasks} /> },
+        ...(can('analysis') && results.data?.entries?.length ? [{ key: 'report', label: tabLabel(t('Analysis report'), t('Scores against reference levels per domain, weakest subjects and what to train next; optionally explained by a teacher LLM.')), children: <EvaluationReportPanel ev={ev} /> }] : []),
+        { key: 'log', label: tabLabel(running ? <Space size={4}>{t('Log')} <Tag color="processing" style={{ marginInlineEnd: 0 }}>{t('live')}</Tag></Space> : t('Log'), t("Everything main.py printed, plus the dashboard's own lines.")), children: <LogTab id={id} running={running} /> },
+        { key: 'config', label: tabLabel(t('Configuration'), t('The model and suite settings this run used, the generated YAML and the command.')), children: <ConfigTab ev={ev} /> },
       ]} destroyInactiveTabPane />
     </>
   );
 }
+
+/** A tab title that explains itself on hover (the user guide has the details: "Evaluation details"). */
+const tabLabel = (label, help) => <Tooltip title={help} mouseEnterDelay={0.4}><span>{label}</span></Tooltip>;
 
 /** Training-stage tag: shows the checkpoint and lets the owner set or change it. */
 function CheckpointTag({ ev, onSaved }) {

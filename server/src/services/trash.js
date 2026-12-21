@@ -103,8 +103,10 @@ export function assertDeletable(deps, kind) {
 const mark = (user, note) => ({ deletedAt: new Date(), deletedBy: user?._id || null, ...(note ? { deletedNote: note } : {}) });
 const unmark = { $set: { deletedAt: null, deletedBy: null }, $unset: { deletedNote: 1 } };
 
-async function hideResults(evaluationIds, set) {
-  const q = { evaluation: { $in: evaluationIds } };
+// `only`: narrows the documents (moving to the Trash: those not hidden yet; restoring: those hidden with the
+// evaluation), so benchmarks removed from an evaluation before (importer.excludeEntries) stay removed.
+async function hideResults(evaluationIds, set, only = {}) {
+  const q = { evaluation: { $in: evaluationIds }, ...only };
   await Promise.all([TaskResult.updateMany(q, set), EntryResult.updateMany(q, set), Sample.updateMany(q, set)]);
 }
 
@@ -112,7 +114,7 @@ export async function moveToTrash(kind, doc, user, { note } = {}) {
   const m = mark(user, note);
   if (kind === 'evaluation') {
     await Evaluation.updateOne({ _id: doc._id }, { $set: { ...m, queued: false } });
-    await hideResults([doc._id], { $set: { deletedAt: m.deletedAt } });
+    await hideResults([doc._id], { $set: { deletedAt: m.deletedAt } }, { deletedAt: null });
   } else if (kind === 'reference') {
     const evs = await Evaluation.find({ origin: 'reference', suiteName: doc.name }, { _id: 1 }).lean();
     const ids = evs.map((e) => e._id);
@@ -145,7 +147,7 @@ export async function restore(kind, id, user) {
   if (await nameTaken(kind, doc)) throw err(409, `another ${kind} is called "${doc.name}" by now: rename or delete that one first`);
   if (kind === 'evaluation') {
     await Evaluation.updateOne({ _id: doc._id }, unmark);
-    await hideResults([doc._id], { $set: { deletedAt: null } });
+    await hideResults([doc._id], { $set: { deletedAt: null } }, { deletedAt: doc.deletedAt });
   } else if (kind === 'reference') {
     const evs = await Evaluation.find({ origin: 'reference', suiteName: doc.name }, { _id: 1 }).setOptions(WITH_DELETED).lean();
     const ids = evs.map((e) => e._id);

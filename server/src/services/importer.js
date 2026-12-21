@@ -118,15 +118,18 @@ export async function excludedEntrySet(evaluationId) {
 
 /**
  * Remove the stored results of some benchmarks (suite entries) of an evaluation, e.g. because they
- * are wrong, and remember them so that imports skip them. The evalkit job folder is not touched, so
- * restoreEntries() can bring them back.
+ * are wrong, and remember them so that imports skip them. Soft delete: the TaskResult / EntryResult /
+ * Sample documents get deletedAt (models/softDelete.js hides them everywhere) and deletedNote
+ * EXCLUDED_NOTE, so restoreEntries() brings them back as they were, even when the job folder is gone.
  */
+export const EXCLUDED_NOTE = 'benchmark removed from the evaluation';
 export async function excludeEntries(evaluation, entries, { reason = '', user = null } = {}) {
   const tasks = (await TaskResult.find({ evaluation: evaluation._id, entry: { $in: entries } }, { task: 1 }).lean()).map((t) => t.task);
+  const mark = { $set: { deletedAt: new Date(), deletedBy: user?._id || null, deletedNote: EXCLUDED_NOTE } };
   await Promise.all([
-    TaskResult.deleteMany({ evaluation: evaluation._id, entry: { $in: entries } }),
-    EntryResult.deleteMany({ evaluation: evaluation._id, entry: { $in: entries } }),
-    Sample.deleteMany({ evaluation: evaluation._id, $or: [{ entry: { $in: entries } }, { task: { $in: tasks } }] }),
+    TaskResult.updateMany({ evaluation: evaluation._id, entry: { $in: entries }, deletedAt: null }, mark),
+    EntryResult.updateMany({ evaluation: evaluation._id, entry: { $in: entries }, deletedAt: null }, mark),
+    Sample.updateMany({ evaluation: evaluation._id, deletedAt: null, $or: [{ entry: { $in: entries } }, { task: { $in: tasks } }] }, mark),
   ]);
   const have = new Set((evaluation.excludedEntries || []).map((x) => x.entry));
   const add = entries.filter((e) => !have.has(e)).map((entry) => ({ entry, reason: String(reason || '').slice(0, 300),
@@ -136,9 +139,24 @@ export async function excludeEntries(evaluation, entries, { reason = '', user = 
   return { excluded: entries, tasks: tasks.length, summary };
 }
 
-/** Undo excludeEntries(): forget the exclusion and import those benchmarks again from the job folder. */
+/**
+ * Undo excludeEntries(): forget the exclusion and show the removed documents again. Results removed before
+ * soft delete existed (deleted for good) are imported again from the job folder.
+ */
 export async function restoreEntries(evaluation, entries) {
   await Evaluation.updateOne({ _id: evaluation._id }, { $pull: { excludedEntries: { entry: { $in: entries } } } });
+  const q = { evaluation: evaluation._id, deletedNote: EXCLUDED_NOTE };
+  const unmark = { $set: { deletedAt: null, deletedBy: null }, $unset: { deletedNote: 1 } };
+  const back = await TaskResult.updateMany({ ...q, entry: { $in: entries } }, unmark);
+  const tasks0 = (await TaskResult.find({ evaluation: evaluation._id, entry: { $in: entries } }, { task: 1 }).lean()).map((t) => t.task);
+  await Promise.all([
+    EntryResult.updateMany({ ...q, entry: { $in: entries } }, unmark),
+    Sample.updateMany({ ...q, $or: [{ entry: { $in: entries } }, { task: { $in: tasks0 } }] }, unmark),
+  ]);
+  if (back.modifiedCount) {
+    await refreshSummary(evaluation);
+    return { restored: entries, imported: back.modifiedCount };
+  }
   if (!evaluation.jobDir || !fs.existsSync(path.join(evaluation.jobDir, 'job.json'))) {
     return { restored: entries, imported: 0, note: 'the evalkit job folder is gone: the results cannot be read again' };
   }

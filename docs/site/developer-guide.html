@@ -353,7 +353,7 @@ docker compose up -d                           # no --build: uses the loaded ima
     <tr><td><code>EVAL_PROJECT_DIR</code></td><td><code>../eval_project</code></td><td>host folder of eval_project (build context <code>evalproject</code> and runtime mount)</td></tr>
     <tr><td><code>DASHBOARD_PORT</code></td><td>4000</td><td>host port of the dashboard</td></tr>
     <tr><td><code>MONGO_HOST_PORT</code></td><td>27017</td><td>host port of MongoDB (bound to 127.0.0.1); change it if a MongoDB already runs on the host</td></tr>
-    <tr><td><code>MAX_CONCURRENT_RUNS</code></td><td>1</td><td>evaluations running at once</td></tr>
+    <tr><td><code>MAX_CONCURRENT_RUNS</code></td><td>3</td><td>evaluations running at once (starting value; administrators change it on the Run queue page)</td></tr>
     <tr><td><code>ANALYSIS_LLM_URL</code> / <code>ANALYSIS_LLM_MODEL</code></td><td>192.168.170.108:8000/v1 / Qwen/Qwen3-32B</td><td>analysis LLM defaults (the Settings page overrides them)</td></tr>
     <tr><td><code>VLLM_API_KEY</code>, <code>ANTHROPIC_API_KEY</code></td><td>empty</td><td>keys passed into the container (only their variable names are stored in the dashboard)</td></tr>
     <tr><td><code>HF_LOCAL</code></td><td>0</td><td>1 = build with torch (CPU) + accelerate / peft for lm-eval's in-process <code>hf</code> backend (offline, from eval_project's <code>wheels/torch</code>)</td></tr>
@@ -506,11 +506,11 @@ npm --prefix server run db:backup -- --uri mongodb://127.0.0.1:27018/eval_dashbo
   <ol class="steps">
     <li><strong>On the source machine</strong> (only when the database moves too): let running evaluations finish or stop them, then<pre><code class="lang-sh">cd eval_dashboard\server
 ..\.tools\node\node.exe scripts\backup.mjs create --files --label for-offline
-..\.tools\node\node.exe scripts\backup.mjs verify ..\runtime\backups\&lt;folder&gt;</code></pre><p>Copy the backup folder, the new <code>eval_dashboard</code> folder (or a <code>git bundle</code> of branch <code>work</code>) and, if it changed, <code>eval_project</code> to the offline machine (USB disk, network share). <code>.env</code> is not in git: keep the offline machine's own, or copy it.</p></li>
+..\.tools\node\node.exe scripts\backup.mjs verify ..\runtime\backups\&lt;folder&gt;</code></pre><p>Copy the backup folder, the new <code>eval_dashboard</code> folder (or a <code>git bundle</code> of branch <code>work</code>) and, if it changed, <code>eval_project</code> to the offline machine (USB disk, network share). <code>.env</code> and <code>.env.docker</code> are in git (they hold no secrets here). If the offline machine has its own values (paths, ports, account service), copy its <code>.env</code> aside before step 4 and put it back afterwards.</p></li>
     <li><strong>On the offline machine, back up the current database first</strong>, with the server still running:<pre><code class="lang-sh">cd eval_dashboard\server
 ..\.tools\node\node.exe scripts\backup.mjs create --files --label before-upgrade</code></pre></li>
     <li><strong>Stop the services</strong><code>powershell -ExecutionPolicy Bypass -File scripts\stop-services.ps1</code>. It refuses while an evaluation is running or queued; wait, or add <code>-Force</code> (running <code>main.py</code> processes keep running and are followed again after the start).</li>
-    <li><strong>Put the new code in place</strong>copy the folder over the old one (keep <code>.env</code> and <code>runtime/</code>), or <code>git pull &lt;bundle&gt; work</code>. <code>node_modules</code> and <code>client/dist</code> are part of the folder; if they are missing: <code>npm ci --offline --cache ..\.tools\npm-cache</code> in <code>server/</code> and <code>client/</code>, then <code>npm run build</code> in <code>client/</code>. Compare <code>.env</code> with <code>.env.example</code> for new keys (<code>REGISTRATION_APPROVAL</code>; <code>MAX_CONCURRENT_RUNS</code> is only the starting value now).</li>
+    <li><strong>Put the new code in place</strong>copy the folder over the old one (keep <code>.env</code> and <code>runtime/</code>), or <code>git pull &lt;bundle&gt; work</code> (this replaces <code>.env</code> with the repository's copy: put your saved one back). <code>node_modules</code> and <code>client/dist</code> are part of the folder; if they are missing: <code>npm ci --offline --cache ..\.tools\npm-cache</code> in <code>server/</code> and <code>client/</code>, then <code>npm run build</code> in <code>client/</code>. Compare <code>.env</code> with <code>.env.example</code> for new keys (<code>REGISTRATION_APPROVAL</code>; <code>MAX_CONCURRENT_RUNS</code> is only the starting value now).</li>
     <li><strong>Restore the database</strong> (only when it moves from the source machine; skip this to keep the offline machine's own data). Start only MongoDB (<code>scripts\start-mongo.ps1</code>), then<pre><code class="lang-sh">cd eval_dashboard\server
 ..\.tools\node\node.exe scripts\backup.mjs restore &lt;copied backup folder&gt; --files --yes ^
   --map D:/cosmos/eval_dashboard=E:/work/eval_dashboard --map D:/cosmos/eval_project=E:/work/eval_project</code></pre><p><code>--map</code> rewrites the folder paths stored in the database (job folders, logs, YAML) when the folders are in another place; leave it out when the paths are the same. The restore checks the backup first and takes a <code>-pre-restore</code> safety backup of the database it replaces.</p></li>
@@ -745,7 +745,8 @@ powershell -ExecutionPolicy Bypass -File scripts\start-services.ps1    # afterwa
     <tr><td><code>EVALKIT_OUTPUT_DIR</code></td><td><i>empty</i></td><td>Where evalkit writes dashboard jobs. Empty → <code>runtime/outputs</code>. <code>project</code> → <code>&lt;EVAL_PROJECT&gt;/outputs</code> (<b>writes into eval_project</b>). Other → that path.</td></tr>
     <tr><td><code>DATASET_JSON_DIR</code></td><td><code>datasets</code></td><td>Folder of dataset JSON files (relative to eval_dashboard): loaded at start, watched, and where <b>Load JSON</b> saves uploads.</td></tr>
     <tr><td><code>IMPORT_JOB_DIRS</code></td><td><code>&lt;EVAL_PROJECT&gt;/outputs/jobs</code></td><td><code>;</code>-separated folders scanned by Import jobs (read-only).</td></tr>
-    <tr><td><code>MAX_CONCURRENT_RUNS</code></td><td><code>1</code></td><td>Parallel <code>main.py</code> processes; the rest queue.</td></tr>
+    <tr><td><code>MAX_CONCURRENT_RUNS</code></td><td><code>3</code></td><td>Parallel <code>main.py</code> processes; the rest queue. Only the starting value: the Run queue page stores the setting in the database (<code>settings.runQueue</code>).</td></tr>
+    <tr><td><code>REGISTRATION_APPROVAL</code></td><td><code>true</code></td><td>New accounts wait for an administrator's approval (<code>false</code> = they can sign in at once). Only the starting value: the Users page stores the setting (<code>settings.registration</code>).</td></tr>
     <tr><td><code>IMPORT_SAMPLES</code></td><td><code>true</code></td><td>Store per-document records (Samples, Breakdown, paired Compare).</td></tr>
     <tr><td><code>SAMPLE_TEXT_LIMIT</code></td><td><code>6000</code></td><td>Characters kept per prompt / output in MongoDB. Full text is read from <code>samples.jsonl</code> on demand.</td></tr>
     <tr><td><code>ANTHROPIC_API_KEY</code> <span class="muted">(or any name)</span></td><td><i>unset</i></td><td>API key of the <a href="#analysis-llm">analysis LLM</a>. Not read by <code>config.js</code>: the Settings page stores the <i>name</i> of the variable
@@ -843,7 +844,7 @@ mongosh "mongodb://127.0.0.1:27017/eval_dashboard" update-db.js           # or t
 │  │  └─ <span class="d">services/</span>          <span class="c">all logic; see the codebase tour below</span>
 │  ├─ <span class="d">python/</span>               <span class="c">bridges into eval_project, run as child processes</span>
 │  ├─ <span class="d">scripts/</span>              <span class="c">import-references.mjs (npm run references)</span>
-│  └─ test/core.test.js     <span class="c">13 node:test tests</span>
+│  └─ test/                 <span class="c">core.test.js + features.test.js: 25 node:test tests</span>
 ├─ <span class="d">client/</span>
 │  ├─ <span class="d">scripts/</span>              <span class="c">i18n-check.mjs (npm run i18n:check)</span>
 │  ├─ vite.config.js        <span class="c">dev server :5173, proxies /api and /socket.io to :4000</span>
@@ -2405,10 +2406,10 @@ curl -X POST localhost:4000/api/evaluations/&lt;id&gt;/cancel</code></pre>
 
   <!-- ============================================================ -->
   <h2 id="testing">Testing</h2>
-  <pre><code class="lang-ps">npm --prefix server test          # node --test test/core.test.js  (13 tests)
+  <pre><code class="lang-ps">npm --prefix server test          # node --test test/core.test.js test/features.test.js  (25 tests)
 npm --prefix client run i18n:check # translations: missing keys, placeholders, conflicts (exit 1 on a problem)
 npm --prefix client run build      # the client compiles (Vite)</code></pre>
-  <p><code>server/test/core.test.js</code> holds 13 <code>node:test</code> tests:</p>
+  <p><code>server/test/core.test.js</code> (1–20) and <code>server/test/features.test.js</code> (21–25) hold 25 <code>node:test</code> tests:</p>
   <div class="table-wrap"><table>
     <tr><th>#</th><th>Test</th><th>Covers</th></tr>
     <tr><td>1–3</td><td>progress events · tqdm bars and errors · <code>\n</code> / <code>\r\n</code> / <code>\r</code> splitting</td><td><code>progressParser.js</code></td></tr>
@@ -2425,6 +2426,13 @@ npm --prefix client run build      # the client compiles (Vite)</code></pre>
     <tr><td>16</td><td>a code task counts as finished only after the sandbox scored it</td><td><code>runner.js</code> progress handling</td></tr>
     <tr><td>17</td><td>external sign-in: ID token signature, claims, redirect checks</td><td><code>oidc.js</code></td></tr>
     <tr><td>18</td><td>force stop frees the slot at once; the late process end changes nothing</td><td><code>runner.js</code></td></tr>
+    <tr><td>19</td><td>log tail: complete lines, tqdm redraws, offsets to continue from</td><td><code>logTail.js</code></td></tr>
+    <tr><td>20</td><td>resume keeps the settings that change answers; dataset generation settings between suite defaults and entry</td><td><code>runner.js</code></td></tr>
+    <tr><td>21</td><td>soft delete: reads hide deleted documents unless <code>WITH_DELETED</code> or the filter names <code>deletedAt</code>; aggregate gets a <code>$match</code></td><td><code>models/softDelete.js</code></td></tr>
+    <tr><td>22</td><td>registration approval: pending / denied blocked, missing = approved, the reason is shown</td><td><code>registration.js</code></td></tr>
+    <tr><td>23</td><td>delete rules answer 409 with the list; who may restore</td><td><code>trash.js</code></td></tr>
+    <tr><td>24</td><td>run queue settings: 1–64 runs, paused boolean, saved to <code>settings.runQueue</code></td><td><code>runSettings.js</code></td></tr>
+    <tr><td>25</td><td>analysis report: reference levels, lower-is-better, score above chance, aliases</td><td><code>evaluationReport.js</code></td></tr>
   </table></div>
   <ul>
     <li>Tests must not need MongoDB, Python or eval_project; keep pure logic in separate functions.</li>

@@ -220,10 +220,10 @@ npm --prefix server run db:restore -- ../runtime/backups/&lt;folder&gt; --files 
       <dl class="kv">
         <dt>Overview</dt><dd>Start page with counters, recent activity and the training overview of the first 8 models.</dd>
         <dt>Configure</dt><dd>Models, Datasets, Test suites.</dd>
-        <dt>Evaluate</dt><dd>New evaluation, Evaluations, Import jobs (Import jobs only for administrators).</dd>
+        <dt>Evaluate</dt><dd>New evaluation, Evaluations, Run queue (running and waiting evaluations), Import jobs (Import jobs only for administrators).</dd>
         <dt>Analyze</dt><dd>Leaderboard, Compare, Model progress, Benchmark view, Trends &amp; regressions (your own evaluations).</dd>
         <dt>Reference</dt><dd>Reference models, Published scores, Compare with mine, Sources (other models' published scores).</dd>
-        <dt>Manage</dt><dd>Settings (administrators only: the analysis LLM) and System (setup check, runtime folder).</dd>
+        <dt>Manage</dt><dd>Users (administrators: accounts, permissions, registration approval; a badge counts accounts waiting), Trash (deleted items), Settings (administrators: the analysis LLM) and System (administrators: setup check, runtime folder).</dd>
       </dl>
     </div>
     <div>
@@ -307,11 +307,12 @@ npm --prefix server run db:restore -- ../runtime/backups/&lt;folder&gt; --files 
       and buttons change without reloading). Administrators show <i>all</i>.</li>
     <li><b>Make admin</b> / <b>Revoke admin</b> grants or removes administrator rights, effective at once. A former administrator keeps the
       permissions ticked for them (new accounts: Run and Analysis).</li>
-    <li><b>Delete</b> removes an account: the person is signed out at once, and their evaluations (and any models or suites they own) are
+    <li><b>Delete</b> moves the account to the <b>Trash</b> (it can no longer sign in; an administrator can restore it): the person is signed out at once, and their evaluations (and any models or suites they own) are
       transferred to you. An external account can sign in again through the account service, which creates a new regular account.</li>
     <li>You cannot change your own role or delete yourself, and the last administrator always stays.</li>
   </ul>
   <h3 id="registration-approval">Registration approval</h3>
+  <figure class="shot"><img src="assets/img/users-approval.png" alt="Users page with the approval switch, the status filter and an account waiting for approval" loading="lazy"><figcaption>Users page with approval switched on: a new account waits; Approve or Deny (with a reason).</figcaption></figure>
   <p>New accounts wait for an administrator before they can be used. This applies to accounts created on the sign-in page (<b>Create account</b>) and to the first sign-in through the external account service.</p>
   <ol>
     <li>The person creates an account. The page says <i>Account created. An administrator has to approve it</i>; no session is started.</li>
@@ -462,7 +463,7 @@ npm --prefix server run db:restore -- ../runtime/backups/&lt;folder&gt; --files 
     <tr><td>Restore project file</td><td>For a modified project profile: discard the dashboard changes, back to the file's settings.</td></tr>
     <tr><td>Check</td><td>Calls each server (<code>GET /v1/models</code>) and reports whether it answers and which model it serves. Use it before a long run.</td></tr>
     <tr><td>Sync from project</td><td>Re-reads <code>configs/models/*.yaml</code>. New files are added; profiles you modified are kept.</td></tr>
-    <tr><td>Delete</td><td>Removes the profile. Evaluations keep their own snapshot of the settings they used.</td></tr>
+    <tr><td>Delete</td><td>Moves the profile to the <b>Trash</b> (refused while one of its evaluations runs or waits in the queue). Evaluations keep their own snapshot of the settings they used.</td></tr>
   </table></div>
   <div class="callout tip">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/></svg>
@@ -492,7 +493,7 @@ npm --prefix server run db:restore -- ../runtime/backups/&lt;folder&gt; --files 
       <tr><td>Context window (max_length)</td><td>Prompt + output token limit.</td></tr>
       <tr><td>max_gen_toks</td><td>Maximum generated tokens.</td></tr>
       <tr><td>gen_kwargs</td><td>Overrides the datasets' own generation settings, e.g. <code>{"temperature": 0}</code>.</td></tr>
-      <tr><td>task_gen_kwargs</td><td>The same, for datasets matching a name pattern: <code>{"gsm8k*": {"max_gen_toks": 1024}}</code>.</td></tr>
+      <tr><td>task_gen_kwargs</td><td><i>Legacy</i>, shown read-only on old profiles with <b>Remove</b>: the same for datasets matching a name pattern (<code>{"gsm8k*": {"max_gen_toks": 1024}}</code>). Settings that belong to a dataset now go in the dataset's <b>Generation settings</b> or the suite entry (<a href="#generation-settings">where each belongs</a>).</td></tr>
     </table></div></div>
     <div class="tab-panel" hidden><div class="table-wrap"><table>
       <tr><th>Field</th><th>Notes</th></tr>
@@ -537,6 +538,7 @@ npm --prefix server run db:restore -- ../runtime/backups/&lt;folder&gt; --files 
   </table></div>
 
   <h3 id="dataset-drawer">The dataset drawer</h3>
+  <figure class="shot"><img src="assets/img/dataset-drawer.png" alt="Dataset drawer for arc_challenge: background, official vs project settings and models evaluated on it" loading="lazy"><figcaption>The dataset drawer: background, the settings the authors use next to this project's, the verdict, and the models evaluated on the dataset.</figcaption></figure>
   <p>Click a dataset to open its drawer.</p>
   <div class="table-wrap"><table>
     <tr><th>Tab</th><th>Content</th></tr>
@@ -549,7 +551,7 @@ npm --prefix server run db:restore -- ../runtime/backups/&lt;folder&gt; --files 
     <li><b>Qwen3.5 card</b> (<code>evalkit_q35_*</code>, shown as <i>q35</i>) marks the tasks eval_project added to reproduce the Qwen3.5 model card: chat prompts in thinking mode with the card's settings. Use them with thinking profiles only.</li>
     <li><b>Inspect</b> (administrators) builds the dataset offline in eval_project (no model involved) and lists its exact leaf tasks, request types, splits and document counts, and which subtasks fail to build here. It updates the <i>Documents</i> and <i>Request types</i> columns.</li>
     <li><b>Delete</b> (administrators) is offered only for datasets added with Load JSON; catalog entries come from eval_project. A dataset a test suite uses cannot be deleted.</li>
-    <li>The generation verdicts were checked against each benchmark's paper and the reference implementation: 51 <i>ok</i>, 25 <i>check</i> (works, but a report uses another setting), 5 <i>change</i> (<code>bbh_cot_fewshot</code>: the stop sequence cuts chains of thought; <code>drop</code>: zero-shot with stop "." truncates decimal answers; <code>hendrycks_math</code>: a setup no published number uses; <code>longbench2</code>: log-likelihood instead of the official generative test; <code>mmlu_redux_generative</code>: the answer filter misreads chat replies). The drawer gives the reason and the suggested setting.</li>
+    <li>The generation verdicts compare this project's settings with the benchmark's paper, its reference implementation and the model cards. 66 of the 81 entries are marked <i>unverified</i> (written from the sources' known settings, not re-checked online for this release); the drawer says so. Verdicts: 51 <i>ok</i>, 25 <i>check</i> (works, but a report uses another setting), 5 <i>change</i> (<code>bbh_cot_fewshot</code>: the stop sequence cuts chains of thought; <code>drop</code>: zero-shot with stop "." truncates decimal answers; <code>hendrycks_math</code>: a setup no published number uses; <code>longbench2</code>: log-likelihood instead of the official generative test; <code>mmlu_redux_generative</code>: the answer filter misreads chat replies). The drawer gives the reason and the suggested setting.</li>
   </ul>
 
   <h3 id="dataset-inventory">In use and candidates</h3>
@@ -837,7 +839,7 @@ metadata: {version: 1.0}</code></pre></div>
 
   <!-- ============================================================ -->
   <h2 id="generation-settings">Generation settings: where each belongs</h2>
-  <p>Generation settings (<code>temperature</code>, <code>top_p</code>, <code>max_gen_toks</code>, <code>until</code>, ...) can be set in four places. evalkit merges them for every dataset in a fixed order; a later layer wins key by key.</p>
+  <p>Generation settings (<code>temperature</code>, <code>top_p</code>, <code>max_gen_toks</code>, <code>until</code>, ...) come from five layers (you set three of them). evalkit merges them for every dataset in a fixed order; a later layer wins key by key.</p>
   <div class="table-wrap"><table>
     <tr><th>Order</th><th>Layer</th><th>Where you set it</th><th>Typical content</th></tr>
     <tr><td>1</td><td>lm-eval defaults</td><td>(built in)</td><td><code>temperature: 0</code>, <code>max_gen_toks: 256</code>, <code>until</code>: the few-shot delimiter. Used only for keys no layer sets</td></tr>
@@ -946,7 +948,7 @@ metadata: {version: 1.0}</code></pre></div>
     <tr><td>Resume</td><td>Error</td><td>Continues the same evalkit job: finished datasets are skipped and cached model answers reused, so only what is missing is computed.</td></tr>
     <tr><td>Run again</td><td>Error</td><td>Runs <b>the same evaluation</b> again from the start, with the model and suite as they are now. Its results so far are replaced (the old evalkit job folder stays on disk); the name does not change.</td></tr>
     <tr><td>Copy</td><td>any</td><td>A new evaluation with the same suite and options. Name, model (e.g. another checkpoint), checkpoint and notes can be changed, and it can start at once. The original stays as it is. This is how a Completed evaluation is repeated.</td></tr>
-    <tr><td>Delete</td><td>any</td><td>Removes the evaluation and its stored results from the dashboard (the evalkit job folder is kept). For a running one the detail page offers <b>force stop and delete</b>.</td></tr>
+    <tr><td>Delete</td><td>any</td><td>Moves the evaluation and its stored results to the <b>Trash</b> (restorable; the evalkit job folder is kept). For a running one the detail page offers <b>force stop and delete</b>.</td></tr>
   </table></div>
   <p><b>Resume, Run again or Copy?</b> Resume continues the old job and keeps what finished. Run again starts over in the same evaluation (useful after fixing
     a model or suite problem). Copy keeps the old evaluation and makes a new one next to it.</p>
@@ -970,12 +972,13 @@ metadata: {version: 1.0}</code></pre></div>
   <p>Other people's private evaluations are listed as "a private evaluation", without details.</p>
 
   <h3 id="run-queue">Run queue and server restarts</h3>
+  <figure class="shot"><img src="assets/img/run-queue.png" alt="Run queue page: three run slots, the number of parallel runs and the pause switch" loading="lazy"><figcaption>The Run queue page: run slots (here 3, all free), the number of evaluations at the same time and the switch that pauses the queue.</figcaption></figure>
   <p><b>Menu: Evaluate → Run queue.</b> At most <i>n</i> evaluations run at the same time (default 3). The others wait in the queue and start in order.</p>
   <ul>
     <li><b>Administrators</b> set the number of parallel runs and can <b>pause</b> the queue (running evaluations continue; nothing new starts) in the queue settings at the top of the page. <code>MAX_CONCURRENT_RUNS</code> in <code>.env</code> is only the starting value.</li>
     <li><b>Reorder</b> queued evaluations with the arrows (top, up, down, bottom).</li>
     <li><b>Runs survive server restarts.</b> <code>main.py</code> runs as its own process. When the dashboard server restarts (an update, a crash, a reboot of the service), it finds the running evaluations again from their process ids and log files and follows them; the slot list marks them <i>followed again</i>. Their output since the restart is read from the log file.</li>
-    <li><b>Check</b> asks the server to look at one run now: is the process alive, did it finish while nobody watched? A run whose process is gone is finished with the exit code it left (or marked failed).</li>
+    <li><b>Check status</b> (the magnifier button) asks the server to look at one run now: is the process alive, did it finish while nobody watched? A run whose process is gone is finished with the exit code it left (or marked failed).</li>
     <li>The server itself is kept running by a supervisor (<code>scripts/start-services.ps1</code>): it restarts the server after a crash and writes <code>runtime/logs/server.log</code>.</li>
   </ul>
   <p><b>Resume</b> continues a stopped or failed evaluation in the same evalkit job: finished datasets are kept. Changes to the model profile are used, except changes to generation settings (see <a href="#generation-settings">Generation settings</a>). <b>Run again</b> starts from scratch with the current profile and suite.</p>
@@ -1042,9 +1045,9 @@ metadata: {version: 1.0}</code></pre></div>
     <li><strong>Remove</strong>Press <b>Remove results of n selected</b>, optionally give a reason, and confirm.</li>
   </ol>
   <ul>
-    <li>Their scores, subtasks and samples are deleted from the dashboard. They no longer count in the <a href="#leaderboard">Leaderboard</a>,
+    <li>Their scores, subtasks and samples are hidden (marked deleted, not erased). They no longer count in the <a href="#leaderboard">Leaderboard</a>,
       <a href="#compare">Compare</a>, <a href="#model-progress">Model progress</a>, the evaluation's mean score and <a href="#ref-compare">Compare with mine</a>.</li>
-    <li>A yellow box under the table lists the removed benchmarks with reason, who and when. <b>Restore</b> reads them again from the evalkit job folder.</li>
+    <li>A yellow box under the table lists the removed benchmarks with reason, who and when. <b>Restore</b> shows them again exactly as they were (results removed before December 2026 were erased; for those, Restore reads them again from the evalkit job folder).</li>
     <li>The job folder is never changed, and re-importing (the sync icon) skips removed benchmarks, so they stay out until you restore them.</li>
     <li>Other evaluations are not affected: if the same benchmark is wrong in another run, remove it there too.</li>
   </ul>
@@ -1100,13 +1103,14 @@ metadata: {version: 1.0}</code></pre></div>
     <li>Many unfinished thinking answers: the answer budget is too small for the model; raise <code>max_gen_toks</code> (dataset's Generation settings) and run again.</li>
   </ul>
   <h2 id="analysis-report">Analysis report</h2>
+  <figure class="shot"><img src="assets/img/evaluation-report.png" alt="Analysis report tab of an evaluation: domain table with levels and the report text" loading="lazy"><figcaption>An analysis report (internal analysis, no teacher LLM): level per domain, then the full report with downloads.</figcaption></figure>
   <p><b>Tab: Analysis report</b> (users with <i>Analysis</i>, on a finished evaluation). A report on one evaluation: where the model is weak and what to train next.</p>
   <ol>
     <li><b>Per benchmark</b>: the score against reference levels (<i>below minimum</i>, <i>minimum</i>, <i>usable</i>, <i>strong</i>) from <code>references/standards/llm-thresholds.json</code>, the random-guess baseline, the gap to <i>usable</i>, and whether the interval is too wide to decide.</li>
     <li><b>Per subject</b>: the weakest subjects inside each benchmark (e.g. MMLU-Pro law), at least 10 documents each.</li>
     <li><b>Run problems</b>: truncated answers (&gt; 3%), missing answers (&gt; 5%), request errors (&gt; 1%): fix these before reading the scores.</li>
     <li><b>Per domain</b> (knowledge, reasoning, math, code, instruction following, long context, ...): the level and the <b>training suggestions</b>: the domains and subjects that need data most.</li>
-    <li><b>Teacher LLM</b> (optional, switch <i>Teacher LLM</i>): the analysis LLM (System → Settings) reads up to <i>n</i> failed samples per weak benchmark and labels each with an error category (knowledge gap, reasoning error, calculation error, format / extraction, instruction not followed, truncated, ...) with the decisive part of the answer. The report then counts the categories and writes the summary.</li>
+    <li><b>Teacher LLM</b> (optional, switch <i>Teacher LLM</i>): the analysis LLM (Manage → Settings) reads up to <i>n</i> failed samples per weak benchmark and labels each with an error category (knowledge gap, reasoning error, calculation error, format / extraction, instruction not followed, truncated, ...) with the decisive part of the answer. The report then counts the categories and writes the summary.</li>
   </ol>
   <p>Press <b>Generate report</b>; earlier reports stay in the history list. <b>Markdown</b>, <b>HTML</b> and <b>Print</b> export it.</p>
   <div class="callout note"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 8h.01M11 12h1v5h1"/></svg><div><p><b>Note:</b> No standard (NIST AI RMF, the EU AI Act, ISO/IEC 42001) sets numeric minimum scores for general LLM benchmarks; they require you to define and document your own. The levels used here are engineering reference levels collected from published model reports and leaderboards (93 sources, written up in <code>references/standards/README.md</code>). Adjust them to your use case.</p></div></div>
@@ -1124,14 +1128,14 @@ metadata: {version: 1.0}</code></pre></div>
   <p><b>Menu: Analyze → Leaderboard.</b> A ranking table of <b>your</b> models against each other: which model is best right now, and on which
     benchmarks. It answers "who wins where"; for one model's change across training checkpoints use <a href="#model-progress">Model progress</a>,
     and for published models (Qwen, Llama, …) use <a href="#ref-compare">Reference → Compare with mine</a>.</p>
-  <figure class="shot"><img src="assets/img/leaderboard.png" alt="Leaderboard" loading="lazy"><figcaption>Shading runs light → dark from the column's lowest to highest score; the best cell is bold.</figcaption></figure>
+  <figure class="shot"><img src="assets/img/leaderboard.png" alt="Leaderboard" loading="lazy"><figcaption>Chart on the left, table on the right; benchmarks grouped by domain. Shading runs light → dark from the lowest to the highest score of each benchmark; the best cell is bold.</figcaption></figure>
 
   <h3 id="leaderboard-read">Reading the table</h3>
   <p>By default one <b>row per benchmark</b> and one <b>column per model</b>, like every results table in the dashboard; <b>models as rows</b> turns it around (see <a href="#leaderboard-options">Layouts and options</a>).</p>
   <div class="table-wrap"><table>
     <tr><th>Part</th><th>Meaning</th></tr>
     <tr><td>Columns</td><td>Your models (every model with a completed evaluation you can see), ordered by their mean score, best first. The model name links to its
-      <a href="#history">Trends &amp; regressions</a>. When there are more models than fit, the arrows above the table page through them.</td></tr>
+      <a href="#history">Trends &amp; regressions</a>. When there are more models than fit, the model names stay fixed on the left and the table scrolls inside itself; <b>top N</b> keeps only the best models.</td></tr>
     <tr><td>Rows</td><td>One per benchmark (suite entry, e.g. <code>gsm8k</code>, <code>mmlu</code>), with its metric and filter
       (e.g. <code>exact_match · flexible-extract</code>) and whether lower is better.</td></tr>
     <tr><td>Summary rows (top)</td><td><b>Mean</b>: average of the model's 0–100 scores in this view (accuracy-like metrics only).
@@ -1139,7 +1143,7 @@ metadata: {version: 1.0}</code></pre></div>
     <tr><td>Cells</td><td>The model's <b>headline score</b> on that benchmark: the main metric, as a percentage for accuracy-like metrics. <b>–</b> = never run.</td></tr>
     <tr><td>Shading</td><td>Per row, light → dark from the lowest to the highest score of that benchmark (reversed for lower-is-better metrics). The
       <b>best</b> cell of each row is <b>bold</b>.</td></tr>
-    <tr><td>Mean score per model</td><td>The chart above the table (switch <b>chart</b>): one horizontal bar per model (its Mean), labelled with the value; hover for the number of benchmarks.</td></tr>
+    <tr><td>Mean score per model</td><td>The chart to the left of the table (above it on narrow screens; switch <b>chart</b>): one horizontal bar per model (its Mean), labelled with the value; hover for the number of benchmarks.</td></tr>
   </table></div>
   <p><b>Hover a cell</b> for its 95% interval, its rank on that benchmark, the number of documents (<code>n</code>), the subset (full or partial run), the
     date and the evalkit job. <b>Click a cell</b> to open that evaluation's Results. <b>Click a benchmark name</b> to see its subtasks (e.g. the 57
@@ -1775,6 +1779,7 @@ curl -b "evd_session=&lt;admin session&gt;" -X POST http://dashboard:4000/api/re
   <p><b>Example 5: daily refresh.</b> Tick <i>Import again every 24 hours</i> with Model-card tables, eval_project tables and EvalPlus. Each morning the log shows what changed; nothing else is needed.</p>
 
   <h2 id="trash">Deleting and the Trash</h2>
+  <figure class="shot"><img src="assets/img/trash.png" alt="Trash page with one deleted test suite and the Restore and Delete permanently buttons" loading="lazy"><figcaption>The Trash: every deleted item with who deleted it and when; Restore brings it back, Delete permanently (administrators) removes it.</figcaption></figure>
   <p>Deleting anything (an evaluation, a model profile, a test suite, a dataset added with Load JSON, an account, a published-score source) first checks what depends on it, then moves it to the <b>Trash</b> (<b>Menu: Manage → Trash</b>). Nothing is removed at once.</p>
   <p><b>The dependency check.</b> Opening a delete confirmation lists:</p>
   <ul>
@@ -1934,6 +1939,17 @@ curl -b "evd_session=&lt;admin session&gt;" -X POST http://dashboard:4000/api/re
   <details><summary>I edited a project model in the dashboard. Is the YAML file changed?</summary><div class="body"><p>No. The edit lives in the dashboard's database. At Start, a new YAML file with your settings is generated in <code>runtime/configs/models/</code>. <b>Restore project file</b> undoes the edit.</p></div></details>
   <details><summary>Why did Start not write a YAML file?</summary><div class="body"><p>An identical file already existed (eval_project's own file or one generated before), so it was reused. The Log says "identical file exists".</p></div></details>
   <details><summary>Can I run several evaluations at the same time?</summary><div class="body"><p>Yes, up to the number administrators set on the Run queue page (default 3). The rest wait in the queue as Pending; see <a href="#run-queue">Run queue and server restarts</a>.</p></div></details>
+  <details><summary>Why did the dashboard server stop so often, and is it fixed?</summary><div class="body"><p>Until December 2026 several things added up:</p>
+    <ul>
+      <li>Every run (<code>main.py</code>) was a child process of the server, with its output piped into it. When the server ended, Windows ended its runs too, and the server could not pick them up again.</li>
+      <li>The server was often started from a terminal or tool session; closing that session, or restarting the server after a code change, ended it.</li>
+      <li>An unexpected error in one request (an unhandled promise rejection) ended the whole process, and nothing started it again.</li>
+      <li>The server log was overwritten at every start, so the reason was lost.</li>
+      <li>MongoDB itself had stopped (on 1 and 15 December), and nothing restarted it.</li>
+    </ul>
+    <p>All of this is fixed. Runs are started detached and keep going without the server; a restarted server follows them again (<a href="#run-queue">Run queue and server restarts</a>).
+      <code>scripts/start-services.ps1</code> starts MongoDB and the server outside any terminal, under a supervisor that restarts the server after a crash. An error in one request is logged and the server goes on.
+      Everything goes to <code>runtime/logs/server.log</code>, kept across restarts, with the reason whenever the server stops. After a reboot, run <code>start-services.ps1</code> again.</p></div></details>
   <details><summary>What happens if I close the browser during a run?</summary><div class="body"><p>Nothing; the run continues on the server. Open the evaluation again to see its current state.</p></div></details>
   <details><summary>Are deleted evaluations' job folders removed?</summary><div class="body"><p>No. Delete moves the evaluation to the <a href="#trash">Trash</a>; even deleting it permanently removes only the database records. The job folder stays on disk and can be imported again.</p></div></details>
   <details><summary>Why is a dataset I never chose shown as “in use”?</summary><div class="body"><p>One of the test suites contains it. Every dataset a suite uses is in use; the <b>Used by</b> column names the suites.</p></div></details>

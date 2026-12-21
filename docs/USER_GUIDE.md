@@ -66,10 +66,10 @@ This starts MongoDB, the server and the UI. Open **http://localhost:5173** (the 
 |---|---|
 | **Overview** | Counters (models, datasets in use, dataset candidates, suites, task results, samples), running and recent evaluations, evaluations per day, a compact training overview (first 8 models). |
 | **Configure** | Models, Datasets, Test suites |
-| **Evaluate** | New evaluation, Evaluations, Import jobs (administrators only) |
+| **Evaluate** | New evaluation, Evaluations, Run queue (running and waiting evaluations), Import jobs (administrators only) |
 | **Analyze** | Leaderboard, Compare, Model progress, Benchmark view, Trends & regressions |
 | **Reference** | Reference models, Published scores, Compare with mine, Sources |
-| **Manage** | Settings (administrators only: the analysis LLM), System (setup check, runtime folder) |
+| **Manage** | Users (administrators: accounts, permissions, registration approval; a badge counts accounts waiting), Trash (deleted items), Settings (administrators: the analysis LLM), System (administrators: setup check, runtime folder) |
 
 ### Language (English / Japanese)
 
@@ -131,7 +131,7 @@ external), role, permissions, evaluations, creation date and last sign-in.
   the person has open (their menu and buttons change without reloading). Administrators show *all*.
 * **Make admin** / **Revoke admin** grants or removes administrator rights. It takes effect at once.
   A former administrator keeps the permissions ticked for them (new accounts: Run and Analysis).
-* **Delete** removes an account. The person is signed out at once, and their evaluations (and any models
+* **Delete** moves the account to the **Trash** (it can no longer sign in; an administrator can restore it). The person is signed out at once, and their evaluations (and any models
   or suites they own) are transferred to you. An external account can sign in again later through the
   account service, which creates a new regular account.
 * You cannot change your own role or delete yourself, and the last administrator always stays.
@@ -154,6 +154,8 @@ can do the same with public evaluations. Users with *Others' runs* can start, st
 users' public evaluations. Users with *Run* can **Copy** a public evaluation: the copy is their own.
 
 ### Registration approval
+
+![Users page with the approval switch, the status filter and an account waiting for approval](site/assets/img/users-approval.png)
 
 New accounts wait for an administrator before they can be used. This applies to accounts created on the
 sign-in page (**Create account**) and to the first sign-in through the external account service.
@@ -239,7 +241,7 @@ URLs. It also shows where the profile came from:
 | **Restore project file** | For a modified project profile: discards dashboard changes and goes back to the YAML file's settings. |
 | **Check** | Calls the profile's servers (`GET /v1/models`) and reports whether each one answers and which model it serves. Use it before starting a long run. |
 | **Sync from project** | Re-reads `configs/models/*.yaml`. New files are added. Profiles you modified in the dashboard are kept as they are. |
-| **Delete** | Removes the profile from the dashboard. Evaluations keep their own snapshot of the settings they used. |
+| **Delete** | Moves the profile to the **Trash** (refused while one of its evaluations runs or waits in the queue). Evaluations keep their own snapshot of the settings they used. |
 
 Editing a profile never changes eval_project's files. The YAML used for a run is generated inside
 eval_dashboard (see [section 7](#7-running-evaluations)).
@@ -258,7 +260,7 @@ eval_dashboard (see [section 7](#7-running-evaluations)).
 | **Concurrent requests / replica**, **Timeout (s)**, **Max retries** | Throughput and robustness. |
 | **Apply chat template**, **System instruction** | Format prompts as chat messages. |
 | **Thinking mode**, **Think end token** | For reasoning models. Thinking mode requires the chat template. The output after the think end token (e.g. `</think>`) is what gets scored. |
-| **gen_kwargs** | Generation settings that override the datasets' own (e.g. `{"temperature": 0}`). **task_gen_kwargs** does the same for datasets matching a name pattern: `{"gsm8k*": {...}}`. |
+| **gen_kwargs** | Generation settings that override the datasets' own (e.g. `{"temperature": 0}`). **task_gen_kwargs** (legacy, shown read-only on old profiles with **Remove**) did the same for datasets matching a name pattern; settings that belong to a dataset now go in the dataset's **Generation settings** or the suite entry (see *Generation settings: where each belongs*). |
 | **API key env var** | The *name* of an environment variable that holds the key. The key itself is never stored. |
 | **Model path**, **Device**, **dtype**, **Batch size** | `hf` backend only. |
 
@@ -297,6 +299,8 @@ list shows *top-level* entries (groups and stand-alone tasks), not every subtask
 
 ### The dataset drawer
 
+![Dataset drawer for arc_challenge: background, official vs project settings and models evaluated on it](site/assets/img/dataset-drawer.png)
+
 Click a dataset to open its drawer.
 
 | Tab | Content |
@@ -313,7 +317,9 @@ Click a dataset to open its drawer.
   *Documents* and *Request types* columns.
 * **Delete** (administrators) is offered only for datasets added with Load JSON; catalog entries come from
   eval_project. A dataset a test suite uses cannot be deleted.
-* The generation verdicts were checked against each benchmark's paper and the reference implementation:
+* The generation verdicts compare this project's settings with the benchmark's paper, its reference implementation and the
+  model cards. 66 of the 81 entries are marked *unverified* (written from the sources' known settings, not re-checked online
+  for this release); the drawer says so. Verdicts:
   51 *ok*, 25 *check* (works, but a report uses another setting), 5 *change* (`bbh_cot_fewshot`: the stop
   sequence cuts chains of thought; `drop`: zero-shot with stop "." truncates decimal answers; `hendrycks_math`: a
   setup no published number uses; `longbench2`: log-likelihood instead of the official generative test;
@@ -676,7 +682,7 @@ still explain before it answers. That breaks variants that compare the raw outpu
 
 ## Generation settings: where each belongs
 
-Generation settings (`temperature`, `top_p`, `max_gen_toks`, `until`, ...) can be set in four places. evalkit merges
+Generation settings (`temperature`, `top_p`, `max_gen_toks`, `until`, ...) come from five layers (you set three of them). evalkit merges
 them for every dataset in a fixed order; a later layer wins key by key.
 
 | Order | Layer | Where you set it | Typical content |
@@ -790,7 +796,7 @@ tag after the name is the evaluation's checkpoint.
 | **Resume** | Error | Continues the same evalkit job. Finished datasets are skipped and cached model answers are reused, so you only pay for what is missing. |
 | **Run again** | Error | Runs **the same evaluation** again from the start, with the model and suite as they are now. Its results so far are replaced (the old evalkit job folder is kept on disk). The name does not change. |
 | **Copy** | Any | A new evaluation with the same suite and options. You can change the name, the model (for example another checkpoint), the checkpoint and the notes, and start it at once. The original and its results stay as they are. This is the way to repeat a *Completed* evaluation. |
-| **Delete** | Any | Removes the evaluation and its stored results from the dashboard (the evalkit job folder is kept). For a running evaluation, the detail page asks to **force stop and delete**. |
+| **Delete** | Any | Moves the evaluation and its stored results to the **Trash** (restorable; the evalkit job folder is kept). For a running evaluation, the detail page asks to **force stop and delete**. |
 
 **Resume, Run again or Copy?** *Resume* continues the old job and keeps what finished. *Run again*
 starts over in the same evaluation (useful after fixing a model or suite problem). *Copy* keeps the
@@ -824,6 +830,8 @@ Other people's private evaluations are listed as "a private evaluation", without
 
 ### Run queue and server restarts
 
+![Run queue page: three run slots, the number of parallel runs and the pause switch](site/assets/img/run-queue.png)
+
 **Menu: Evaluate → Run queue.** At most *n* evaluations run at the same time (default 3). The others wait in the
 queue and start in order.
 
@@ -834,7 +842,7 @@ queue and start in order.
 * **Runs survive server restarts.** `main.py` runs as its own process. When the dashboard server restarts (an update,
   a crash, a reboot of the service), it finds the running evaluations again from their process ids and log files and
   follows them; the slot list marks them *followed again*. Their output since the restart is read from the log file.
-* **Check** asks the server to look at one run now: is the process alive, did it finish while nobody watched? A run
+* **Check status** (the magnifier button) asks the server to look at one run now: is the process alive, did it finish while nobody watched? A run
   whose process is gone is finished with the exit code it left (or marked failed).
 * The server itself is kept running by a supervisor (`scripts/start-services.ps1`): it restarts the server after a
   crash and writes `runtime/logs/server.log`.
@@ -887,9 +895,11 @@ The **Log** tab shows eval_project's output live, with a line filter.
 Results of each dataset appear in **Results** as soon as that dataset is finished. You don't have
 to wait for the whole run.
 
-**If the dashboard server stops during a run:** when it starts again, it checks the job. If the
-job finished in the meantime, the evaluation is marked Completed. Otherwise it is marked Error with
-a note to use **Resume**.
+**If the dashboard server stops during a run:** the run goes on, because `main.py` does not depend on
+the server. When the server starts again, it finds the run by its process and follows it again from where
+it stopped reading the log. A run that ended while the server was down is settled from its log and job
+folder: *Completed*, or *Error* with the finished datasets kept (**Resume** continues). See
+[Run queue and server restarts](#run-queue-and-server-restarts).
 
 ---
 
@@ -910,9 +920,10 @@ How to read the interval: if two runs' intervals overlap a lot, the difference m
 **Removing wrong results.** If some benchmarks of an evaluation are wrong (e.g. 0 % from broken
 answer extraction), owners and administrators can tick them in the Results table (or use the bin
 icon in the row) and press **Remove results of n selected**, with an optional reason. Their scores,
-subtasks and samples are deleted from the dashboard, so they no longer count in the Leaderboard,
+subtasks and samples are hidden (marked deleted, not erased), so they no longer count in the Leaderboard,
 Compare, Model progress, the mean score and Compare with mine. A yellow box under the table lists
-them with **Restore**, which reads them again from the evalkit job folder; the job folder is never
+them with **Restore**, which shows them again exactly as they were (results removed before December 2026
+were erased; for those, Restore reads them again from the evalkit job folder). The job folder is never
 changed and re-imports skip removed benchmarks. Other evaluations are not affected.
 
 ### Samples
@@ -979,6 +990,8 @@ How long the run took and where the time went.
 
 ### Analysis report
 
+![Analysis report tab of an evaluation: domain table with levels and the report text](site/assets/img/evaluation-report.png)
+
 **Tab: Analysis report** (users with *Analysis*, on a finished evaluation). A report on one evaluation: where the model
 is weak and what to train next.
 
@@ -990,7 +1003,7 @@ is weak and what to train next.
    reading the scores.
 4. **Per domain** (knowledge, reasoning, math, code, instruction following, long context, ...): the level and the
    **training suggestions**: the domains and subjects that need data most.
-5. **Teacher LLM** (optional, switch *Teacher LLM*): the analysis LLM (System → Settings) reads up to *n* failed
+5. **Teacher LLM** (optional, switch *Teacher LLM*): the analysis LLM (Manage → Settings) reads up to *n* failed
    samples per weak benchmark and labels each with an error category (knowledge gap, reasoning error, calculation
    error, format / extraction, instruction not followed, truncated, ...) with the decisive part of the answer. The
    report then counts the categories and writes the summary.
@@ -1035,12 +1048,12 @@ checkpoints use **Model progress**; for published models (Qwen, Llama, ...) use
 
 | Part | Meaning |
 |---|---|
-| Columns | your models, ordered by mean score (best first); the name links to Trends & regressions; arrows above the table page through models that do not fit |
+| Columns | your models, ordered by mean score (best first); the name links to Trends & regressions; when more models than fit, the names stay fixed and the table scrolls inside itself (**top N** keeps only the best) |
 | Rows | one per benchmark (suite entry, e.g. `gsm8k`) with its metric, filter and direction |
 | Summary rows (top) | **Mean** (average 0–100 score in this view), **Rank** (average rank, 1.00 = best everywhere), **Benchmarks** (how many it has) |
 | Cells | the model's **headline score** on that benchmark; **–** = never run |
 | Shading | per row, light → dark from lowest to highest (reversed for lower-is-better); the best cell is **bold** |
-| Mean score per model | chart to the right of the table (below on narrow screens): one vertical bar per model |
+| Mean score per model | chart to the left of the table (above it on narrow screens; switch **chart**): one horizontal bar per model, labelled with its Mean |
 
 Hover a cell for its 95% interval, rank, number of documents, subset (full / partial), date and
 job. Click a cell to open that evaluation's Results; click a benchmark name for its subtasks.
@@ -1470,6 +1483,8 @@ status and whether they were already imported.
 
 ## Deleting and the Trash
 
+![Trash page with one deleted test suite and the Restore and Delete permanently buttons](site/assets/img/trash.png)
+
 Deleting anything (an evaluation, a model profile, a test suite, a dataset added with Load JSON, an account, a
 published-score source) first checks what depends on it, then moves it to the **Trash** (**Menu: Manage → Trash**).
 Nothing is removed at once.
@@ -1575,6 +1590,23 @@ restarted afterwards.
 | waiting for approval | an account an administrator has not approved yet; see Registration approval |
 
 ### More questions
+
+**Why did the dashboard server stop so often, and is it fixed?**
+Until December 2026 several things added up:
+
+* Every run (`main.py`) was a child process of the server, with its output piped into it. When the server ended, Windows
+  ended its runs too, and the server could not pick them up again.
+* The server was often started from a terminal or tool session; closing that session, or restarting the server after a
+  code change, ended it.
+* An unexpected error in one request (an unhandled promise rejection) ended the whole process, and nothing started it again.
+* The server log was overwritten at every start, so the reason was lost.
+* MongoDB itself had stopped (on 1 and 15 December), and nothing restarted it.
+
+All of this is fixed. Runs are started detached and keep going without the server; a restarted server follows them again
+(see *Run queue and server restarts*). `scripts/start-services.ps1` starts MongoDB and the server outside any terminal,
+under a supervisor that restarts the server after a crash. An error in one request is logged and the server goes on.
+Everything goes to `runtime/logs/server.log`, kept across restarts, with the reason whenever the server stops. After a
+reboot, run `start-services.ps1` again.
 
 **What does `dtype` in a model profile mean?**
 The number format the weights are loaded in: `auto` (what the checkpoint says), `bfloat16`, `float16` or `float32`. It matters only for the **hf** backend (the model is loaded in Python); `bfloat16` halves the memory of `float32` with practically the same scores on current GPUs, `float16` can overflow on some models. For **vLLM** the server decides (`vllm serve --dtype`); the profile's dtype is not sent.
@@ -1842,8 +1874,9 @@ database as it is, and adds what it needs on start.
    ..\.tools\node\node.exe scripts\backup.mjs verify ..\runtime\backups\<folder>
    ```
    Copy the backup folder, the new `eval_dashboard` folder (or a `git bundle` of branch `work`) and, if it changed,
-   `eval_project` to the offline machine (USB disk, network share). `.env` is not in git: keep the offline
-   machine's own, or copy it.
+   `eval_project` to the offline machine (USB disk, network share). `.env` and `.env.docker` are in git
+   (they hold no secrets here). If the offline machine has its own values (paths, ports, account service), copy
+   its `.env` aside before step 4 and put it back afterwards.
 2. **On the offline machine, back up the current database first**, with the server still running:
    ```
    cd eval_dashboard\server
@@ -1853,7 +1886,7 @@ database as it is, and adds what it needs on start.
    evaluation is running or queued; wait, or add `-Force` (running `main.py` processes keep running and are followed
    again after the start).
 4. **Put the new code in place**: copy the folder over the old one (keep `.env` and `runtime/`), or
-   `git pull <bundle> work`. `node_modules` and `client/dist` are part of the folder; if they are missing:
+   `git pull <bundle> work` (this replaces `.env` with the repository's copy: put your saved one back). `node_modules` and `client/dist` are part of the folder; if they are missing:
    `npm ci --offline --cache ..\.tools\npm-cache` in `server/` and `client/`, then `npm run build` in `client/`.
    Compare `.env` with `.env.example` for new keys (`REGISTRATION_APPROVAL`; `MAX_CONCURRENT_RUNS` is only the
    starting value now).

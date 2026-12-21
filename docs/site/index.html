@@ -91,7 +91,7 @@
       </a>
       <a class="card" href="user-guide.html#accounts">
         <div class="ico g"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg></div>
-        <h3 id="card-accounts-private-models">Accounts &amp; private models</h3><p>Sign-in, public or private models: private models and their results are visible only to their owner.</p>
+        <h3 id="card-accounts-private-models">Accounts &amp; permissions</h3><p>Sign-in (also through an external account service), registration approval by administrators, per-user permissions, and public or private models whose results only their owner sees.</p>
       </a>
       <a class="card" href="user-guide.html#model-progress">
         <div class="ico w"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 18l5-6 4 3 6-8 3 3"/><circle cx="8" cy="12" r="1.2"/><circle cx="12" cy="15" r="1.2"/><circle cx="18" cy="7" r="1.2"/></svg></div>
@@ -104,6 +104,22 @@
       <a class="card" href="user-guide.html#ai-analysis">
         <div class="ico p"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="7" width="16" height="12" rx="3"/><path d="M12 3v4M9 12h.01M15 12h.01M9 16h6"/></svg></div>
         <h3 id="card-ai-analysis">AI analysis</h3><p>A configurable LLM (Claude, or your own OpenAI-compatible server) writes a progress review with next steps. Keys stay in <code>.env</code>.</p>
+      </a>
+      <a class="card" href="user-guide.html#run-queue">
+        <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 3h12M6 21h12M7 3c0 5 10 5 10 9s-10 4-10 9M17 3c0 5-10 5-10 9s10 4 10 9"/></svg></div>
+        <h3 id="card-run-queue">Run queue that survives restarts</h3><p>Administrators set how many evaluations run at once (default 3), pause and reorder the queue; runs keep going when the server restarts and are followed again.</p>
+      </a>
+      <a class="card" href="user-guide.html#analysis-report">
+        <div class="ico w"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 3h9l3 3v15H6z"/><path d="M9 13l2 2 4-4"/></svg></div>
+        <h3 id="card-analysis-report">Analysis report</h3><p>Per evaluation: scores against reference levels per domain, weakest subjects, setup problems and what to train next, optionally explained by a teacher LLM.</p>
+      </a>
+      <a class="card" href="user-guide.html#reference-updates">
+        <div class="ico p"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5"/></svg></div>
+        <h3 id="card-reference-updates">Automatic reference updates</h3><p>Published scores of the latest models are imported again on a schedule or as soon as a model-card table is added, with a change log.</p>
+      </a>
+      <a class="card" href="user-guide.html#trash">
+        <div class="ico g"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14"/></svg></div>
+        <h3 id="card-trash">Safe deletes and the Trash</h3><p>Every delete first checks what depends on the item, then moves it to the Trash, where it can be restored.</p>
       </a>
       <a class="card" href="user-guide.html#language">
         <div class="ico g"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.5 3.8 5.5 3.8 9s-1.3 6.5-3.8 9c-2.5-2.5-3.8-5.5-3.8-9S9.5 5.5 12 3z"/></svg></div>

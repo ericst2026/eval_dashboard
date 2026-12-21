@@ -37,8 +37,19 @@ ECharts for charts, `@anthropic-ai/sdk` (optional analysis LLM).
   review with next steps. API keys stay in `.env`; only the variable name is stored.
 * **Reference section** — published scores of about 720 models (Open LLM Leaderboard v1 / v2, model
   cards, technical reports, uploads) to compare your runs with.
-* **Accounts** — sign-in; the first account is the administrator; models are public or private and
-  their evaluations follow them.
+* **Accounts** — sign-in (also through an external OpenID Connect account service); the first account
+  is the administrator; new accounts wait for an administrator's **approval**; per-user permissions;
+  models are public or private and their evaluations follow them.
+* **Run queue** — administrators set how many evaluations run at once (default 3), pause and reorder the
+  queue; runs keep going when the server restarts and are followed again; a supervisor restarts the
+  server after a crash (`runtime/logs/server.log`).
+* **Analysis report** — per evaluation: scores against reference levels per domain, weakest subjects,
+  setup problems and what to train next, optionally explained by a teacher LLM.
+* **Automatic reference updates** — published scores of the latest models are imported again on a
+  schedule or when a model-card table is added, with a change log.
+* **Trash** — every delete checks what depends on the item and moves it to the Trash (restorable).
+* **Datasets background** — authors, paper, subjects, the settings the benchmark's authors use next to
+  this project's, samples per subject and the models evaluated on each dataset.
 * **English / 日本語** — the whole UI, including the findings, per browser.
 
 ## Quick start
