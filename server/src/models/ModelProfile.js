@@ -1,5 +1,6 @@
 // Collection `modelprofiles`.
 import mongoose, { Schema, Mixed, VISIBILITY } from './_common.js';
+import { softDelete } from './softDelete.js';
 
 // A model profile, i.e. the content of one configs/models/<name>.yaml.
 // `config` holds the evalkit keys exactly as written in YAML.
@@ -24,5 +25,6 @@ const modelProfileSchema = new Schema({
 }, { timestamps: true, minimize: false });
 modelProfileSchema.index({ category: 1, name: 1 }, { unique: true });
 
+modelProfileSchema.plugin(softDelete); // deletedAt: hidden everywhere unless asked for (models/softDelete.js)
 export const ModelProfile = mongoose.model('ModelProfile', modelProfileSchema);
 export default ModelProfile;

@@ -19,6 +19,7 @@ import {
 } from '../services/runner.js';
 import { broadcast, emitEvaluation, evaluationAccessChanged } from '../socket.js';
 import { ah, escapeRegex, httpError, listParam } from './util.js';
+import { moveToTrash } from '../services/trash.js';
 
 const router = Router();
 const LIGHT = { modelSnapshot: 0, suiteSnapshot: 0, command: 0, 'progress.tasks': 0 };
@@ -331,12 +332,12 @@ router.delete('/:id', ah(async (req, res) => {
     if (req.query.force !== '1') throw httpError(409, 'stop the evaluation first (or delete with force)');
     await forceStopEvaluation(ev._id, { reason: `deleted while running by ${req.user.username}` });
   }
-  await Promise.all([TaskResult.deleteMany({ evaluation: ev._id }), EntryResult.deleteMany({ evaluation: ev._id }),
-    Sample.deleteMany({ evaluation: ev._id })]);
-  await ev.deleteOne();
+  // soft delete: hidden with its results, restorable from the Trash (services/trash.js)
+  await moveToTrash('evaluation', ev, req.user);
   emitEvaluation(ev._id, 'evaluation:deleted', { _id: ev._id });
   evaluationAccessChanged(ev._id);
-  res.json({ ok: true, note: 'the evalkit job folder is kept' });
+  broadcast('runs:changed', {});
+  res.json({ ok: true, trash: true, note: 'moved to the Trash; the evalkit job folder is kept' });
 }));
 
 router.get('/:id/log', ah(async (req, res) => {

@@ -12,6 +12,7 @@ import modelRoutes from './routes/models.js';
 import referenceRoutes from './routes/references.js';
 import suiteRoutes from './routes/suites.js';
 import userRoutes from './routes/users.js';
+import trashRoutes from './routes/trash.js';
 import { errorHandler } from './routes/util.js';
 import { attachUser, requireAdmin, requireUser } from './services/auth.js';
 import { activeCount } from './services/runner.js';
@@ -72,6 +73,7 @@ export function createApp() {
   app.use('/api/analysis', analysisRoutes);
   app.use('/api/references', referenceRoutes);
   app.use('/api/users', requireAdmin, userRoutes);
+  app.use('/api/trash', trashRoutes);
   app.use('/api', (_req, res) => res.status(404).json({ error: 'not found' }));
   // virtual account service for testing external sign-in (OIDC_MOCK=true; services/mockIdp.js)
   if (config.oidc.mock) app.use('/mock-idp', mockIdpRouter());

@@ -5,6 +5,7 @@ import path from 'node:path';
 import yaml from 'js-yaml';
 import { config } from '../config.js';
 import { ModelProfile, Suite } from '../models/index.js';
+import { WITH_DELETED } from '../models/softDelete.js';
 import { cleanSuite, DEFAULT_TOKENIZER_PATH } from './evalkitSchema.js';
 import { sameData } from './yamlFiles.js';
 
@@ -51,7 +52,7 @@ export async function importProjectModels({ overwrite = false } = {}) {
     if (item.error) { report.errors.push(`${item.file}: ${item.error}`); continue; }
     const cfg = item.data;
     const name = cfg.name || path.basename(item.file).replace(/\.ya?ml$/, '');
-    const existing = await ModelProfile.findOne({ name, category: { $ne: 'reference' } });
+    const existing = await ModelProfile.findOne({ name, category: { $ne: 'reference' } }).setOptions(WITH_DELETED); // a deleted one stays deleted
     if (!existing) {
       await ModelProfile.create({ name, description: cfg.description || '', config: { ...cfg, name, tokenizer_path: DEFAULT_TOKENIZER_PATH },
         source: 'project', projectFile: item.file, comments: item.comments });
@@ -79,7 +80,7 @@ export async function importProjectSuites({ overwrite = false } = {}) {
     if (item.error) { report.errors.push(`${item.file}: ${item.error}`); continue; }
     const name = item.data.name || path.basename(item.file).replace(/\.ya?ml$/, '');
     const suite = cleanSuite({ ...item.data, name });
-    const existing = await Suite.findOne({ name, category: { $ne: 'reference' } });
+    const existing = await Suite.findOne({ name, category: { $ne: 'reference' } }).setOptions(WITH_DELETED); // a deleted one stays deleted
     const doc = { ...suite, source: 'project', projectFile: item.file, comments: item.comments, modified: false };
     if (!existing) {
       await Suite.create(doc);

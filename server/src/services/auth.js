@@ -11,6 +11,7 @@
 import crypto from 'node:crypto';
 import { promisify } from 'node:util';
 import { Evaluation, ModelProfile, Session, Suite, User } from '../models/index.js';
+import { WITH_DELETED } from '../models/softDelete.js';
 import { can, PERMISSION_DENIED, permissionsOf } from './access.js';
 
 const scrypt = promisify(crypto.scrypt);
@@ -56,7 +57,7 @@ export async function createUser({ username, password, displayName }) {
   const name = String(username || '').trim().toLowerCase();
   const errors = validateCredentials(name, password);
   if (errors.length) throw Object.assign(new Error(errors.join('; ')), { status: 400 });
-  if (await User.exists({ username: name })) throw Object.assign(new Error('this username is taken'), { status: 409 });
+  if (await User.exists({ username: name }).setOptions(WITH_DELETED)) throw Object.assign(new Error('this username is taken (deleted accounts keep their name until they are removed from the Trash)'), { status: 409 });
   return createAccount({ username: name, displayName, passwordHash: await hashPassword(password), source: 'local' });
 }
 
@@ -75,8 +76,9 @@ async function freeUsername(...candidates) {
     .replace(/^[^a-z0-9]+/, '').slice(0, 28);
   let base = candidates.map(clean).find((s) => s.length >= 3) || 'user';
   if (!USERNAME_RE.test(base)) base = `user-${base}`.slice(0, 28);
-  if (!(await User.exists({ username: base }))) return base;
-  for (let i = 2; ; i += 1) if (!(await User.exists({ username: `${base}-${i}` }))) return `${base}-${i}`;
+  const free = async (u) => !(await User.exists({ username: u }).setOptions(WITH_DELETED));
+  if (await free(base)) return base;
+  for (let i = 2; ; i += 1) if (await free(`${base}-${i}`)) return `${base}-${i}`;
 }
 
 /**

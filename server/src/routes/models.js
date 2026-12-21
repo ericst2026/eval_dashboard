@@ -4,6 +4,7 @@ import yaml from 'js-yaml';
 import { Router } from 'express';
 import { config } from '../config.js';
 import { Evaluation, ModelProfile } from '../models/index.js';
+import { WITH_DELETED } from '../models/softDelete.js';
 import {
   canEditModel, editableModel, evaluationFilter, modelFilter, ownerNames, visibleModel,
 } from '../services/access.js';
@@ -15,6 +16,7 @@ import { importProjectModels } from '../services/projectConfigs.js';
 import { dumpYaml, modelYamlFor, sameData } from '../services/yamlFiles.js';
 import { evaluationAccessReset } from '../socket.js';
 import { ah, httpError } from './util.js';
+import { assertDeletable, dependencies, moveToTrash } from '../services/trash.js';
 
 const router = Router();
 
@@ -88,7 +90,7 @@ router.get('/:id', ah(async (req, res) => {
 
 router.post('/', configure, ah(async (req, res) => {
   const cfg = checked(req.body);
-  if (await ModelProfile.exists({ name: cfg.name, category: { $ne: 'reference' } })) throw httpError(409, `a model named "${cfg.name}" exists already; choose another name`);
+  if (await ModelProfile.exists({ name: cfg.name, category: { $ne: 'reference' } }).setOptions(WITH_DELETED)) throw httpError(409, `a model named "${cfg.name}" exists already (perhaps in the Trash); choose another name`);
   const doc = await ModelProfile.create({ name: cfg.name, description: cfg.description || '', config: cfg, source: 'dashboard',
     tags: req.body.tags || [], owner: req.user._id, visibility: visibilityOf(req.body, req.user._id) });
   res.status(201).json(doc);
@@ -97,7 +99,7 @@ router.post('/', configure, ah(async (req, res) => {
 router.put('/:id', configure, ah(async (req, res) => {
   const doc = await editableModel(req.params.id, req.user);
   const cfg = checked(req.body);
-  if (cfg.name !== doc.name && await ModelProfile.exists({ name: cfg.name, category: { $ne: 'reference' } })) throw httpError(409, `a model named "${cfg.name}" exists already`);
+  if (cfg.name !== doc.name && await ModelProfile.exists({ name: cfg.name, category: { $ne: 'reference' } }).setOptions(WITH_DELETED)) throw httpError(409, `a model named "${cfg.name}" exists already (perhaps in the Trash)`);
   if (cfg.name !== doc.name) {
     if (doc.source === 'project') throw httpError(400, 'project profiles keep their name; duplicate the profile to rename it');
     if (await Evaluation.exists({ modelName: doc.name, status: { $in: ['running', 'pending'] } })) throw httpError(409, 'the model is used by a pending or running evaluation');
@@ -125,7 +127,7 @@ router.put('/:id', configure, ah(async (req, res) => {
 router.post('/:id/duplicate', configure, ah(async (req, res) => {
   const doc = (await visibleModel(req.params.id, req.user)).toObject();
   const name = String(req.body?.name || '').trim() || await freeName(`${doc.name}-copy`);
-  if (await ModelProfile.exists({ name, category: { $ne: 'reference' } })) throw httpError(409, `a model named "${name}" exists already; choose another name`);
+  if (await ModelProfile.exists({ name, category: { $ne: 'reference' } }).setOptions(WITH_DELETED)) throw httpError(409, `a model named "${name}" exists already (perhaps in the Trash); choose another name`);
   const description = req.body?.description ?? doc.config?.description ?? doc.description ?? '';
   const cfg = checked({ config: { ...doc.config, description } }, name);
   const copy = await ModelProfile.create({ name, description: cfg.description || '', config: cfg, source: 'dashboard', tags: doc.tags,
@@ -135,7 +137,7 @@ router.post('/:id/duplicate', configure, ah(async (req, res) => {
 
 /** `base`, or `base-2`, `base-3`, … whichever no model profile uses yet. */
 async function freeName(base) {
-  const taken = new Set((await ModelProfile.find({ category: { $ne: 'reference' } }, { name: 1 }).lean()).map((m) => m.name));
+  const taken = new Set((await ModelProfile.find({ category: { $ne: 'reference' } }, { name: 1 }).setOptions(WITH_DELETED).lean()).map((m) => m.name));
   if (!taken.has(base)) return base;
   let i = 2;
   while (taken.has(`${base}-${i}`)) i += 1;
@@ -155,9 +157,10 @@ router.post('/:id/reset', configure, ah(async (req, res) => {
 
 router.delete('/:id', configure, ah(async (req, res) => {
   const doc = await editableModel(req.params.id, req.user);
-  if (await Evaluation.exists({ model: doc._id, status: { $in: ['running', 'pending'] } })) throw httpError(409, 'the model is used by a pending or running evaluation');
-  await doc.deleteOne();
-  res.json({ ok: true });
+  const deps = await dependencies('model', doc);
+  assertDeletable(deps, 'model');
+  await moveToTrash('model', doc, req.user);
+  res.json({ ok: true, trash: true, ...deps });
 }));
 
 /** Quick reachability check: GET <base_url>/models for vLLM; the model path for hf. */

@@ -1,5 +1,6 @@
 // Collection `samples`.
 import mongoose, { Schema, Mixed } from './_common.js';
+import { softDelete } from './softDelete.js';
 
 // One evaluated document of one leaf task.
 const sampleSchema = new Schema({
@@ -26,5 +27,6 @@ const sampleSchema = new Schema({
 sampleSchema.index({ evaluation: 1, task: 1, docId: 1 }, { unique: true });
 sampleSchema.index({ evaluation: 1, task: 1, score: 1 });
 
+sampleSchema.plugin(softDelete, { index: false }); // deletedAt: hidden everywhere unless asked for (models/softDelete.js)
 export const Sample = mongoose.model('Sample', sampleSchema);
 export default Sample;

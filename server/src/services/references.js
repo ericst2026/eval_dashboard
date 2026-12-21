@@ -26,6 +26,7 @@ import path from 'node:path';
 import yaml from 'js-yaml';
 import { config } from '../config.js';
 import { EntryResult, Evaluation, Suite, TaskResult } from '../models/index.js';
+import { WITH_DELETED } from '../models/softDelete.js';
 import {
   hasReferenceSource, listReferenceModels, listReferenceSources, referenceScores, writeReferenceSource,
 } from './referenceStore.js';
@@ -396,7 +397,7 @@ export async function importLeaderboardV1({ refresh = false, progress = () => {}
 
 /** A shared suite that reproduces a leaderboard's settings (created once; edits are kept). */
 async function ensureSuite(name, description, tasks) {
-  if (await Suite.exists({ name, category: { $ne: 'reference' } })) return;
+  if (await Suite.exists({ name, category: { $ne: 'reference' } }).setOptions(WITH_DELETED)) return;
   await Suite.create({ name, description, priority: 5, defaults: {}, tasks, exclude: [], source: 'dashboard', owner: null });
 }
 

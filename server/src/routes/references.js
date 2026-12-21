@@ -138,7 +138,7 @@ router.put('/sources/:key/benchmarks/:benchmark', requireAdmin, ah(async (req, r
 }));
 
 router.delete('/sources/:key', requireAdmin, ah(async (req, res) => {
-  res.json({ ok: true, ...(await deleteReferenceSource(req.params.key)) });
+  res.json({ ok: true, trash: true, ...(await deleteReferenceSource(req.params.key, req.user)) });
 }));
 
 export default router;

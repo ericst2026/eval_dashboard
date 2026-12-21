@@ -4,6 +4,7 @@ import yaml from 'js-yaml';
 import { Router } from 'express';
 import { config } from '../config.js';
 import { Dataset, Evaluation, Suite } from '../models/index.js';
+import { WITH_DELETED } from '../models/softDelete.js';
 import { canEditSuite, evaluationFilter, ownerNames, PERMISSION_DENIED } from '../services/access.js';
 import { requireAdmin, requirePermission } from '../services/auth.js';
 
@@ -13,6 +14,7 @@ import { cleanSuite, validateSuite } from '../services/evalkitSchema.js';
 import { importProjectSuites } from '../services/projectConfigs.js';
 import { dumpYaml, sameData, suiteYamlData } from '../services/yamlFiles.js';
 import { ah, httpError } from './util.js';
+import { assertDeletable, dependencies, moveToTrash } from '../services/trash.js';
 
 const router = Router();
 
@@ -93,7 +95,7 @@ router.get('/:id', ah(async (req, res) => {
 
 router.post('/', configure, ah(async (req, res) => {
   const suite = checked(req.body);
-  if (await Suite.exists({ name: suite.name, category: { $ne: 'reference' } })) throw httpError(409, `a suite named "${suite.name}" exists already`);
+  if (await Suite.exists({ name: suite.name, category: { $ne: 'reference' } }).setOptions(WITH_DELETED)) throw httpError(409, `a suite named "${suite.name}" exists already (perhaps in the Trash)`);
   res.status(201).json(await Suite.create({ ...suite, source: 'dashboard', owner: req.user._id }));
 }));
 
@@ -127,13 +129,13 @@ router.post('/:id/duplicate', configure, ah(async (req, res) => {
   const content = body.content && typeof body.content === 'object' ? body.content : doc;
   const name = String(body.name || '').trim() || await freeName(`${doc.name}-copy`);
   const suite = checked({ ...content, name, description: body.description ?? content.description ?? doc.description });
-  if (await Suite.exists({ name: suite.name, category: { $ne: 'reference' } })) throw httpError(409, `a suite named "${suite.name}" exists already`);
+  if (await Suite.exists({ name: suite.name, category: { $ne: 'reference' } }).setOptions(WITH_DELETED)) throw httpError(409, `a suite named "${suite.name}" exists already (perhaps in the Trash)`);
   res.status(201).json(await Suite.create({ ...suite, source: 'dashboard', owner: req.user._id }));
 }));
 
 /** `base`, or `base-2`, `base-3`, … whichever is not taken by a suite yet. */
 async function freeName(base) {
-  const taken = new Set((await Suite.find({ category: { $ne: 'reference' } }, { name: 1 }).lean()).map((s) => s.name));
+  const taken = new Set((await Suite.find({ category: { $ne: 'reference' } }, { name: 1 }).setOptions(WITH_DELETED).lean()).map((s) => s.name));
   if (!taken.has(base)) return base;
   let i = 2;
   while (taken.has(`${base}-${i}`)) i += 1;
@@ -151,9 +153,10 @@ router.post('/:id/reset', configure, ah(async (req, res) => {
 
 router.delete('/:id', configure, ah(async (req, res) => {
   const doc = await editableSuite(req.params.id, req.user);
-  if (await Evaluation.exists({ suite: doc._id, status: { $in: ['running', 'pending'] } })) throw httpError(409, 'the suite is used by a pending or running evaluation');
-  await doc.deleteOne();
-  res.json({ ok: true });
+  const deps = await dependencies('suite', doc);
+  assertDeletable(deps, 'suite');
+  await moveToTrash('suite', doc, req.user);
+  res.json({ ok: true, trash: true, ...deps });
 }));
 
 export default router;

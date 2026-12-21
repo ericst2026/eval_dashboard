@@ -5,6 +5,7 @@ import { PERMISSIONS } from '../services/access.js';
 import { publicUser } from '../services/auth.js';
 import { disconnectUser, evaluationAccessReset, toRoom } from '../socket.js';
 import { ah, httpError } from './util.js';
+import { assertDeletable, dependencies, moveToTrash } from '../services/trash.js';
 
 const router = Router();
 
@@ -75,13 +76,12 @@ router.put('/:id/permissions', ah(async (req, res) => {
 router.delete('/:id', ah(async (req, res) => {
   const u = await loadUser(req.params.id);
   if (String(u._id) === String(req.user._id)) throw httpError(400, 'you cannot delete your own account');
-  if (u.role === 'admin' && (await User.countDocuments({ role: 'admin' })) <= 1) throw httpError(409, 'the last administrator cannot be deleted');
+  assertDeletable(await dependencies('user', u), 'user');
   const to = { $set: { owner: req.user._id } };
   const [evaluations, models, suites] = await Promise.all([
     Evaluation.updateMany({ owner: u._id }, to), ModelProfile.updateMany({ owner: u._id }, to), Suite.updateMany({ owner: u._id }, to),
   ]);
-  await Session.deleteMany({ user: u._id });
-  await u.deleteOne();
+  await moveToTrash('user', u, req.user, { note: `owned items transferred to ${req.user.username}` });
   evaluationAccessReset(); // live updates of the transferred private evaluations now go to the new owner
   disconnectUser(u._id);
   res.json({ ok: true, transferred: { evaluations: evaluations.modifiedCount || 0, models: models.modifiedCount || 0, suites: suites.modifiedCount || 0 } });

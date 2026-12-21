@@ -11,6 +11,7 @@ import { useAuth } from '../auth.jsx';
 import { CodeBlock, FitTable, JsonInput, PageTitle, useAction, useApi, Visibility } from '../components/common.jsx';
 import { fromNow } from '../format.js';
 import CopyDialog from '../components/CopyDialog.jsx';
+import DeleteConfirm from '../components/DeleteConfirm.jsx';
 import { tk, useI18n } from '../i18n.jsx';
 
 /** Where tokenizers are looked up by name; relative = from the folder that contains eval_project (server: evalkitSchema.js). */
@@ -274,8 +275,8 @@ export default function Models() {
         {can('configure') && <Tooltip title={t('Copy')}><Button type="text" icon={<CopyOutlined />} onClick={() => setCopying(m)} /></Tooltip>}
         {m.canEdit && m.source === 'project' && m.modified && <Popconfirm title={t('Restore the settings of the project file?')} onConfirm={async () => { await act(() => api.post(`/models/${m._id}/reset`), t('restored')); reload(); }}>
           <Tooltip title={t('Restore project file')}><Button type="text" icon={<UndoOutlined />} /></Tooltip></Popconfirm>}
-        {m.canEdit && <Popconfirm title={t('Delete {name}?', { name: m.name })} description={t('Results of its evaluations are kept.')} onConfirm={async () => { await act(() => api.del(`/models/${m._id}`), t('deleted')); reload(); }}>
-          <Button type="text" danger icon={<DeleteOutlined />} /></Popconfirm>}
+        {m.canEdit && <DeleteConfirm kind="model" id={m._id} url={`/models/${m._id}`} title={t('Delete {name}?', { name: m.name })} onDone={reload}>
+          <Button type="text" danger icon={<DeleteOutlined />} /></DeleteConfirm>}
       </Space>) },
   ];
 

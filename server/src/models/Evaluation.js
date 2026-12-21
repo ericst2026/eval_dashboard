@@ -1,5 +1,6 @@
 // Collection `evaluations`.
 import mongoose, { Schema, Mixed, VISIBILITY } from './_common.js';
+import { softDelete } from './softDelete.js';
 
 const taskProgressSchema = new Schema({
   name: String,
@@ -77,5 +78,6 @@ evaluationSchema.index({ visibility: 1, owner: 1 });
 evaluationSchema.index({ origin: 1, suiteName: 1, modelName: 1 });
 evaluationSchema.index({ modelName: 1, suiteName: 1, createdAt: -1 });
 
+evaluationSchema.plugin(softDelete); // deletedAt: hidden everywhere unless asked for (models/softDelete.js)
 export const Evaluation = mongoose.model('Evaluation', evaluationSchema);
 export default Evaluation;

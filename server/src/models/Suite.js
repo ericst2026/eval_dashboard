@@ -1,5 +1,6 @@
 // Collection `suites`.
 import mongoose, { Schema, Mixed } from './_common.js';
+import { softDelete } from './softDelete.js';
 
 const suiteEntrySchema = new Schema({
   name: { type: String, required: true },
@@ -29,5 +30,6 @@ const suiteSchema = new Schema({
 }, { timestamps: true, minimize: false });
 suiteSchema.index({ category: 1, name: 1 }, { unique: true });
 
+suiteSchema.plugin(softDelete); // deletedAt: hidden everywhere unless asked for (models/softDelete.js)
 export const Suite = mongoose.model('Suite', suiteSchema);
 export default Suite;

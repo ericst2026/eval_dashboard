@@ -20,7 +20,7 @@
  */
 import { Evaluation, ModelProfile, User } from '../models/index.js';
 
-const same = (a, b) => a != null && b != null && String(a) === String(b);
+export const same = (a, b) => a != null && b != null && String(a) === String(b);
 export const isAdmin = (user) => user?.role === 'admin';
 
 /* ----------------------------------------------------------- permissions */

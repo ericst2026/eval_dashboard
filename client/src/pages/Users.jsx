@@ -5,6 +5,7 @@ import { api } from '../api.js';
 import { useAuth } from '../auth.jsx';
 import { FitTable, PageTitle, useAction, useApi } from '../components/common.jsx';
 import { fmtDate, fromNow } from '../format.js';
+import DeleteConfirm from '../components/DeleteConfirm.jsx';
 import { tk, useI18n } from '../i18n.jsx';
 
 /** What a regular user may do; administrators have all (server: services/access.js). */
@@ -34,10 +35,6 @@ export default function Users() {
     const p = PERMISSIONS.find((x) => x.key === key);
     await act(() => api.put(`/users/${u._id}/permissions`, { [key]: value }),
       value ? t('{name}: {permission} granted', { name: u.username, permission: t(p.label) }) : t('{name}: {permission} revoked', { name: u.username, permission: t(p.label) }));
-    reload();
-  };
-  const remove = async (u) => {
-    await act(() => api.del(`/users/${u._id}`), (r) => t('{name} deleted; {n} evaluations transferred to you', { name: u.username, n: r.transferred?.evaluations || 0 }));
     reload();
   };
 
@@ -94,12 +91,13 @@ export default function Users() {
                   : <Popconfirm title={t('Make {name} an administrator?', { name: u.username })} description={t('Administrators manage models, datasets, suites, users and settings.')}
                     onConfirm={() => setRole(u, 'admin')}>
                     <Button size="small" icon={<CrownOutlined />}>{t('Make admin')}</Button></Popconfirm>}
-                <Popconfirm title={t('Delete the account {name}?', { name: u.username })} okButtonProps={{ danger: true }} okText={t('Delete')} disabled={Boolean(why)}
-                  description={<div style={{ maxWidth: 320 }}>
+                <DeleteConfirm kind="user" id={u._id} url={`/users/${u._id}`} title={t('Delete the account {name}?', { name: u.username })} disabled={Boolean(why)}
+                  success={(r) => t('{name} moved to the Trash; {n} evaluations transferred to you', { name: u.username, n: r.transferred?.evaluations || 0 })} onDone={reload}
+                  description={<>
                     {t('They are signed out at once. Their {n} evaluations (and any models or suites they own) are transferred to you.', { n: u.nEvaluations })}
                     {u.source === 'external' && <><br />{t('They can sign in again with the external account service; that creates a new regular account.')}</>}
-                  </div>} onConfirm={() => remove(u)}>
-                  <Tooltip title={why}><Button size="small" danger icon={<DeleteOutlined />} disabled={Boolean(why)} aria-label={t('Delete')} /></Tooltip></Popconfirm>
+                  </>}>
+                  <Tooltip title={why}><Button size="small" danger icon={<DeleteOutlined />} disabled={Boolean(why)} aria-label={t('Delete')} /></Tooltip></DeleteConfirm>
               </Space>);
           } },
         ]} />

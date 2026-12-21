@@ -10,6 +10,7 @@ import { requireAdmin, requirePermission } from '../services/auth.js';
 import { addToInventory, refreshInventory, removeFromInventory } from '../services/inventory.js';
 import { runPythonJson } from '../services/python.js';
 import { ah, escapeRegex, httpError, listParam } from './util.js';
+import { assertDeletable, dependencies, moveToTrash } from '../services/trash.js';
 
 const router = Router();
 
@@ -197,9 +198,10 @@ router.put('/:name/generation', requirePermission('configure'), ah(async (req, r
 router.delete('/:name', requireAdmin, ah(async (req, res) => {
   const d = await Dataset.findOne({ name: req.params.name });
   if (!d) throw httpError(404, 'dataset not found');
-  if (d.source === 'catalog') throw httpError(400, 'catalog entries come from eval_project; they disappear when the project no longer has them');
-  await d.deleteOne();
-  res.json({ ok: true });
+  const deps = await dependencies('dataset', d);
+  assertDeletable(deps, 'dataset');
+  await moveToTrash('dataset', d, req.user);
+  res.json({ ok: true, trash: true, ...deps });
 }));
 
 export default router;

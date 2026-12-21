@@ -1,5 +1,6 @@
 // Collection `datasets`.
 import mongoose, { Schema, Mixed } from './_common.js';
+import { softDelete } from './softDelete.js';
 
 const datasetSchema = new Schema({
   name: { type: String, required: true, unique: true },
@@ -42,5 +43,6 @@ const datasetSchema = new Schema({
 }, { timestamps: true });
 datasetSchema.index({ kind: 1, status: 1, family: 1 });
 
+datasetSchema.plugin(softDelete); // deletedAt: hidden everywhere unless asked for (models/softDelete.js)
 export const Dataset = mongoose.model('Dataset', datasetSchema);
 export default Dataset;

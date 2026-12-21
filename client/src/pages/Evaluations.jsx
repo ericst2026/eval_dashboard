@@ -129,10 +129,10 @@ export default function Evaluations() {
           <RunSlotsButton key="slots" />,
           can('analysis') && <Button key="c" icon={<DiffOutlined />} disabled={selected.length < 2} onClick={() => navigate(`/analysis/compare?ids=${selected.join(',')}`)}>
             {t('Compare')} {selected.length > 1 ? `(${selected.length})` : ''}</Button>,
-          <Popconfirm key="d" title={t('Delete {n} evaluation(s) and their stored results?', { n: deletable.length })}
+          <Popconfirm key="d" title={t('Move {n} evaluation(s) to the Trash?', { n: deletable.length })}
             description={deletable.length < selected.length ? t('{n} selected evaluation(s) are not yours and are skipped. evalkit job folders are kept.', { n: selected.length - deletable.length }) : t('evalkit job folders are kept.')}
             disabled={!deletable.length}
-            onConfirm={async () => { for (const id of deletable) await act(() => api.del(`/evaluations/${id}`)).catch(() => {}); setSelected([]); reload(); }}>
+            onConfirm={async () => { for (const id of deletable) await act(() => api.del(`/evaluations/${id}`), t('moved to the Trash')).catch(() => {}); setSelected([]); reload(); }}>
             <Button danger icon={<DeleteOutlined />} disabled={!deletable.length}>{t('Delete')}</Button></Popconfirm>,
           can('run') && <Button key="n" type="primary" icon={<ExperimentOutlined />} onClick={() => navigate('/evaluations/new')}>{t('New evaluation')}</Button>,
         ]} />

@@ -1,5 +1,6 @@
 // Collection `users`.
 import mongoose, { Schema } from './_common.js';
+import { softDelete } from './softDelete.js';
 
 // Accounts. The first account is admin.
 //   local:    username + password, stored as a scrypt hash (services/auth.js).
@@ -12,6 +13,7 @@ const userSchema = new Schema({
   source: { type: String, enum: ['local', 'external'], default: 'local' },
   provider: { type: String, default: null },
   externalId: { type: String, default: null },
+  deletedExternalId: { type: String, default: undefined }, // moved here while the account is in the Trash (services/trash.js)
   passwordHash: { type: String, default: '' },
   role: { type: String, enum: ['admin', 'user'], default: 'user' },
   // What a regular user may do (administrators may do everything); see services/access.js. Missing = the default.
@@ -25,5 +27,6 @@ const userSchema = new Schema({
 }, { timestamps: true });
 userSchema.index({ provider: 1, externalId: 1 }, { unique: true, partialFilterExpression: { externalId: { $type: 'string' } } });
 
+userSchema.plugin(softDelete); // deletedAt: hidden everywhere unless asked for (models/softDelete.js)
 export const User = mongoose.model('User', userSchema);
 export default User;

@@ -63,8 +63,8 @@ export async function loadDatasets(payload, source) {
     updateOne: {
       filter: { name: doc.name },
       update: source === 'catalog'
-        ? { $set: { ...doc, source: 'catalog', syncedAt: now } }
-        : { $set: { ...doc, syncedAt: now }, $setOnInsert: { source, ...(doc.topLevel === undefined ? { topLevel: true } : {}) } },
+        ? { $set: { ...doc, source: 'catalog', syncedAt: now, deletedAt: null } }
+        : { $set: { ...doc, syncedAt: now, deletedAt: null }, $setOnInsert: { source, ...(doc.topLevel === undefined ? { topLevel: true } : {}) } },
       upsert: true,
     },
   }));

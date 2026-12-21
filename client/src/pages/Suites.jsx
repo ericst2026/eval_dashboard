@@ -6,6 +6,7 @@ import { api } from '../api.js';
 import { useAuth } from '../auth.jsx';
 import { FitTable, PageTitle, useAction, useApi } from '../components/common.jsx';
 import CopyDialog from '../components/CopyDialog.jsx';
+import DeleteConfirm from '../components/DeleteConfirm.jsx';
 import { useI18n } from '../i18n.jsx';
 
 export default function Suites() {
@@ -57,8 +58,8 @@ export default function Suites() {
               {can('configure') && <Tooltip title={t('Copy')}><Button type="text" icon={<CopyOutlined />} onClick={() => setCopying(s)} /></Tooltip>}
               {s.canEdit && s.source === 'project' && s.modified && <Popconfirm title={t("Restore the project file's settings?")} onConfirm={async () => { await act(() => api.post(`/suites/${s._id}/reset`), t('restored')); reload(); }}>
                 <Button type="text" icon={<UndoOutlined />} /></Popconfirm>}
-              {s.canEdit && <Popconfirm title={t('Delete {name}?', { name: s.name })} onConfirm={async () => { await act(() => api.del(`/suites/${s._id}`), t('deleted')); reload(); }}>
-                <Button type="text" danger icon={<DeleteOutlined />} /></Popconfirm>}
+              {s.canEdit && <DeleteConfirm kind="suite" id={s._id} url={`/suites/${s._id}`} title={t('Delete {name}?', { name: s.name })} onDone={reload}>
+                <Button type="text" danger icon={<DeleteOutlined />} /></DeleteConfirm>}
             </Space>) },
         ]} />
       <CopyDialog kind="suite" item={copying} onClose={() => setCopying(null)} onCopied={(c) => navigate(`/suites/${c._id}`)} />

@@ -126,7 +126,7 @@ export default function RunSlots({ enabled = true, bordered = true }) {
           okButtonProps={{ danger: true }} onConfirm={() => act(() => api.post(`/evaluations/${r._id}/force-stop`), t('force-stopped; the run slot is free')).then(done).catch(() => {})}>
           <Button size="small" danger icon={<ThunderboltOutlined />}>{t('Force stop')}</Button></Popconfirm>
         {r.canManage && <Popconfirm title={t('Force stop and delete this evaluation?')} description={t('Its stored results are deleted; the evalkit job folder is kept.')}
-          okButtonProps={{ danger: true }} onConfirm={() => act(() => api.del(`/evaluations/${r._id}?force=1`), t('deleted')).then(done).catch(() => {})}>
+          okButtonProps={{ danger: true }} onConfirm={() => act(() => api.del(`/evaluations/${r._id}?force=1`), t('moved to the Trash')).then(done).catch(() => {})}>
           <Tooltip title={t('Force stop and delete')}><Button size="small" danger icon={<DeleteOutlined />} /></Tooltip></Popconfirm>}
       </Space>)) },
   ];

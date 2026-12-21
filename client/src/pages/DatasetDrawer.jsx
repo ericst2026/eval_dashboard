@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Alert, Button, Card, Descriptions, Drawer, Empty, Select, Space, Table, Tabs, Tag, Tooltip, Typography } from 'antd';
-import { ExperimentOutlined, LineChartOutlined, ReloadOutlined } from '@ant-design/icons';
+import { DeleteOutlined, ExperimentOutlined, LineChartOutlined, ReloadOutlined } from '@ant-design/icons';
+import DeleteConfirm from '../components/DeleteConfirm.jsx';
 import { api } from '../api.js';
 import { useAuth } from '../auth.jsx';
 import { CodeBlock, JsonInput, RequestTypes, useAction, useApi } from '../components/common.jsx';
@@ -232,7 +233,7 @@ function DetailsTab({ data }) {
   );
 }
 
-export default function DatasetDrawer({ name, onClose }) {
+export default function DatasetDrawer({ name, onClose, onDeleted }) {
   const { t } = useI18n();
   const { data, loading, setData, reload } = useApi(name ? `/datasets/${encodeURIComponent(name)}` : null);
   const { isAdmin } = useAuth();
@@ -253,8 +254,14 @@ export default function DatasetDrawer({ name, onClose }) {
   return (
     <Drawer open={Boolean(name)} onClose={onClose} width={Math.min(1000, window.innerWidth)} loading={loading}
       title={<Space wrap>{name}{data?.info?.title && data.info.title !== name && <Typography.Text type="secondary">{data.info.title}</Typography.Text>}</Space>}
-      extra={isAdmin && <Tooltip title={t('Inspect: build the dataset offline in eval_project (Python, no model involved) to list its exact leaf tasks with request type, splits and number of documents. It updates "Documents" and "Request types" and shows which subtasks fail to build here.')}>
-        <Button icon={<ExperimentOutlined />} loading={inspecting} onClick={inspect}>{t('Inspect')}</Button></Tooltip>}>
+      extra={isAdmin && <Space>
+        <Tooltip title={t('Inspect: build the dataset offline in eval_project (Python, no model involved) to list its exact leaf tasks with request type, splits and number of documents. It updates "Documents" and "Request types" and shows which subtasks fail to build here.')}>
+          <Button icon={<ExperimentOutlined />} loading={inspecting} onClick={inspect}>{t('Inspect')}</Button></Tooltip>
+        {/* only entries added with Load JSON: catalog entries come from eval_project */}
+        {data && data.source !== 'catalog' && <DeleteConfirm kind="dataset" id={name} url={`/datasets/${encodeURIComponent(name)}`} title={t('Delete {name}?', { name })}
+          onDone={() => { onClose(); onDeleted?.(); }}>
+          <Button danger icon={<DeleteOutlined />} aria-label={t('Delete')} /></DeleteConfirm>}
+      </Space>}>
       {data && (
         <Tabs activeKey={tab} onChange={setTab} items={[
           { key: 'about', label: t('About'), children: <AboutTab data={data} /> },

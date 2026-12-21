@@ -13,6 +13,7 @@ import { Chart, CodeBlock, ColumnPager, FitTable, PageTitle, useAction, useApi, 
 import { chartHeight } from '../components/charts.js';
 import { fmtDate, fromNow, isNum } from '../format.js';
 import { useSocketEvent } from '../socket.js';
+import DeleteConfirm from '../components/DeleteConfirm.jsx';
 import { tk, useI18n } from '../i18n.jsx';
 import ReferenceStandingsPage from './ReferenceStandings.jsx';
 import ReferenceModelDrawer from '../components/ReferenceModelDrawer.jsx';
@@ -442,8 +443,8 @@ function SourcesTab({ sources }) {
           { title: t('Imported'), render: (_, s) => <Tooltip title={fmtDate(s.importedAt)}>{fromNow(s.importedAt)}</Tooltip> },
           { title: '', render: (_, s) => <Space>
             {s.url && <a href={s.url} target="_blank" rel="noreferrer"><LinkOutlined /></a>}
-            {isAdmin && <Popconfirm title={t('Delete {title} and its scores?', { title: s.title })} onConfirm={async () => { await act(() => api.del(`/references/sources/${encodeURIComponent(s.key)}`), t(t('deleted'))); sources.reload(); }}>
-              <Button type="text" danger size="small" icon={<DeleteOutlined />} /></Popconfirm>}</Space> },
+            {isAdmin && <DeleteConfirm kind="reference" id={s.key} url={`/references/sources/${encodeURIComponent(s.key)}`} title={t('Delete {title} and its scores?', { title: s.title })} onDone={() => sources.reload()}>
+              <Button type="text" danger size="small" icon={<DeleteOutlined />} /></DeleteConfirm>}</Space> },
         ]} />
       {isAdmin ? (
         <Row gutter={[16, 16]}>

@@ -6,6 +6,7 @@ import { api } from '../api.js';
 import { CodeBlock, EvalProgress, StatusTag, Visibility, useAction, useApi } from '../components/common.jsx';
 import { cpLabel, fmtDate, fmtMetric } from '../format.js';
 import { useEvaluationRoom, useSocketEvent } from '../socket.js';
+import DeleteConfirm from '../components/DeleteConfirm.jsx';
 import { useI18n } from '../i18n.jsx';
 import { useAuth } from '../auth.jsx';
 import { EvalActions } from './Evaluations.jsx';
@@ -109,11 +110,11 @@ export default function EvaluationDetail() {
           {ev.status === 'completed' && <Button icon={<FundOutlined />} onClick={() => navigate(`/reference/compare?evaluation=${id}`)}>{t('vs published models')}</Button>}
           {ev.status !== 'pending' && can('analysis') && <Button icon={<DiffOutlined />} onClick={() => navigate(`/analysis/compare?ids=${id}`)}>{t('Compare…')}</Button>}
           {ev.canManage && ev.jobDir && !running && <Tooltip title={t('Read the job folder again')}><Button icon={<SyncOutlined />} onClick={async () => { await act(() => api.post(`/evaluations/${id}/reimport`), (r) => t('{n} tasks re-imported', { n: r.imported })); results.reload(); }} /></Tooltip>}
-          {ev.canManage && !running && <Popconfirm title={t('Delete this evaluation and its stored results?')} description={t('The evalkit job folder is kept.')} onConfirm={async () => { await act(() => api.del(`/evaluations/${id}`), t('deleted')); navigate('/evaluations'); }}>
-            <Button danger icon={<DeleteOutlined />} /></Popconfirm>}
-          {ev.canManage && running && <Popconfirm title={t('Force stop and delete this evaluation?')} description={t('main.py is killed and its run slot freed; the stored results are deleted. The evalkit job folder is kept.')}
-            okButtonProps={{ danger: true }} onConfirm={async () => { await act(() => api.del(`/evaluations/${id}?force=1`), t('deleted')); navigate('/evaluations'); }}>
-            <Tooltip title={t('Force stop and delete')}><Button danger icon={<DeleteOutlined />} /></Tooltip></Popconfirm>}
+          {ev.canManage && !running && <DeleteConfirm kind="evaluation" id={id} url={`/evaluations/${id}`} title={t('Delete this evaluation?')} description={t('The evalkit job folder is kept.')} onDone={() => navigate('/evaluations')}>
+            <Button danger icon={<DeleteOutlined />} /></DeleteConfirm>}
+          {ev.canManage && running && <DeleteConfirm kind="evaluation" id={id} url={`/evaluations/${id}?force=1`} ignore={['running']} title={t('Force stop and delete this evaluation?')} description={t('main.py is killed and its run slot freed. The evalkit job folder is kept.')}
+            onDone={() => navigate('/evaluations')}>
+            <Tooltip title={t('Force stop and delete')}><Button danger icon={<DeleteOutlined />} /></Tooltip></DeleteConfirm>}
         </Space>
       </div>
       {running && <div style={{ maxWidth: 520, marginBottom: 8 }}><EvalProgress progress={ev.progress} status={ev.status} /></div>}

@@ -159,7 +159,7 @@ export default function Datasets() {
         {t('Your own JSON files in eval_dashboard/datasets/ load automatically (format in its README).')}{' '}
         {t('Build a suite from these datasets on the {page} page.', { page: <Link to="/suites">{t('Test suites')}</Link> })}
       </Typography.Paragraph>
-      <DatasetDrawer name={open} onClose={() => setOpen(null)} />
+      <DatasetDrawer name={open} onClose={() => setOpen(null)} onDeleted={() => { reload(); facets.reload(); }} />
       <AddDatasetsDialog open={adding} onClose={() => setAdding(false)} onAdded={() => { setAdding(false); reload(); facets.reload(); }} />
     </>
   );
