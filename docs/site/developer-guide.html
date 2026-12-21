@@ -706,6 +706,13 @@ powershell -ExecutionPolicy Bypass -File scripts\start-services.ps1    # afterwa
     <tr><td><code>SAMPLE_TEXT_LIMIT</code></td><td><code>6000</code></td><td>Characters kept per prompt / output in MongoDB. Full text is read from <code>samples.jsonl</code> on demand.</td></tr>
     <tr><td><code>ANTHROPIC_API_KEY</code> <span class="muted">(or any name)</span></td><td><i>unset</i></td><td>API key of the <a href="#analysis-llm">analysis LLM</a>. Not read by <code>config.js</code>: the Settings page stores the <i>name</i> of the variable
       (<code>apiKeyEnv</code>, default <code>ANTHROPIC_API_KEY</code>) and <code>services/llm.js</code> reads <code>process.env[name]</code> per request. dotenv loads <code>.env</code> into <code>process.env</code> at start. Not in <code>.env.example</code>.</td></tr>
+    <tr><td><code>OIDC_ISSUER</code></td><td><i>empty</i></td><td>External account service (OpenID Connect issuer URL). Set → the sign-in page offers <b>Sign in with …</b>.</td></tr>
+    <tr><td><code>OIDC_CLIENT_ID</code>, <code>OIDC_CLIENT_SECRET</code></td><td><i>empty</i></td><td>The dashboard's client at that service (redirect URI <code>&lt;dashboard URL&gt;/api/auth/oidc/callback</code>).</td></tr>
+    <tr><td><code>OIDC_NAME</code></td><td><i>empty</i></td><td>Name on the sign-in button, e.g. <code>Lab account</code>.</td></tr>
+    <tr><td><code>OIDC_SCOPES</code></td><td><code>openid profile email</code></td><td>Scopes requested.</td></tr>
+    <tr><td><code>OIDC_REDIRECT_URI</code></td><td><i>derived</i></td><td>Only behind a proxy that changes the host.</td></tr>
+    <tr><td><code>OIDC_SIGNUP_URL</code></td><td><i>empty</i></td><td>Target of <b>Create an account with …</b>; default: the service's sign-in with <code>prompt=create</code>.</td></tr>
+    <tr><td><code>OIDC_MOCK</code></td><td><code>false</code></td><td><code>true</code> serves the virtual account service at <code>/mock-idp</code> (testing) and uses it while <code>OIDC_ISSUER</code> is empty.</td></tr>
   </table></div>
 
   <!-- ============================================================ -->
@@ -1167,7 +1174,8 @@ npm --prefix server start        # API + client/dist + /docs on :4000</code></pr
   <!-- ============================================================ -->
   <h2 id="accounts">Accounts &amp; access control</h2>
   <div class="grid c2">
-    <div class="card"><h4>Accounts</h4><p><code>User</code>: username, display name, scrypt <code>passwordHash</code>, role <code>admin|user</code>. The first account is admin
+    <div class="card"><h4>Accounts</h4><p><code>User</code>: username, display name, email, <code>source</code> <code>local|external</code>, scrypt <code>passwordHash</code> (local),
+      <code>provider</code> + <code>externalId</code> (issuer + <code>sub</code>, unique; external), role <code>admin|user</code>. The first account is admin
       and adopts records without an owner (project profiles stay shared). Failed sign-ins are throttled per username and address.</p></div>
     <div class="card"><h4>Sessions</h4><p>Random 32-byte token in the httpOnly, SameSite=Lax cookie <code>evd_session</code>; MongoDB stores only its SHA-256
       (<code>Session</code>, TTL index, 30 days). No CORS headers: same-origin only.</p></div>
@@ -1177,16 +1185,33 @@ npm --prefix server start        # API + client/dist + /docs on :4000</code></pr
     <tr><td><code>modelFilter</code> / <code>evaluationFilter</code></td><td>public, or owned by the user. Every list, detail, result, sample, log, export and analysis query goes through them.</td></tr>
     <tr><td><code>visibleEvaluation</code> / <code>visibleModel</code></td><td>load or answer <b>404</b> (hidden items are not revealed by a 403).</td></tr>
     <tr><td><code>managedEvaluation</code></td><td>start / stop / resume / rename / delete: owner, or admin for public evaluations.</td></tr>
-    <tr><td><code>editableModel</code> / <code>canEditSuite</code></td><td>owner; shared (ownerless) items: admin.</td></tr>
-    <tr><td><code>requireAdmin</code></td><td>dataset sync / upload / edit / delete, <code>datasets/inventory/refresh</code>, <code>jobs</code>, <code>jobs/import</code>, <code>system/warmup</code>, project imports,
-      reference imports / uploads / edits, <code>PUT /analysis/llm</code>, <code>POST /analysis/llm/test</code>. Checked inside the handler: <code>POST /datasets/inventory</code> with <code>action: 'remove'</code>.</td></tr>
+    <tr><td><code>editableModel</code> / <code>canEditSuite</code></td><td>administrators (a private model only by an admin who can see it).</td></tr>
+    <tr><td><code>requireAdmin</code></td><td>every write of models and suites (create / update / duplicate / reset / delete), every dataset write (<code>inventory</code>, <code>inspect</code>, sync,
+      upload, edit, delete, <code>inventory/refresh</code>), <code>GET /api/system</code>, <code>system/warmup</code>, <code>/api/users</code>, <code>jobs</code>, <code>jobs/import</code>, project imports,
+      reference imports / uploads / edits, <code>PUT /analysis/llm</code>, <code>POST /analysis/llm/test</code>. Regular users run and view evaluations; <code>POST /models/:id/check</code> stays open.</td></tr>
   </table></div>
   <p>Evaluations copy <code>owner</code> (creator) and <code>visibility</code> (from the model). Changing a model's visibility runs
     <code>syncEvaluationVisibility</code> and clears the socket access cache.</p>
   <div class="ep-group"><h4>Auth endpoints</h4>
     <div class="ep"><span class="m get">GET</span><code>/api/auth/me</code><span class="d">current user (or null), password rules</span></div>
-    <div class="ep"><span class="m post">POST</span><code>/api/auth/signup</code> · <code>/login</code> · <code>/logout</code> · <code>/password</code></div>
+    <div class="ep"><span class="m post">POST</span><code>/api/auth/signup</code> · <code>/login</code> · <code>/logout</code> · <code>/password</code><span class="d">logout returns <code>logoutUrl</code> (service end-session) for external accounts</span></div>
+    <div class="ep"><span class="m get">GET</span><code>/api/auth/oidc/start?next=&amp;signup=1</code> · <code>/api/auth/oidc/callback</code><span class="d">external sign-in</span></div>
   </div>
+  <div class="ep-group"><h4>Users (administrators, <code>routes/users.js</code>)</h4>
+    <div class="ep"><span class="m get">GET</span><code>/api/users</code><span class="d">accounts with source, provider and counts of evaluations / models / suites / live sessions</span></div>
+    <div class="ep"><span class="m put">PUT</span><code>/api/users/:id/role</code><span class="d"><code>{role}</code>; not your own; at least one admin stays</span></div>
+    <div class="ep"><span class="m del">DELETE</span><code>/api/users/:id</code><span class="d">not yourself or the last admin; transfers evaluations, models, suites to you; ends sessions and sockets</span></div>
+  </div>
+  <h3 id="oidc">External sign-in (OpenID Connect)</h3>
+  <p><code>services/oidc.js</code>: authorization-code flow with PKCE (S256); <code>state</code> bound to the httpOnly cookie <code>evd_oidc</code> (path <code>/api/auth/oidc</code>, 10 min)
+    and a <code>nonce</code>. Discovery and JWKS cached 10 min; the ID token's signature is verified with the JWKS (RS/PS 256-512, ES256/384) and <code>iss</code>,
+    <code>aud</code>/<code>azp</code>, <code>exp</code>, <code>iat</code>, <code>nonce</code> are checked. <code>auth.externalUser()</code> finds the account by (issuer, <code>sub</code>) or creates it
+    (role user; admin if first) with a free username: an external account is never matched to a local one by name. <code>safeNext()</code> allows only same-site
+    paths. Sign-up sends <code>prompt=create</code> (or uses <code>OIDC_SIGNUP_URL</code>). Errors return to <code>/login?error=…</code>.</p>
+  <p><b>Virtual account service</b> (<code>services/mockIdp.js</code>, <code>OIDC_MOCK=true</code>): a small OpenID Connect provider at <code>/mock-idp</code> (discovery, JWKS,
+    authorize with sign-in and registration pages, token with PKCE, userinfo, end-session). Client id <code>eval-dashboard</code>; accounts in the separate collection
+    <code>mock_idp_accounts</code>; key, codes, tokens and sessions in memory. Testing only: any redirect URI ending in <code>/api/auth/oidc/callback</code> is accepted.
+    Connecting the real service = set <code>OIDC_ISSUER</code>, <code>OIDC_CLIENT_ID</code>, <code>OIDC_CLIENT_SECRET</code> (and <code>OIDC_MOCK=false</code>); no code changes.</p>
   <p><b>Live updates:</b> the Socket.IO handshake authenticates with the cookie; sockets join <code>users</code> and <code>user:&lt;id&gt;</code>.
     <code>emitEvaluation(id, …)</code> sends to <code>users</code> for public evaluations and to <code>user:&lt;owner&gt;</code> for private ones;
     <code>eval:&lt;id&gt;</code> log rooms are joined only with view access. <b>Client:</b> <code>auth.jsx</code> (provider, sign-in page, password dialog);

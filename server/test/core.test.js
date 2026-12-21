@@ -153,6 +153,10 @@ test('access rules: public / private models and evaluations', async () => {
   assert.equal(access.canEditModel(pub, bob), false);
   assert.equal(access.canEditModel(shared, bob), false);
   assert.equal(access.canEditModel(shared, admin), true);
+  assert.equal(access.canEditModel(priv, alice), false, 'only administrators manage models, also their own');
+  assert.equal(access.canEditModel(pub, admin), true);
+  assert.equal(access.canEditSuite({ owner: 'a1' }, alice), false, 'only administrators manage suites');
+  assert.equal(access.canEditSuite({ owner: null }, admin), true);
   assert.equal(access.canSeeEvaluation(priv, bob), false);
   assert.equal(access.canSeeEvaluation({ owner: 'b2' }, alice), true); // old records without visibility = public
   assert.equal(access.canManageEvaluation(pub, bob), false);
@@ -268,4 +272,41 @@ test('a code task counts as finished only after the sandbox scored it, or once t
   } finally {
     Evaluation.updateOne = original;
   }
+});
+
+test('external sign-in: ID token signature, claims and redirect checks', async () => {
+  const crypto = await import('node:crypto');
+  const http = await import('node:http');
+  const { checkClaims, safeNext, verifyJwt } = await import('../src/services/oidc.js');
+  const rsa = crypto.generateKeyPairSync('rsa', { modulusLength: 2048 });
+  const ec = crypto.generateKeyPairSync('ec', { namedCurve: 'P-256' });
+  const keys = [{ ...rsa.publicKey.export({ format: 'jwk' }), kid: 'r1', alg: 'RS256' }, { ...ec.publicKey.export({ format: 'jwk' }), kid: 'e1', alg: 'ES256' }];
+  const server = http.createServer((_q, r) => { r.setHeader('Content-Type', 'application/json'); r.end(JSON.stringify({ keys })); });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  const jwks = `http://127.0.0.1:${server.address().port}/jwks`;
+  const sign = (alg, kid, key, claims, opts) => {
+    const h = Buffer.from(JSON.stringify({ alg, kid })).toString('base64url');
+    const b = Buffer.from(JSON.stringify(claims)).toString('base64url');
+    return `${h}.${b}.${crypto.sign('sha256', Buffer.from(`${h}.${b}`), opts ? { key, ...opts } : key).toString('base64url')}`;
+  };
+  try {
+    const now = Math.floor(Date.now() / 1000);
+    const claims = { iss: 'https://idp', aud: 'dash', sub: 'u1', exp: now + 300, iat: now, nonce: 'n1' };
+    assert.deepEqual(await verifyJwt(sign('RS256', 'r1', rsa.privateKey, claims), jwks), claims);
+    assert.deepEqual(await verifyJwt(sign('ES256', 'e1', ec.privateKey, claims, { dsaEncoding: 'ieee-p1363' }), jwks), claims);
+    const forged = sign('RS256', 'r1', rsa.privateKey, claims).split('.');
+    forged[1] = Buffer.from(JSON.stringify({ ...claims, sub: 'admin' })).toString('base64url');
+    await assert.rejects(verifyJwt(forged.join('.'), jwks), /signature/);
+    await assert.rejects(verifyJwt(sign('HS256', 'r1', rsa.privateKey, claims), jwks), /unsupported/);
+    const expect = { issuer: 'https://idp', clientId: 'dash', nonce: 'n1' };
+    checkClaims(claims, expect);
+    assert.throws(() => checkClaims({ ...claims, iss: 'https://evil' }, expect), /issuer/);
+    assert.throws(() => checkClaims({ ...claims, aud: 'other' }, expect), /client/);
+    assert.throws(() => checkClaims({ ...claims, exp: now - 600 }, expect), /expired/);
+    assert.throws(() => checkClaims({ ...claims, nonce: 'x' }, expect), /nonce/);
+  } finally {
+    server.close();
+  }
+  assert.equal(safeNext('/evaluations?x=1'), '/evaluations?x=1');
+  for (const bad of ['//evil.example', '/\\evil', 'https://evil.example', '/api/auth/logout', undefined]) assert.equal(safeNext(bad), '/');
 });

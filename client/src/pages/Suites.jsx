@@ -1,11 +1,11 @@
 import { useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Button, Input, Popconfirm, Space, Table, Tag, Tooltip, Typography } from 'antd';
-import { CopyOutlined, DeleteOutlined, EditOutlined, ExperimentOutlined, ImportOutlined, PlusOutlined, UndoOutlined } from '@ant-design/icons';
+import { CopyOutlined, DeleteOutlined, EditOutlined, ExperimentOutlined, EyeOutlined, ImportOutlined, PlusOutlined, UndoOutlined } from '@ant-design/icons';
 import { api } from '../api.js';
 import { useAuth } from '../auth.jsx';
 import { FitTable, PageTitle, useAction, useApi } from '../components/common.jsx';
-import CopySuiteModal from '../components/CopySuiteModal.jsx';
+import CopyDialog from '../components/CopyDialog.jsx';
 import { useI18n } from '../i18n.jsx';
 
 export default function Suites() {
@@ -27,7 +27,7 @@ export default function Suites() {
           isAdmin && <Popconfirm key="i" title={t('Import configs/suites/*.yaml from eval_project?')} description={t('New files are added; unchanged project suites are refreshed; your edits are kept.')}
             onConfirm={async () => { await act(() => api.post('/suites/import-project'), (r) => t('imported: {created} new, {updated} refreshed, {kept} kept', { created: r.created, updated: r.updated, kept: r.kept })); reload(); }}>
             <Button icon={<ImportOutlined />}>{t('Sync from project')}</Button></Popconfirm>,
-          <Button key="n" type="primary" icon={<PlusOutlined />} onClick={() => navigate('/suites/new')}>{t('New suite')}</Button>,
+          isAdmin && <Button key="n" type="primary" icon={<PlusOutlined />} onClick={() => navigate('/suites/new')}>{t('New suite')}</Button>,
         ].filter(Boolean)} />
       <FitTable rowHeight={64} rowKey="_id" loading={loading} dataSource={rows} size="middle" pagination={{ hideOnSinglePage: true }}
         columns={[
@@ -53,15 +53,15 @@ export default function Suites() {
           { title: '', width: 170, render: (_, s) => (
             <Space size={0}>
               <Tooltip title={t('Evaluate with this suite')}><Button type="text" icon={<ExperimentOutlined />} onClick={() => navigate(`/evaluations/new?suite=${s._id}`)} /></Tooltip>
-              <Tooltip title={t('Edit')}><Button type="text" icon={<EditOutlined />} onClick={() => navigate(`/suites/${s._id}`)} /></Tooltip>
-              <Tooltip title={t('Copy')}><Button type="text" icon={<CopyOutlined />} onClick={() => setCopying(s)} /></Tooltip>
-              {s.source === 'project' && s.modified && <Popconfirm title={t("Restore the project file's settings?")} onConfirm={async () => { await act(() => api.post(`/suites/${s._id}/reset`), t('restored')); reload(); }}>
+              <Tooltip title={s.canEdit ? t('Edit') : t('View')}><Button type="text" icon={s.canEdit ? <EditOutlined /> : <EyeOutlined />} onClick={() => navigate(`/suites/${s._id}`)} /></Tooltip>
+              {isAdmin && <Tooltip title={t('Copy')}><Button type="text" icon={<CopyOutlined />} onClick={() => setCopying(s)} /></Tooltip>}
+              {s.canEdit && s.source === 'project' && s.modified && <Popconfirm title={t("Restore the project file's settings?")} onConfirm={async () => { await act(() => api.post(`/suites/${s._id}/reset`), t('restored')); reload(); }}>
                 <Button type="text" icon={<UndoOutlined />} /></Popconfirm>}
-              <Popconfirm title={t('Delete {name}?', { name: s.name })} onConfirm={async () => { await act(() => api.del(`/suites/${s._id}`), t('deleted')); reload(); }}>
-                <Button type="text" danger icon={<DeleteOutlined />} /></Popconfirm>
+              {s.canEdit && <Popconfirm title={t('Delete {name}?', { name: s.name })} onConfirm={async () => { await act(() => api.del(`/suites/${s._id}`), t('deleted')); reload(); }}>
+                <Button type="text" danger icon={<DeleteOutlined />} /></Popconfirm>}
             </Space>) },
         ]} />
-      <CopySuiteModal suite={copying} onClose={() => setCopying(null)} />
+      <CopyDialog kind="suite" item={copying} onClose={() => setCopying(null)} onCopied={(c) => navigate(`/suites/${c._id}`)} />
     </>
   );
 }

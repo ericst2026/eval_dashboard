@@ -66,14 +66,11 @@ router.get('/facets', ah(async (_req, res) => {
 
 router.get('/sync', (_req, res) => res.json(syncState));
 
-/** Inventory: add candidates (any signed-in user) or remove hand-added datasets (admin). */
-router.post('/inventory', ah(async (req, res) => {
+/** Inventory: add candidates or remove hand-added datasets (administrators). */
+router.post('/inventory', requireAdmin, ah(async (req, res) => {
   const names = listParam(req.body?.names);
   if (!names.length) throw httpError(400, 'names is required');
-  if (req.body?.action === 'remove') {
-    if (req.user.role !== 'admin') throw httpError(403, 'only an administrator can remove datasets from the inventory');
-    return res.json(await removeFromInventory(names));
-  }
+  if (req.body?.action === 'remove') return res.json(await removeFromInventory(names));
   return res.json(await addToInventory(names, req.user));
 }));
 
@@ -105,7 +102,7 @@ router.get('/:name', ah(async (req, res) => {
   res.json(d);
 }));
 
-router.post('/:name/inspect', ah(async (req, res) => {
+router.post('/:name/inspect', requireAdmin, ah(async (req, res) => {
   const d = await Dataset.findOne({ name: req.params.name });
   if (!d) throw httpError(404, 'dataset not found');
   res.json(await inspectDataset(d.name));

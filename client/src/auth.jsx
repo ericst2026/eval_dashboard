@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
-import { Alert, App as AntApp, Button, Card, Form, Input, Modal, Segmented, Spin, Tabs, Typography } from 'antd';
-import { BarChartOutlined, LockOutlined, UserOutlined } from '@ant-design/icons';
+import { Alert, App as AntApp, Button, Card, Divider, Form, Input, Modal, Segmented, Spin, Tabs, Typography } from 'antd';
+import { BarChartOutlined, LockOutlined, LoginOutlined, UserAddOutlined, UserOutlined } from '@ant-design/icons';
 import { api } from './api.js';
 import { connectSocket, disconnectSocket } from './socket.js';
 import { LANGUAGES, useI18n } from './i18n.jsx';
@@ -10,12 +10,12 @@ export const useAuth = () => useContext(AuthContext);
 
 /** Loads the signed-in user (session cookie) and exposes sign in / up / out. */
 export function AuthProvider({ children }) {
-  const [state, setState] = useState({ loading: true, user: null, passwordMin: 8 });
+  const [state, setState] = useState({ loading: true, user: null, passwordMin: 8, external: { enabled: false } });
 
   const refresh = useCallback(async () => {
     try {
       const r = await api.get('/auth/me');
-      setState({ loading: false, user: r.user, passwordMin: r.passwordMin || 8 });
+      setState({ loading: false, user: r.user, passwordMin: r.passwordMin || 8, external: r.external || { enabled: false } });
     } catch {
       setState((s) => ({ ...s, loading: false, user: null }));
     }
@@ -43,7 +43,10 @@ export function AuthProvider({ children }) {
       setState((s) => ({ ...s, user: r.user }));
     },
     signOut: async () => {
-      try { await api.post('/auth/logout'); } finally { setState((s) => ({ ...s, user: null })); }
+      let r = null;
+      try { r = await api.post('/auth/logout'); } finally { setState((s) => ({ ...s, user: null })); }
+      // external accounts: sign out of the account service too, which then returns to /login
+      if (r?.logoutUrl) window.location.assign(r.logoutUrl);
     },
     refresh,
   }), [state, refresh]);
@@ -58,12 +61,19 @@ export function RequireAuth({ children }) {
   return user ? children : <AuthPage />;
 }
 
+/** URL that starts sign-in at the external account service, coming back to the page shown now. */
+function externalUrl(base) {
+  const here = window.location.pathname === '/login' ? '/' : `${window.location.pathname}${window.location.search}`;
+  return base.startsWith('/api/auth/oidc/start') ? `${base}${base.includes('?') ? '&' : '?'}next=${encodeURIComponent(here)}` : base;
+}
+
 function AuthPage() {
-  const { signIn, signUp, passwordMin } = useAuth();
+  const { signIn, signUp, passwordMin, external } = useAuth();
   const { t, lang, setLang } = useI18n();
   const [tab, setTab] = useState('signin');
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState(null);
+  // an external sign-in that failed comes back to /login?error=…
+  const [error, setError] = useState(() => new URLSearchParams(window.location.search).get('error'));
   const run = async (fn) => {
     setBusy(true); setError(null);
     try { await fn(); } catch (err) { setError(err.message); } finally { setBusy(false); }
@@ -85,6 +95,12 @@ function AuthPage() {
             { key: 'signup', label: t('Create account') },
           ]} />
           {error && <Alert type="error" showIcon message={error} style={{ marginBottom: 16 }} />}
+          {external?.enabled && <>
+            {tab === 'signin'
+              ? <Button block size="large" icon={<LoginOutlined />} href={externalUrl('/api/auth/oidc/start')}>{t('Sign in with {name}', { name: external.name })}</Button>
+              : <Button block size="large" icon={<UserAddOutlined />} href={externalUrl(external.signupUrl)}>{t('Create an account with {name}', { name: external.name })}</Button>}
+            <Divider plain style={{ fontSize: 12 }}>{tab === 'signin' ? t('or with a dashboard account') : t('or create a dashboard account')}</Divider>
+          </>}
           {tab === 'signin' ? (
             <Form layout="vertical" requiredMark={false} onFinish={(v) => run(() => signIn(v.username, v.password))}>
               <Form.Item name="username" label={t('Username')} rules={username}>
@@ -121,6 +137,7 @@ function AuthPage() {
         </Card>
         <Typography.Paragraph type="secondary" style={{ textAlign: 'center', marginTop: 16, fontSize: 13 }}>
           {tab === 'signin' ? t('No account yet? Use "Create account".') : t('The first account created becomes the administrator.')}
+          {external?.mock && <><br />{t('{name} is a stand-in for testing; an administrator connects the real account service in .env.', { name: external.name })}</>}
         </Typography.Paragraph>
       </div>
     </div>

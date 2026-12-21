@@ -24,6 +24,7 @@ function DatasetDrawer({ name, onClose }) {
   const STATUS_TAG = statusTags(t);
   const KIND_TAG = kindTags(t);
   const { data, loading, setData } = useApi(name ? `/datasets/${encodeURIComponent(name)}` : null);
+  const { isAdmin } = useAuth();
   const [inspecting, setInspecting] = useState(false);
   const act = useAction();
   const inspect = async () => {
@@ -37,7 +38,7 @@ function DatasetDrawer({ name, onClose }) {
   const inspected = data?.inspected?.tasks;
   return (
     <Drawer open={Boolean(name)} onClose={onClose} width={Math.min(900, window.innerWidth)} title={name} loading={loading}
-      extra={<Tooltip title={t('Build the dataset offline in eval_project (python) to get its exact leaf tasks, types and document counts')}>
+      extra={isAdmin && <Tooltip title={t('Build the dataset offline in eval_project (python) to get its exact leaf tasks, types and document counts')}>
         <Button icon={<ExperimentOutlined />} loading={inspecting} onClick={inspect}>{t('Inspect')}</Button></Tooltip>}>
       {data && (
         <Space direction="vertical" style={{ width: '100%' }} size={16}>
@@ -165,8 +166,8 @@ export default function Datasets() {
     <>
       <PageTitle title={t('Datasets')} sub={t('The datasets your test suites use (plus ones you added). Candidates: everything else eval_project can really run here.')}
         extra={[
-          <Button key="add" type="primary" icon={<PlusOutlined />} onClick={() => setAdding(true)}>{t('Add datasets')}</Button>,
           ...(isAdmin ? [
+          <Button key="add" type="primary" icon={<PlusOutlined />} onClick={() => setAdding(true)}>{t('Add datasets')}</Button>,
           <Upload key="u" accept=".json,application/json" showUploadList={false} beforeUpload={upload}>
             <Tooltip title={t('Load a dataset JSON file. It is saved in eval_dashboard/datasets/ and loaded at every start.')}><Button icon={<UploadOutlined />}>{t('Load JSON')}</Button></Tooltip>
           </Upload>,
@@ -217,7 +218,7 @@ export default function Datasets() {
           { title: t('Docs'), dataIndex: 'nDocs', sorter: true, align: 'right', render: (n) => <span className="tabular">{fmtInt(n)}</span> },
           { title: filters.inventory === 'active' ? t('Used by') : '', responsive: ['lg'], render: (_, r) => (
             r.inventory !== 'active'
-              ? <Button size="small" icon={<PlusOutlined />} onClick={(e) => { e.stopPropagation(); act(() => api.post('/datasets/inventory', { names: [r.name] }), t('added')).then(() => { reload(); facets.reload(); }).catch(() => {}); }}>{t('Add')}</Button>
+              ? isAdmin && <Button size="small" icon={<PlusOutlined />} onClick={(e) => { e.stopPropagation(); act(() => api.post('/datasets/inventory', { names: [r.name] }), t('added')).then(() => { reload(); facets.reload(); }).catch(() => {}); }}>{t('Add')}</Button>
               : r.inSuites?.length
                 ? <Tooltip title={r.inSuites.join(', ')}><Space size={[4, 4]} wrap>{r.inSuites.slice(0, 2).map((x) => <Tag key={x} style={{ marginInlineEnd: 0 }}>{x}</Tag>)}
                   {r.inSuites.length > 2 && <Tag style={{ marginInlineEnd: 0 }}>+{r.inSuites.length - 2}</Tag>}</Space></Tooltip>

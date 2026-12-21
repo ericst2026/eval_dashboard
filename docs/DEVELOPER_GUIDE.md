@@ -117,6 +117,13 @@ documents each one.
 | `MAX_CONCURRENT_RUNS` | `1` | parallel `main.py` processes; the rest are queued |
 | `IMPORT_SAMPLES` | `true` | store per-document records (needed for Samples, Breakdown and paired Compare) |
 | `SAMPLE_TEXT_LIMIT` | `6000` | characters kept per prompt / output in MongoDB; the full record is read from `samples.jsonl` on demand |
+| `OIDC_ISSUER` | *(empty)* | external account service (OpenID Connect issuer URL, e.g. `https://sso.example.com/realms/lab`). Set → the sign-in page offers **Sign in with …** |
+| `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET` | *(empty)* | the dashboard's client registration at that service (redirect URI: `<dashboard URL>/api/auth/oidc/callback`) |
+| `OIDC_NAME` | *(empty)* | name on the sign-in button, e.g. `Lab account` |
+| `OIDC_SCOPES` | `openid profile email` | scopes requested |
+| `OIDC_REDIRECT_URI` | *(derived)* | only if the dashboard is reached through a proxy that changes the host |
+| `OIDC_SIGNUP_URL` | *(empty)* | where **Create an account with …** goes; default: the service's sign-in with `prompt=create` |
+| `OIDC_MOCK` | `false` | `true` serves the **virtual account service** at `/mock-idp` (testing) and uses it while `OIDC_ISSUER` is empty |
 
 Restart the server after changing `.env`.
 
@@ -604,28 +611,54 @@ test.
 
 ## 11a. Accounts and access control
 
-* **Accounts** (`services/auth.js`, `routes/auth.js`): `User` (username, displayName, scrypt
-  `passwordHash`, role `admin|user`) and `Session` (SHA-256 of a random 32-byte token, `expiresAt` with a
+* **Accounts** (`services/auth.js`, `routes/auth.js`): `User` (username, displayName, email, `source`
+  `local|external`, scrypt `passwordHash` for local accounts, `provider` + `externalId` (issuer + `sub`, unique)
+  for external ones, role `admin|user`) and `Session` (SHA-256 of a random 32-byte token, `expiresAt` with a
   TTL index, 30 days). The browser holds the token in the httpOnly, SameSite=Lax cookie `evd_session`.
   The first account becomes admin and adopts records that have no owner (dashboard models, suites,
   evaluations; project profiles stay shared). Failed sign-ins are throttled per username and address.
   No CORS headers: the API is same-origin only.
-* **Endpoints**: `GET /api/auth/me`, `POST /api/auth/signup | login | logout | password`. Everything else
-  under `/api` requires a session (`requireUser`); dataset sync/upload/edit, `jobs`, `jobs/import`,
-  `system/warmup`, project imports, `datasets/inventory/refresh`, reference imports / uploads / edits,
-  `PUT /analysis/llm` and `POST /analysis/llm/test` require an admin (`requireAdmin`); removing datasets
-  from the inventory (`POST /datasets/inventory {action: 'remove'}`) is checked inside the handler.
+* **Endpoints**: `GET /api/auth/me` (also `external: {enabled, name, mock, signupUrl}`),
+  `POST /api/auth/signup | login | logout | password` (logout returns `logoutUrl`, the service's end-session URL,
+  for external accounts), `GET /api/auth/oidc/start?next=&signup=1`, `GET /api/auth/oidc/callback`.
+  Everything else under `/api` requires a session (`requireUser`). **Administrators only** (`requireAdmin`):
+  every write of models and suites (create / update / duplicate / reset / delete), every dataset write
+  (`inventory`, `inspect`, sync, upload, edit, delete, `inventory/refresh`), `GET /api/system`, `system/warmup`,
+  `/api/users`, `jobs`, `jobs/import`, project imports, reference imports / uploads / edits, `PUT /analysis/llm`,
+  `POST /analysis/llm/test`. Regular users run and view evaluations (`POST /models/:id/check` stays open).
+* **Users** (`routes/users.js`, admin): `GET /api/users` (accounts with `source`, `provider`, counts of
+  evaluations / models / suites / live sessions), `PUT /:id/role {role}` (not your own; at least one admin
+  stays), `DELETE /:id` (not yourself, not the last admin; transfers the account's evaluations, models and
+  suites to the deleting admin, deletes its sessions, clears the socket access cache and disconnects its sockets).
+* **External sign-in** (`services/oidc.js`): OpenID Connect authorization-code flow with PKCE (S256), `state`
+  bound to the httpOnly cookie `evd_oidc` (path `/api/auth/oidc`, 10 min) and a `nonce`. Discovery and JWKS are
+  cached 10 min; the ID token's signature is verified with the JWKS (RS/PS 256-512, ES256/384) and `iss`, `aud`
+  (`azp`), `exp`, `iat`, `nonce` are checked; user-info is read only when the token has no name claims.
+  `auth.externalUser()` finds the account by (issuer, `sub`) or creates it (role user; admin if first) with a
+  free username from `preferred_username` / email: an external account is never matched to an existing local
+  account by name. `safeNext()` allows only same-site paths after sign-in. Sign-up sends `prompt=create`
+  (or goes to `OIDC_SIGNUP_URL`). Errors return to `/login?error=…`.
+* **Virtual account service** (`services/mockIdp.js`, `OIDC_MOCK=true`): a small OpenID Connect provider at
+  `/mock-idp` (discovery, JWKS, authorize with sign-in and registration pages, token with PKCE, userinfo,
+  end-session). Client id `eval-dashboard`, secret `OIDC_CLIENT_SECRET` or a built-in test value; accounts in
+  the separate collection `mock_idp_accounts`; key, codes, tokens and its sessions in memory. Testing only:
+  it accepts any redirect URI ending in `/api/auth/oidc/callback`. Switching to the real service = set
+  `OIDC_ISSUER`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET` (and `OIDC_MOCK=false`); no code changes.
 * **Rules** (`services/access.js`): models have `owner` (null = shared) and `visibility`
   (`public` default | `private`). Evaluations copy `owner` (creator) and `visibility` (from the model);
   changing a model's visibility updates its evaluations. `evaluationFilter(user)` /
   `modelFilter(user)` = public or own; every list, detail, result, sample, log, export and analysis query
   goes through them (`visibleEvaluation`, `managedEvaluation`, `visibleModel`, `editableModel`). Hidden
-  items answer **404**, not 403, so their existence is not revealed.
+  items answer **404**, not 403, so their existence is not revealed. `canEditModel` = admin who can see the
+  model; `canEditSuite` = admin.
 * **Live updates** (`socket.js`): the handshake authenticates with the cookie; sockets join `users` and
   `user:<id>`. `emitEvaluation(id, …)` sends to `users` for public evaluations and to `user:<owner>` for
   private ones (access cached per evaluation, cleared on visibility changes); `eval:<id>` log rooms are
   joined only with view access.
-* **Client**: `auth.jsx` (`AuthProvider`, `RequireAuth`, sign-in / sign-up page, password dialog);
+* **Client**: `auth.jsx` (`AuthProvider`, `RequireAuth`, sign-in / sign-up page with the external buttons,
+  password dialog); `App.jsx` `AdminOnly` wraps Users / System / Settings / Import jobs and hides admin menu
+  items (and empty groups); `pages/Users.jsx`; Models / Datasets / Suites hide management actions for users and
+  the suite editor is read-only (`ConfigProvider componentDisabled`);
   `api.js` raises `auth:expired` on 401; the socket connects only while signed in. List responses carry
   `canEdit` / `canManage`, `mine`, `ownerName` so pages show only allowed actions.
 

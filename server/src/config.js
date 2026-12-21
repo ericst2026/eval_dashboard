@@ -47,4 +47,20 @@ export const config = {
   docsDir: path.join(DASHBOARD_ROOT, 'docs', 'site'),
   /** published-score tables kept with the dashboard (scripts/build-reference-tables.py) */
   referencesDir: path.join(DASHBOARD_ROOT, 'references'),
+  /**
+   * External account service (OpenID Connect). With OIDC_ISSUER set, the sign-in page offers "Sign in with <name>".
+   * OIDC_MOCK=true serves a virtual account service at /mock-idp (for testing) and uses it when OIDC_ISSUER is empty.
+   */
+  oidc: {
+    issuer: env('OIDC_ISSUER', '').replace(/\/+$/, ''),
+    clientId: env('OIDC_CLIENT_ID', ''),
+    clientSecret: env('OIDC_CLIENT_SECRET', ''),
+    name: env('OIDC_NAME', ''),
+    scopes: env('OIDC_SCOPES', 'openid profile email'),
+    /** default: <origin of the request>/api/auth/oidc/callback */
+    redirectUri: env('OIDC_REDIRECT_URI', ''),
+    /** where "Create an account" goes; default: the service's sign-in with prompt=create */
+    signupUrl: env('OIDC_SIGNUP_URL', ''),
+    mock: bool('OIDC_MOCK', 'false'),
+  },
 };

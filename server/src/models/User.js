@@ -1,14 +1,22 @@
 // Collection `users`.
 import mongoose, { Schema } from './_common.js';
 
-// Accounts. Passwords are stored as scrypt hashes (services/auth.js). The first account is admin.
+// Accounts. The first account is admin.
+//   local:    username + password, stored as a scrypt hash (services/auth.js).
+//   external: signed in through the external account service (OpenID Connect, services/oidc.js); no password here.
+//             (provider, externalId) = the service's issuer and its stable user id (`sub`).
 const userSchema = new Schema({
   username: { type: String, required: true, unique: true, trim: true, lowercase: true },
   displayName: { type: String, default: '' },
-  passwordHash: { type: String, required: true },
+  email: { type: String, default: '' },
+  source: { type: String, enum: ['local', 'external'], default: 'local' },
+  provider: { type: String, default: null },
+  externalId: { type: String, default: null },
+  passwordHash: { type: String, default: '' },
   role: { type: String, enum: ['admin', 'user'], default: 'user' },
   lastLoginAt: Date,
 }, { timestamps: true });
+userSchema.index({ provider: 1, externalId: 1 }, { unique: true, partialFilterExpression: { externalId: { $type: 'string' } } });
 
 export const User = mongoose.model('User', userSchema);
 export default User;

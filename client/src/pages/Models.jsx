@@ -10,6 +10,7 @@ import { api } from '../api.js';
 import { useAuth } from '../auth.jsx';
 import { CodeBlock, FitTable, JsonInput, PageTitle, useAction, useApi, Visibility } from '../components/common.jsx';
 import { fromNow } from '../format.js';
+import CopyDialog from '../components/CopyDialog.jsx';
 import { tk, useI18n } from '../i18n.jsx';
 
 /** Where tokenizers are looked up by name; relative = from the folder that contains eval_project (server: evalkitSchema.js). */
@@ -167,9 +168,7 @@ function ModelDrawer({ open, model, template, onClose, onSaved }) {
       title={model ? (readOnly ? model.name : t('Edit {name}', { name: model.name })) : t('New model profile')}
       extra={readOnly ? <Button onClick={onClose}>{t('Close')}</Button>
         : <Space><Button onClick={onClose}>{t('Cancel')}</Button><Button type="primary" loading={saving} onClick={save}>{t('Save')}</Button></Space>}>
-      {readOnly && <Alert type="info" showIcon style={{ marginBottom: 12 }} message={t('View only')}
-        description={model.owner ? t('This profile belongs to {owner}. Duplicate it to make your own version.', { owner: model.ownerName || t('another user') })
-          : t('Shared project profiles can only be changed by an administrator. Duplicate it to make your own version.')} />}
+      {readOnly && <Alert type="info" showIcon style={{ marginBottom: 12 }} message={t('View only: model profiles are managed by administrators.')} />}
       {!readOnly && (
         <div style={{ marginBottom: 16 }}>
           <Typography.Text strong>{t('Who can use this model')}</Typography.Text>
@@ -211,6 +210,7 @@ export default function Models() {
   const [drawer, setDrawer] = useState({ open: false });
   const [checks, setChecks] = useState({});
   const [q, setQ] = useState('');
+  const [copying, setCopying] = useState(null);
   const act = useAction();
   const { isAdmin } = useAuth();
 
@@ -262,10 +262,7 @@ export default function Models() {
     { title: '', width: 140, render: (_, m) => (
       <Space size={0}>
         {m.canEdit && <Tooltip title={t('Edit')}><Button type="text" icon={<EditOutlined />} onClick={() => setDrawer({ open: true, model: m })} /></Tooltip>}
-        <Tooltip title={t('Duplicate')}><Button type="text" icon={<CopyOutlined />} onClick={async () => {
-          const name = window.prompt(t('Name of the copy'), `${m.name}-copy`);
-          if (name) { await act(() => api.post(`/models/${m._id}/duplicate`, { name }), t('duplicated')); reload(); }
-        }} /></Tooltip>
+        {isAdmin && <Tooltip title={t('Copy')}><Button type="text" icon={<CopyOutlined />} onClick={() => setCopying(m)} /></Tooltip>}
         {m.canEdit && m.source === 'project' && m.modified && <Popconfirm title={t('Restore the settings of the project file?')} onConfirm={async () => { await act(() => api.post(`/models/${m._id}/reset`), t('restored')); reload(); }}>
           <Tooltip title={t('Restore project file')}><Button type="text" icon={<UndoOutlined />} /></Tooltip></Popconfirm>}
         {m.canEdit && <Popconfirm title={t('Delete {name}?', { name: m.name })} description={t('Results of its evaluations are kept.')} onConfirm={async () => { await act(() => api.del(`/models/${m._id}`), t('deleted')); reload(); }}>
@@ -281,7 +278,7 @@ export default function Models() {
           isAdmin && <Popconfirm key="i" title={t('Import configs/models/*.yaml from eval_project?')} description={t('New files are added; unchanged project profiles are refreshed; your edits are kept.')}
             onConfirm={async () => { await act(() => api.post('/models/import-project'), (r) => t('imported: {created} new, {updated} refreshed, {kept} kept', { created: r.created, updated: r.updated, kept: r.kept })); reload(); }}>
             <Button icon={<ImportOutlined />}>{t('Sync from project')}</Button></Popconfirm>,
-          <Dropdown key="n" menu={{ items: [{ key: 'vllm', label: t('vLLM server') }, { key: 'hf', label: t('Local safetensors (hf)') }, { key: 'dummy', label: t('Dummy (random answers)') }],
+          isAdmin && <Dropdown key="n" menu={{ items: [{ key: 'vllm', label: t('vLLM server') }, { key: 'hf', label: t('Local safetensors (hf)') }, { key: 'dummy', label: t('Dummy (random answers)') }],
             onClick: ({ key }) => setDrawer({ open: true, template: key }) }}>
             <Button type="primary" icon={<PlusOutlined />}>{t('New model')} <DownOutlined /></Button>
           </Dropdown>,
@@ -291,6 +288,8 @@ export default function Models() {
           <Descriptions size="small" column={{ xs: 1, md: 3 }} items={Object.entries(m.config).filter(([k]) => !['name', 'description'].includes(k))
             .map(([k, v]) => ({ key: k, label: k, children: <span className="mono">{typeof v === 'object' ? JSON.stringify(v) : String(v)}</span> }))} />) }} />
       <ModelDrawer {...drawer} onClose={() => setDrawer({ open: false })} onSaved={() => { setDrawer({ open: false }); reload(); }} />
+      <CopyDialog kind="model" item={copying} onClose={() => setCopying(null)}
+        onCopied={async (c) => { await reload(); setDrawer({ open: true, model: { ...c, canEdit: true, mine: true } }); }} />
     </>
   );
 }

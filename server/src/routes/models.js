@@ -84,7 +84,7 @@ router.get('/:id', ah(async (req, res) => {
   res.json({ ...decorated, yaml: dumpYaml(data), tokenizer });
 }));
 
-router.post('/', ah(async (req, res) => {
+router.post('/', requireAdmin, ah(async (req, res) => {
   const cfg = checked(req.body);
   if (await ModelProfile.exists({ name: cfg.name, category: { $ne: 'reference' } })) throw httpError(409, `a model named "${cfg.name}" exists already; choose another name`);
   const doc = await ModelProfile.create({ name: cfg.name, description: cfg.description || '', config: cfg, source: 'dashboard',
@@ -92,7 +92,7 @@ router.post('/', ah(async (req, res) => {
   res.status(201).json(doc);
 }));
 
-router.put('/:id', ah(async (req, res) => {
+router.put('/:id', requireAdmin, ah(async (req, res) => {
   const doc = await editableModel(req.params.id, req.user);
   const cfg = checked(req.body);
   if (cfg.name !== doc.name && await ModelProfile.exists({ name: cfg.name, category: { $ne: 'reference' } })) throw httpError(409, `a model named "${cfg.name}" exists already`);
@@ -116,17 +116,31 @@ router.put('/:id', ah(async (req, res) => {
   res.json({ ...doc.toObject(), evaluationsUpdated });
 }));
 
-router.post('/:id/duplicate', ah(async (req, res) => {
+/**
+ * Copy a profile into a new dashboard profile owned by the caller.
+ * Body (all optional): name (default: the first free "<name>-copy", "<name>-copy-2", …), description, visibility.
+ */
+router.post('/:id/duplicate', requireAdmin, ah(async (req, res) => {
   const doc = (await visibleModel(req.params.id, req.user)).toObject();
-  const name = req.body?.name || `${doc.name}-copy`;
+  const name = String(req.body?.name || '').trim() || await freeName(`${doc.name}-copy`);
   if (await ModelProfile.exists({ name, category: { $ne: 'reference' } })) throw httpError(409, `a model named "${name}" exists already; choose another name`);
-  const cfg = checked({ config: { ...doc.config } }, name);
+  const description = req.body?.description ?? doc.config?.description ?? doc.description ?? '';
+  const cfg = checked({ config: { ...doc.config, description } }, name);
   const copy = await ModelProfile.create({ name, description: cfg.description || '', config: cfg, source: 'dashboard', tags: doc.tags,
     owner: req.user._id, visibility: visibilityOf(req.body, req.user._id) });
   res.status(201).json(copy);
 }));
 
-router.post('/:id/reset', ah(async (req, res) => {
+/** `base`, or `base-2`, `base-3`, … whichever no model profile uses yet. */
+async function freeName(base) {
+  const taken = new Set((await ModelProfile.find({ category: { $ne: 'reference' } }, { name: 1 }).lean()).map((m) => m.name));
+  if (!taken.has(base)) return base;
+  let i = 2;
+  while (taken.has(`${base}-${i}`)) i += 1;
+  return `${base}-${i}`;
+}
+
+router.post('/:id/reset', requireAdmin, ah(async (req, res) => {
   const doc = await editableModel(req.params.id, req.user);
   if (doc.source !== 'project') throw httpError(400, 'only project profiles can be reset');
   const original = await projectConfig(doc);
@@ -137,7 +151,7 @@ router.post('/:id/reset', ah(async (req, res) => {
   res.json(doc);
 }));
 
-router.delete('/:id', ah(async (req, res) => {
+router.delete('/:id', requireAdmin, ah(async (req, res) => {
   const doc = await editableModel(req.params.id, req.user);
   if (await Evaluation.exists({ model: doc._id, status: { $in: ['running', 'pending'] } })) throw httpError(409, 'the model is used by a pending or running evaluation');
   await doc.deleteOne();

@@ -38,7 +38,7 @@ const sha256 = (s) => crypto.createHash('sha256').update(s).digest('hex');
 
 export function publicUser(u) {
   return u && { _id: u._id, username: u.username, displayName: u.displayName || u.username, role: u.role,
-    createdAt: u.createdAt, lastLoginAt: u.lastLoginAt };
+    source: u.source || 'local', email: u.email || '', createdAt: u.createdAt, lastLoginAt: u.lastLoginAt };
 }
 
 export function validateCredentials(username, password) {
@@ -55,11 +55,44 @@ export async function createUser({ username, password, displayName }) {
   const errors = validateCredentials(name, password);
   if (errors.length) throw Object.assign(new Error(errors.join('; ')), { status: 400 });
   if (await User.exists({ username: name })) throw Object.assign(new Error('this username is taken'), { status: 409 });
+  return createAccount({ username: name, displayName, passwordHash: await hashPassword(password), source: 'local' });
+}
+
+/** Store a new account; the very first one is admin and adopts pre-account data. */
+async function createAccount(fields) {
   const first = (await User.estimatedDocumentCount()) === 0;
-  const user = await User.create({ username: name, displayName: String(displayName || '').trim().slice(0, 64),
-    passwordHash: await hashPassword(password), role: first ? 'admin' : 'user' });
+  const user = await User.create({ ...fields, displayName: String(fields.displayName || '').trim().slice(0, 64),
+    role: first ? 'admin' : 'user' });
   if (first) await adoptLegacyData(user);
   return user;
+}
+
+/** A free username from the external service's claims: never an existing account's (no take-over by name). */
+async function freeUsername(...candidates) {
+  const clean = (s) => String(s || '').toLowerCase().replace(/@.*$/, '').replace(/[^a-z0-9_.-]+/g, '-')
+    .replace(/^[^a-z0-9]+/, '').slice(0, 28);
+  let base = candidates.map(clean).find((s) => s.length >= 3) || 'user';
+  if (!USERNAME_RE.test(base)) base = `user-${base}`.slice(0, 28);
+  if (!(await User.exists({ username: base }))) return base;
+  for (let i = 2; ; i += 1) if (!(await User.exists({ username: `${base}-${i}` }))) return `${base}-${i}`;
+}
+
+/**
+ * The account of someone signed in through the external account service: found by (issuer, sub),
+ * created on the first sign-in (role user; admin if it is the very first account). Name and email follow the service.
+ */
+export async function externalUser({ provider, externalId, username, displayName, email }) {
+  if (!provider || !externalId) throw Object.assign(new Error('the account service sent no user id'), { status: 502 });
+  const existing = await User.findOne({ provider, externalId });
+  if (existing) {
+    const patch = {};
+    if (displayName && displayName !== existing.displayName) patch.displayName = String(displayName).slice(0, 64);
+    if (email !== undefined && email !== existing.email) patch.email = String(email || '');
+    if (Object.keys(patch).length) { existing.set(patch); await existing.save(); }
+    return existing;
+  }
+  return createAccount({ username: await freeUsername(username, email, displayName), displayName, email: String(email || ''),
+    source: 'external', provider, externalId: String(externalId) });
 }
 
 /** Data created before accounts existed belongs to the first admin (project profiles stay shared). */

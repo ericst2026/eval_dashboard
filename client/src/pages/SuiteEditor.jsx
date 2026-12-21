@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import {
-  Alert, Button, Card, Col, Form, Input, InputNumber, Row, Select, Space, Statistic, Table, Tag, Tooltip, Typography,
+  Alert, Button, Card, Col, ConfigProvider, Form, Input, InputNumber, Result, Row, Select, Space, Statistic, Table, Tag, Tooltip, Typography,
 } from 'antd';
 import { ArrowDownOutlined, ArrowUpOutlined, CopyOutlined, DeleteOutlined, ExperimentOutlined, SaveOutlined } from '@ant-design/icons';
 import { api } from '../api.js';
 import { CodeBlock, JsonInput, PageTitle, RequestTypes, useAction, useApi } from '../components/common.jsx';
-import CopySuiteModal from '../components/CopySuiteModal.jsx';
+import CopyDialog from '../components/CopyDialog.jsx';
+import { useAuth } from '../auth.jsx';
 import { fmtInt } from '../format.js';
 import { useI18n } from '../i18n.jsx';
 
@@ -17,6 +18,7 @@ export default function SuiteEditor() {
   const { id } = useParams();
   const navigate = useNavigate();
   const act = useAction();
+  const { isAdmin } = useAuth();
   const existing = useApi(id ? `/suites/${id}` : null);
   const options = useApi('/datasets/options');
   const [suite, setSuite] = useState(id ? null : EMPTY);
@@ -57,6 +59,7 @@ export default function SuiteEditor() {
     return [{ label: t('Benchmarks'), options: groups.benchmarks }, { label: t('Subtasks & tags'), options: groups.subtasks }];
   }, [options.data, suite, t]);
 
+  if (!id && !isAdmin) return <Result status="403" title={t('Administrators only')} subTitle={t('Only administrators create suites.')} />;
   if (!suite) return null;
   const update = (patch) => setSuite((s) => ({ ...s, ...patch }));
   const setTask = (i, patch) => update({ tasks: suite.tasks.map((k, j) => (j === i ? { ...k, ...patch } : k)) });
@@ -80,25 +83,24 @@ export default function SuiteEditor() {
 
   const stats = preview?.stats;
   const isProject = existing.data?.source === 'project';
-  const readOnly = Boolean(id && existing.data && !existing.data.canEdit);
+  const readOnly = !isAdmin || Boolean(id && existing.data && !existing.data.canEdit);
   const dirty = Boolean(saved) && JSON.stringify(suite) !== JSON.stringify(saved);
   return (
     <>
-      <PageTitle title={id ? t('Suite {name}', { name: existing.data?.name || '' }) : t('New test suite')} sub={t('Pick datasets, set few-shot counts, per-entry document limits and decoding protocol')}
+      <PageTitle title={id ? t('Suite {name}', { name: existing.data?.name || '' }) : t('New test suite')} sub={readOnly ? t('The datasets and settings an evaluation with this suite runs') : t('Pick datasets, set few-shot counts, per-entry document limits and decoding protocol')}
         extra={[
           id && <Button key="e" icon={<ExperimentOutlined />} onClick={() => navigate(`/evaluations/new?suite=${id}`)}>{t('Evaluate')}</Button>,
-          id && <Button key="c" icon={<CopyOutlined />} onClick={() => setCopying(true)}>{t('Copy')}</Button>,
-          <Button key="s" type="primary" icon={<SaveOutlined />} loading={saving} disabled={readOnly || Boolean(preview?.errors?.length)} onClick={save}>{t('Save')}</Button>,
+          id && isAdmin && <Button key="c" icon={<CopyOutlined />} onClick={() => setCopying(true)}>{t('Copy')}</Button>,
+          !readOnly && <Button key="s" type="primary" icon={<SaveOutlined />} loading={saving} disabled={Boolean(preview?.errors?.length)} onClick={save}>{t('Save')}</Button>,
         ].filter(Boolean)} />
-      {readOnly && <Alert type="warning" showIcon style={{ marginBottom: 12 }}
-        message={existing.data.owner ? t('Only the owner of this suite (or an administrator) can change it.') : t('Shared project suites can only be changed by an administrator.')}
-        description={t('Use Copy to make your own version that you can change.')}
-        action={<Button size="small" icon={<CopyOutlined />} onClick={() => setCopying(true)}>{t('Copy')}</Button>} />}
-      <CopySuiteModal suite={copying ? existing.data : null} edited={dirty ? suite : null} onClose={() => setCopying(false)} />
-      {isProject && <Alert type="info" showIcon style={{ marginBottom: 12 }} message={t('From eval_project {file}', { file: existing.data.projectFile })}
+      {readOnly && <Alert type="info" showIcon style={{ marginBottom: 12 }} message={t('View only: suites are managed by administrators.')} />}
+      <CopyDialog kind="suite" item={copying ? existing.data : null} edited={dirty ? suite : null} onClose={() => setCopying(false)}
+        onCopied={(c) => navigate(`/suites/${c._id}`)} />
+      {isProject && !readOnly && <Alert type="info" showIcon style={{ marginBottom: 12 }} message={t('From eval_project {file}', { file: existing.data.projectFile })}
         description={t('Edits are stored in the dashboard only. Runs use the project file when the suite is unchanged, otherwise a generated YAML.')} />}
       <Row gutter={16}>
         <Col xs={24} xl={16}>
+          <ConfigProvider componentDisabled={readOnly}>
           <Card size="small">
             <Form layout="vertical">
               <Row gutter={12}>
@@ -135,18 +137,19 @@ export default function SuiteEditor() {
                 { title: t('Few-shot'), width: 100, render: (_, k, i) => <InputNumber size="small" min={0} value={k.num_fewshot} placeholder={t('default')} onChange={(v) => setTask(i, { num_fewshot: v ?? undefined })} /> },
                 { title: <Tooltip title={t('documents per leaf task: count or fraction')}>{t('Limit')}</Tooltip>, width: 100, render: (_, k, i) => <InputNumber size="small" min={0} value={k.limit} placeholder={t('all')} onChange={(v) => setTask(i, { limit: v ?? undefined })} /> },
                 { title: t('gen_kwargs (protocol)'), width: 220, render: (_, k, i) => <JsonInput rows={1} value={k.gen_kwargs} placeholder='{"temperature": 0.2}' onChange={(v) => setTask(i, { gen_kwargs: v })} /> },
-                { title: '', width: 110, render: (_, __, i) => <Space size={0}>
+                !readOnly && { title: '', width: 110, render: (_, __, i) => <Space size={0}>
                   <Button size="small" type="text" icon={<ArrowUpOutlined />} disabled={i === 0} onClick={() => move(i, -1)} />
                   <Button size="small" type="text" icon={<ArrowDownOutlined />} disabled={i === suite.tasks.length - 1} onClick={() => move(i, 1)} />
                   <Button size="small" type="text" danger icon={<DeleteOutlined />} onClick={() => update({ tasks: suite.tasks.filter((_, j) => j !== i) })} />
                 </Space> },
-              ]} />
+              ].filter(Boolean)} />
             <Form layout="vertical" style={{ marginTop: 16 }}>
               <Form.Item label={t('Exclude leaf tasks (globs)')} tooltip={t('e.g. *gpqa* : tasks whose data is not local')}>
                 <Select mode="tags" value={suite.exclude} onChange={(v) => update({ exclude: v })} placeholder="*gpqa*" tokenSeparators={[',', ' ']} />
               </Form.Item>
             </Form>
           </Card>
+          </ConfigProvider>
         </Col>
         <Col xs={24} xl={8}>
           <Card size="small" title={t('Size')}>

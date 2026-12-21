@@ -46,6 +46,8 @@
     <a href="#first-run">First evaluation in 5 minutes</a>
     <a href="#accounts">Accounts and sharing</a>
     <a href="#visibility" class="sub">Public and private models</a>
+    <a href="#roles" class="sub">Roles</a>
+    <a href="#users" class="sub">Users page</a>
     <a href="#permissions" class="sub">Who may change what</a>
   </div>
   <div class="group"><div class="group-title">Configure</div>
@@ -244,16 +246,39 @@ npm --prefix server run db:restore -- ../runtime/backups/&lt;folder&gt; --files 
   <h2 id="accounts">Accounts and sharing</h2>
   <div class="split">
     <div>
-      <p>The dashboard needs an account. On the sign-in page use <b>Create account</b>: a username (3-32 lowercase letters, digits,
-        <code>_ . -</code>), an optional display name and a password of at least 8 characters.</p>
+      <p>The dashboard needs an account. There are two ways in:</p>
+      <ul>
+        <li><b>Dashboard account:</b> on the sign-in page use <b>Create account</b>: a username (3-32 lowercase letters, digits,
+          <code>_ . -</code>), an optional display name and a password of at least 8 characters.</li>
+        <li><b>External account</b> (when configured): <b>Sign in with …</b> signs you in through your organization's account service;
+          <b>Create an account with …</b> opens its registration. The dashboard creates its own account for you at the first sign-in, as a
+          regular user. Until the real service is connected, a <b>virtual account service</b> (marked "for testing") stands in for it.</li>
+      </ul>
       <div class="callout warn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3 2 20h20L12 3z"/><path d="M12 10v4M12 17h.01"/></svg>
         <div><div class="title">The first account is the administrator</div>
           <p>It also takes over everything created before accounts existed. Create yours first.</p></div></div>
-      <p>Your name in the top-right corner opens <b>Change password</b> and <b>Sign out</b>. An administrator has a gold
-        <span class="tag orange">admin</span> tag.</p>
+      <p>Your name in the top-right corner opens <b>Change password</b> (dashboard accounts; external ones change it at the service) and
+        <b>Sign out</b>. An administrator has a gold <span class="tag orange">admin</span> tag.</p>
     </div>
     <figure class="shot"><img src="assets/img/signin.png" alt="Sign-in page" loading="lazy"><figcaption>Sign in, or create an account.</figcaption></figure>
   </div>
+  <h3 id="roles">Roles</h3>
+  <div class="table-wrap"><table>
+    <tr><th></th><th>Administrator</th><th>User</th></tr>
+    <tr><td>Create, edit, copy, delete model profiles and test suites</td><td>yes</td><td>no (view only)</td></tr>
+    <tr><td>Datasets: add to the datasets in use, inspect, sync, verify, upload</td><td>yes</td><td>no (view only)</td></tr>
+    <tr><td>System and Settings pages, Import jobs, <b>Users</b> page</td><td>yes</td><td>no</td></tr>
+    <tr><td>Create and run evaluations, view results, compare, analyze</td><td>yes</td><td>yes</td></tr>
+  </table></div>
+  <h3 id="users">Users page</h3>
+  <p><b>Menu: Manage → Users</b> (administrators). Every account with its sign-in type (<i>dashboard account</i> or <i>external</i>), role,
+    evaluations, creation date and last sign-in.</p>
+  <ul>
+    <li><b>Make admin</b> / <b>Revoke admin</b> grants or removes administrator rights, effective at once.</li>
+    <li><b>Delete</b> removes an account: the person is signed out at once, and their evaluations (and any models or suites they own) are
+      transferred to you. An external account can sign in again through the account service, which creates a new regular account.</li>
+    <li>You cannot change your own role or delete yourself, and the last administrator always stays.</li>
+  </ul>
   <h3 id="visibility">Public and private models</h3>
   <div class="table-wrap"><table>
     <tr><th></th><th>Who can evaluate the model</th><th>Who sees its evaluations and results</th></tr>
@@ -264,21 +289,18 @@ npm --prefix server run db:restore -- ../runtime/backups/&lt;folder&gt; --files 
     existing evaluations. A private model and its results are invisible to everyone else <i>everywhere</i>: lists, detail pages, samples,
     logs, exports, leaderboard, comparisons, trends and live updates.</p>
   <figure class="shot"><img src="assets/img/models-access.png" alt="Models page with the Access column" loading="lazy">
-    <figcaption>The Access column: visibility and owner (<i>shared</i> = profile imported from eval_project). Another user's model shows only Duplicate.</figcaption></figure>
+    <figcaption>The Access column: visibility and owner (<i>shared</i> = profile imported from eval_project).</figcaption></figure>
   <div class="callout note"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 8h.01M11 12h1v5h1"/></svg>
-    <div><p>Profiles imported from eval_project are <b>shared</b>: always public and editable only by the administrator. Use <b>Duplicate</b>
-      to make your own copy, which can be private.</p></div></div>
+    <div><p>Profiles imported from eval_project are <b>shared</b>: always public. An administrator can <b>Copy</b> one to make a variant, which can be private.</p></div></div>
   <h3 id="permissions">Who may change what</h3>
   <div class="table-wrap"><table>
     <tr><th>Action</th><th>Owner</th><th>Other users</th><th>Administrator</th></tr>
-    <tr><td>Edit / delete a model</td><td>yes</td><td>no (duplicate instead)</td><td>shared project profiles</td></tr>
+    <tr><td>Create, edit, copy, delete a model or a suite</td><td>–</td><td>no (view only)</td><td>yes</td></tr>
     <tr><td>Start, stop, resume, rename, delete an evaluation</td><td>yes</td><td>no; <b>Run again</b> on a public one makes their own copy</td><td>public evaluations</td></tr>
-    <tr><td>Edit a suite</td><td>yes</td><td>no</td><td>all suites</td></tr>
     <tr><td>Set an evaluation's checkpoint label / step</td><td>yes</td><td>no</td><td>public evaluations</td></tr>
-    <tr><td>Add a candidate dataset to the datasets in use</td><td>–</td><td>yes (every user)</td><td>yes</td></tr>
-    <tr><td>Remove a hand-added dataset from the datasets in use</td><td>–</td><td>no</td><td>yes</td></tr>
+    <tr><td>Datasets: add to / remove from the datasets in use, inspect, sync, verify, upload</td><td>–</td><td>no</td><td>yes</td></tr>
     <tr><td>Run <b>Analyze with AI</b>, read stored analyses</td><td>–</td><td>yes, on evaluations they can see</td><td>yes</td></tr>
-    <tr><td>Datasets sync / verify / upload, Import jobs, runtime warmup, analysis LLM settings</td><td>–</td><td>no</td><td>yes</td></tr>
+    <tr><td>Users, System and Settings pages, Import jobs, runtime warmup, analysis LLM settings</td><td>–</td><td>no</td><td>yes</td></tr>
   </table></div>
   <figure class="shot"><img src="assets/img/evaluations-access.png" alt="Evaluations list with owners" loading="lazy">
     <figcaption>The Evaluations list shows the owner and visibility; private rows have a purple edge. <b>Mine</b> filters to your own.</figcaption></figure>

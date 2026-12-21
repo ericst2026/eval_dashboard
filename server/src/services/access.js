@@ -4,11 +4,12 @@
  * Models
  *   public  (default): every signed-in user can see it, evaluate it and see its evaluations.
  *   private: only its owner can see it, evaluate it and see its evaluations.
- *   Editing / deleting: the owner; shared profiles (no owner, imported from eval_project): admins.
+ *   Creating / editing / copying / deleting: administrators only (a private model only by the admin who owns it).
  * Evaluations copy their model's visibility.
  *   Seeing results: public -> everyone; private -> only the evaluation's owner.
  *   Start / stop / resume / rename / delete: the owner; admins also for public evaluations.
- * Suites are shared: everyone can see and use them; the owner (or an admin) edits them.
+ * Suites are shared: everyone can see and use them; only administrators create, edit, copy or delete them.
+ * Datasets, the System page and the Users page: administrators. Regular users run and view evaluations.
  */
 import { Evaluation, ModelProfile, User } from '../models/index.js';
 
@@ -21,7 +22,7 @@ export function modelFilter(user) {
   return { $and: [{ category: { $ne: 'reference' } }, { $or: [{ visibility: { $ne: 'private' } }, { owner: user._id }] }] };
 }
 export const canSeeModel = (m, user) => Boolean(m) && (m.visibility !== 'private' || same(m.owner, user?._id));
-export const canEditModel = (m, user) => Boolean(m) && (m.owner ? same(m.owner, user?._id) : isAdmin(user));
+export const canEditModel = (m, user) => isAdmin(user) && canSeeModel(m, user);
 
 /* ----------------------------------------------------------- evaluations */
 /** Evaluations the user may see, without published reference scores (origin 'reference'). */
@@ -33,7 +34,7 @@ export const canManageEvaluation = (ev, user) => Boolean(ev)
   && (same(ev.owner, user?._id) || (isAdmin(user) && ev.visibility !== 'private'));
 
 /* ---------------------------------------------------------------- suites */
-export const canEditSuite = (s, user) => Boolean(s) && (s.owner ? same(s.owner, user?._id) || isAdmin(user) : isAdmin(user));
+export const canEditSuite = (s, user) => Boolean(s) && isAdmin(user);
 
 /* --------------------------------------------------------------- helpers */
 const notFound = (what) => Object.assign(new Error(`${what} not found`), { status: 404 });
@@ -63,7 +64,7 @@ export async function visibleModel(id, user) {
 export async function editableModel(id, user) {
   const m = await visibleModel(id, user);
   if (!canEditModel(m, user)) {
-    throw forbidden(m.owner ? 'only the owner of this model can change it' : 'shared project models can only be changed by an administrator');
+    throw forbidden('only an administrator can do this');
   }
   return m;
 }

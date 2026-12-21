@@ -11,10 +11,12 @@ import evaluationRoutes from './routes/evaluations.js';
 import modelRoutes from './routes/models.js';
 import referenceRoutes from './routes/references.js';
 import suiteRoutes from './routes/suites.js';
+import userRoutes from './routes/users.js';
 import { errorHandler } from './routes/util.js';
 import { attachUser, requireAdmin, requireUser } from './services/auth.js';
 import { activeCount } from './services/runner.js';
 import { lastWarmup, warmupRuntime } from './services/runtime.js';
+import { mockIdpRouter } from './services/mockIdp.js';
 
 let pythonInfo = null;
 function checkPython() {
@@ -37,7 +39,7 @@ export function createApp() {
   app.use('/api', attachUser);
   app.use('/api/auth', authRoutes);
   app.use('/api', requireUser); // everything below needs a signed-in user
-  app.get('/api/system', async (_req, res) => {
+  app.get('/api/system', requireAdmin, async (_req, res) => {
     pythonInfo = pythonInfo || await checkPython();
     res.json({
       node: process.version,
@@ -67,7 +69,10 @@ export function createApp() {
   app.use('/api/evaluations', evaluationRoutes);
   app.use('/api/analysis', analysisRoutes);
   app.use('/api/references', referenceRoutes);
+  app.use('/api/users', requireAdmin, userRoutes);
   app.use('/api', (_req, res) => res.status(404).json({ error: 'not found' }));
+  // virtual account service for testing external sign-in (OIDC_MOCK=true; services/mockIdp.js)
+  if (config.oidc.mock) app.use('/mock-idp', mockIdpRouter());
 
   // Documentation site (docs/site), also readable straight from the file system
   // benchmark papers (docs/papers: PDFs + index.html, scripts/download-benchmark-papers.py); the index links

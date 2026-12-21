@@ -89,10 +89,37 @@ bar or the *English / 日本語* switch on the sign-in page.
 
 ## Accounts and sharing
 
-The dashboard needs an account. On the sign-in page, use **Create account** (username, optional display
-name, password of at least 8 characters). The **first account ever created is the administrator** and
-takes over everything that existed before accounts were introduced. Your name in the top-right corner
-opens **Change password** and **Sign out**.
+The dashboard needs an account. There are two ways in:
+
+* **Dashboard account:** on the sign-in page, use **Create account** (username, optional display name,
+  password of at least 8 characters).
+* **External account** (when configured): **Sign in with …** signs you in through your organization's
+  account service; **Create an account with …** opens that service's registration. The dashboard creates
+  its own account for you at the first sign-in, as a regular user. Passwords of external accounts are
+  managed by the service, not here. Until the real service is connected, a **virtual account service**
+  (marked "for testing") stands in for it.
+
+The **first account ever created is the administrator** and takes over everything that existed before
+accounts were introduced. Your name in the top-right corner opens **Change password** (dashboard
+accounts) and **Sign out**.
+
+**Roles.**
+
+| | Administrator | User |
+|---|---|---|
+| Create, edit, copy, delete model profiles and test suites | yes | no (view only) |
+| Datasets: add to the datasets in use, inspect, sync, verify, upload | yes | no (view only) |
+| System and Settings pages, Import jobs, **Users** page | yes | no |
+| Create and run evaluations, view results, compare, analyze | yes | yes |
+
+**Users page** (Manage → Users, administrators): every account with its sign-in type (dashboard or
+external), role, evaluations, creation date and last sign-in.
+
+* **Make admin** / **Revoke admin** grants or removes administrator rights. It takes effect at once.
+* **Delete** removes an account. The person is signed out at once, and their evaluations (and any models
+  or suites they own) are transferred to you. An external account can sign in again later through the
+  account service, which creates a new regular account.
+* You cannot change your own role or delete yourself, and the last administrator always stays.
 
 **Public and private models.** Every model profile is either:
 
@@ -104,17 +131,11 @@ opens **Change password** and **Sign out**.
 Set it in the model drawer under **Who can use this model**. Changing it later also changes the
 visibility of the model's existing evaluations. Private things are invisible to others everywhere:
 lists, detail pages, samples, logs, exports, the leaderboard, comparisons, trends and live updates.
-Profiles imported from eval_project are **shared**: always public, editable only by the administrator
-(duplicate one to make your own, possibly private, copy).
+Profiles imported from eval_project are **shared**: always public. An administrator can **Copy** one to
+make a variant, which can be private.
 
-**Who may change what.**
-
-| | Owner | Other users | Administrator |
-|---|---|---|---|
-| Edit / delete a model | yes | no | shared project profiles |
-| Start, stop, resume, rename, delete an evaluation | yes | no (they can *Run again* a public one as their own) | public evaluations |
-| Edit a suite | yes | no | all suites |
-| Datasets sync / verify / upload, Import jobs, runtime warmup | – | no | yes |
+**Evaluations.** Their owner starts, stops, resumes, renames and deletes them; administrators can do the
+same with public evaluations. Other users can *Run again* a public evaluation as their own.
 
 ## 2. Concepts
 
