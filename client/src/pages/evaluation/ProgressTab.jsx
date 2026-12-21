@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Alert, Card, Col, Empty, Progress, Radio, Row, Space, Statistic, Steps, Tag, Tooltip, Typography } from 'antd';
 import { LoadingOutlined } from '@ant-design/icons';
 import { FitTable, RequestTypes, TaskStatus } from '../../components/common.jsx';
+import { RunSlotsButton } from '../../components/RunSlots.jsx';
 import { elapsed, fmtClock, fmtDuration, fmtInt } from '../../format.js';
 import { tk, useI18n } from '../../i18n.jsx';
 
@@ -105,7 +106,8 @@ export default function ProgressTab({ ev }) {
         ]} />
       </Card>
       {ev.status === 'error' && ev.error && <Alert type="error" showIcon message={t('The evaluation stopped')} description={<span className="mono">{ev.error}</span>} />}
-      {ev.queued && <Alert type="info" showIcon message={t('Queued')} description={t('Another evaluation is using the run slot (MAX_CONCURRENT_RUNS). This one starts automatically.')} />}
+      {ev.queued && <Alert type="info" showIcon message={t('Queued')} description={t('Another evaluation is using the run slot (MAX_CONCURRENT_RUNS). This one starts automatically.')}
+        action={<RunSlotsButton size="small" />} />}
       <Row gutter={[16, 16]}>
         {stat(t('Datasets finished'), p.nTasks ? `${p.nDone || 0} / ${p.nTasks}` : '–')}
         {stat(t('Failed'), p.nFailed || 0)}

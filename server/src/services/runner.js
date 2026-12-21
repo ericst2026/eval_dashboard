@@ -7,7 +7,7 @@ import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import path from 'node:path';
 import { config } from '../config.js';
-import { Evaluation, ModelProfile, Suite } from '../models/index.js';
+import { EntryResult, Evaluation, ModelProfile, Sample, Suite, TaskResult } from '../models/index.js';
 import { emitEvaluation, toRoom } from '../socket.js';
 import { cleanModelConfig, cleanSuite, validateModelConfig, validateSuite } from './evalkitSchema.js';
 import {
@@ -38,7 +38,7 @@ function publicView(ev) {
     _id: o._id, name: o.name, status: o.status, queued: o.queued, modelName: o.modelName, suiteName: o.suiteName,
     jobId: o.jobId, progress: o.progress, error: o.error, startedAt: o.startedAt, finishedAt: o.finishedAt,
     createdAt: o.createdAt, summary: o.summary, exitCode: o.exitCode, origin: o.origin, watch: o.watch,
-    owner: o.owner, visibility: o.visibility || 'public',
+    owner: o.owner, visibility: o.visibility || 'public', cancelRequested: Boolean(o.cancelRequested),
   };
 }
 
@@ -111,7 +111,7 @@ export function buildArgs(ev, files, resumeJobId) {
 async function appendLog(state, text) {
   state.ring.push(text);
   if (state.ring.length > LOG_RING) state.ring.splice(0, state.ring.length - LOG_RING);
-  state.log.write(`${text}\n`);
+  if (!state.log.writableEnded) state.log.write(`${text}\n`); // a force-stopped run's log is closed already
   state.pendingLines.push(text);
   if (!state.logTimer) {
     state.logTimer = setTimeout(() => {
@@ -125,6 +125,7 @@ async function appendLog(state, text) {
 function scheduleSave(state, immediate = false) {
   const save = async () => {
     state.saveTimer = null;
+    if (state.released) return; // force-stopped: the evaluation is no longer "running"
     try {
       await Evaluation.updateOne({ _id: state.id }, { $set: { progress: state.progress, jobId: state.jobId, jobDir: state.jobDir } });
       emitEvaluation(state.id, 'evaluation:update', { _id: state.id, status: 'running', progress: state.progress, jobId: state.jobId,
@@ -204,7 +205,7 @@ function applyCounters(state, e) {
 /** Import finished tasks one after another (never two imports of the same evaluation at once). */
 function queueImport(state, task) {
   state.importChain = state.importChain.then(async () => {
-    if (!state.jobDir) return;
+    if (!state.jobDir || state.released) return;
     try {
       // Never read job.json while main.py runs: evalkit replaces it atomically (os.replace), and on
       // Windows a replace fails while another process has the file open. The plan event gives the same data.
@@ -297,6 +298,8 @@ function handleEvent(state, e) {
 }
 
 function handleLine(state, line, cr) {
+  if (state.released) return; // force-stopped: ignore whatever the dying process still prints
+  state.lastOutputAt = new Date();
   const event = parseProgressLine(line);
   if (event) {
     appendLog(state, line);
@@ -340,11 +343,27 @@ function handleLine(state, line, cr) {
 
 async function finish(state, code, signal) {
   state.exited = true; // main.py is gone: job.json is safe to read again (liveJobs.js)
+  if (state.released) return; // force-stopped: the run slot was freed and the evaluation saved already
+  try {
+    await finishRun(state, code, signal);
+  } finally {
+    // whatever happened above, the run slot is free again and the queue moves on
+    if (!state.released) {
+      state.released = true;
+      active.delete(state.id);
+      if (!state.log.writableEnded) state.log.end();
+    }
+    pump().catch((e) => console.error('queue', e));
+  }
+}
+
+async function finishRun(state, code, signal) {
   clearTimeout(state.saveTimer);
   clearTimeout(state.logTimer);
   if (state.pendingLines.length) toRoom(`eval:${state.id}`, 'evaluation:log', { id: state.id, lines: state.pendingLines });
   await state.importChain;
   const ev = await Evaluation.findById(state.id);
+  if (!ev || state.released) return; // deleted, or force-stopped while the imports ran
   let status;
   let error = null;
   if (ev.cancelRequested) {
@@ -368,16 +387,17 @@ async function finish(state, code, signal) {
   } catch (err) {
     appendLog(state, `[dashboard] final import failed: ${err.message}`);
   }
+  if (state.released) return; // force-stopped during the final import
   ev.set({ status, error, exitCode: code, finishedAt: new Date(), pid: null, progress: state.progress,
     cancelRequested: false, jobId: state.jobId || ev.jobId, jobDir: state.jobDir || ev.jobDir });
   ev.markModified('progress');
   await ev.save();
   appendLog(state, `[dashboard] ${status}${error ? `: ${error}` : ''} (exit code ${code})`);
   state.log.end();
+  state.released = true;
   active.delete(state.id);
   emitUpdate(ev);
   if (status === 'completed') notifyCheckpointChanges(ev._id);
-  pump().catch((e) => console.error('queue', e));
 }
 
 /** Tell the users who can see a finished evaluation what changed since the model's previous checkpoint. */
@@ -400,6 +420,7 @@ async function launch(ev, { resume = false } = {}) {
     ? { ...(ev.progress.toObject?.() ?? ev.progress), phase: 'starting', current: null, jobStatus: null }
     : { phase: 'starting', jobStatus: null, nTasks: 0, nDone: 0, nFailed: 0, current: null, remaining: [], tasks: [], lastEventAt: new Date() };
   const state = {
+    startedAt: new Date(), lastOutputAt: null, released: false,
     id, log, ring: [], pendingLines: [], logTimer: null, saveTimer: null, progress, jobId: resume ? ev.jobId : null,
     jobDir: resume ? ev.jobDir : null, importChain: Promise.resolve(), lastBarEmit: 0, lastBarLog: 0,
     lastError: null, lastTraceback: null, modelName: files.modelCfg.name, suiteName: files.suiteData.name,
@@ -511,7 +532,9 @@ export async function cancelEvaluation(id) {
   const state = active.get(String(id));
   if (state) {
     ev.cancelRequested = true;
+    state.cancelRequested = true;
     await ev.save();
+    emitUpdate(ev);
     appendLog(state, '[dashboard] cancel requested: stopping main.py');
     await killTree(state.child.pid);
     return ev;
@@ -525,6 +548,80 @@ export async function cancelEvaluation(id) {
   }
   await ev.save();
   emitUpdate(ev);
+  return ev;
+}
+
+/**
+ * Force stop: kill main.py and its child processes and free the run slot at once, without waiting for
+ * the process to report back (a run whose process hangs, or whose end is never noticed, would keep
+ * the slot forever). The evaluation becomes `error`; tasks finished so far can be read with
+ * "Read the job folder again" or continued with Resume. Also stops a run followed through job.json.
+ */
+export async function forceStopEvaluation(id, { reason = 'force-stopped by the user' } = {}) {
+  const key = String(id);
+  const state = active.get(key);
+  const ev = await Evaluation.findById(id);
+  if (!state && !ev) throw Object.assign(new Error('evaluation not found'), { status: 404 });
+  if (!state && ev.status !== 'running') {
+    throw Object.assign(new Error('this evaluation is not running'), { status: 409 });
+  }
+  const pid = state?.child?.pid ?? ev?.pid;
+  if (state) {
+    appendLog(state, `[dashboard] force stop: killing main.py${pid ? ` (pid ${pid})` : ''} and freeing its run slot`);
+    // released first: a 'close' arriving during the kill must not run finish() over this
+    state.released = true;
+    active.delete(key);
+    clearTimeout(state.saveTimer);
+    clearTimeout(state.logTimer);
+    if (state.pendingLines.length) toRoom(`eval:${key}`, 'evaluation:log', { id: key, lines: state.pendingLines });
+  }
+  if (pid && (state || pidAlive(pid))) await killTree(pid);
+  if (state) {
+    // our ends of its output pipes: a grandchild that survived the kill could hold them open
+    for (const s of [state.child?.stdout, state.child?.stderr]) { try { s?.destroy(); } catch { /* closed */ } }
+    if (!state.log.writableEnded) state.log.end();
+  }
+  if (ev) {
+    const progress = state ? state.progress : (ev.progress?.toObject?.() ?? ev.progress ?? {});
+    progress.phase = null;
+    progress.current = null;
+    for (const t of progress.tasks || []) if (t.status === 'running' || t.status === 'awaiting_sandbox') t.status = 'failed';
+    ev.set({ status: 'error', error: reason, queued: false, watch: false, cancelRequested: false, pid: null,
+      finishedAt: new Date(), progress, jobId: state?.jobId || ev.jobId, jobDir: state?.jobDir || ev.jobDir });
+    ev.markModified('progress');
+    await ev.save();
+    emitUpdate(ev);
+  }
+  pump().catch((e) => console.error('queue', e));
+  return ev;
+}
+
+/** What holds the run slots now (MAX_CONCURRENT_RUNS): one entry per run this server started. */
+export function runSlots() {
+  return [...active.values()].map((s) => ({
+    id: s.id, pid: s.child?.pid ?? null, processAlive: pidAlive(s.child?.pid), exited: Boolean(s.exited),
+    startedAt: s.startedAt, lastOutputAt: s.lastOutputAt, lastEventAt: s.progress?.lastEventAt ?? null,
+    phase: s.progress?.phase ?? null, currentTask: s.progress?.current?.task ?? null,
+    nDone: s.progress?.nDone ?? 0, nTasks: s.progress?.nTasks ?? 0, cancelRequested: Boolean(s.cancelRequested),
+  }));
+}
+
+/**
+ * Prepare a finished evaluation to run again from the start, in place: its results so far are deleted
+ * and the next start creates a new evalkit job (the old job folder stays on disk).
+ */
+export async function resetForRerun(ev) {
+  await Promise.all([TaskResult.deleteMany({ evaluation: ev._id }), EntryResult.deleteMany({ evaluation: ev._id }),
+    Sample.deleteMany({ evaluation: ev._id })]);
+  const options = { ...(ev.options || {}) };
+  delete options.resumeRequested;
+  ev.set({ status: 'pending', queued: false, error: null, exitCode: null, startedAt: null, finishedAt: null, pid: null,
+    cancelRequested: false, watch: false, jobId: null, jobDir: null, summary: null, excludedEntries: [], options,
+    progress: { phase: null, jobStatus: null, nTasks: 0, nDone: 0, nFailed: 0, current: null, remaining: [], tasks: [] } });
+  ev.markModified('options');
+  ev.markModified('progress');
+  await ev.save();
+  emitEvaluation(ev._id, 'evaluation:results', { _id: ev._id, summary: null });
   return ev;
 }
 
@@ -600,4 +697,4 @@ export function shutdownRunner() {
   clearInterval(watchTimer);
 }
 
-export const _internal = { handleLine, handleEvent, active, FINISHED };
+export const _internal = { handleLine, handleEvent, finish, active, FINISHED };

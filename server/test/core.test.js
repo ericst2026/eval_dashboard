@@ -323,3 +323,46 @@ test('external sign-in: ID token signature, claims and redirect checks', async (
   assert.equal(safeNext('/evaluations?x=1'), '/evaluations?x=1');
   for (const bad of ['//evil.example', '/\\evil', 'https://evil.example', '/api/auth/logout', undefined]) assert.equal(safeNext(bad), '/');
 });
+
+test('force stop kills the run, frees its slot at once, and the late process end changes nothing', async () => {
+  const { spawn } = await import('node:child_process');
+  const fs = await import('node:fs');
+  const os = await import('node:os');
+  const path = await import('node:path');
+  const { default: Evaluation } = await import('../src/models/Evaluation.js');
+  const runner = await import('../src/services/runner.js');
+  const { _internal: { active, finish } } = runner;
+  const saved = [];
+  const doc = { _id: 'f1', status: 'running', progress: { tasks: [{ name: 't1', status: 'running' }, { name: 't0', status: 'done' }] },
+    set(o) { Object.assign(this, o); }, markModified() {}, async save() { saved.push({ status: this.status, error: this.error }); } };
+  const originals = { findById: Evaluation.findById, findOne: Evaluation.findOne };
+  Evaluation.findById = async () => doc;
+  Evaluation.findOne = () => ({ sort: async () => null }); // the queue (pump) is empty
+  const child = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { stdio: ['ignore', 'pipe', 'pipe'] });
+  const exited = new Promise((r) => child.on('exit', r));
+  const logFile = path.join(os.tmpdir(), `evd-force-${process.pid}.log`);
+  const state = { id: 'f1', child, log: fs.createWriteStream(logFile), ring: [], pendingLines: [], progress: doc.progress,
+    importChain: Promise.resolve(), saveTimer: null, logTimer: null, released: false, jobId: 'j1', jobDir: null };
+  active.set('f1', state);
+  try {
+    assert.equal(runner.activeCount(), 1);
+    assert.equal(runner.runSlots()[0].processAlive, true);
+    await runner.forceStopEvaluation('f1', { reason: 'force-stopped by tester' });
+    assert.equal(runner.activeCount(), 0, 'the slot is free right away');
+    assert.deepEqual(saved.at(-1), { status: 'error', error: 'force-stopped by tester' });
+    assert.equal(doc.progress.tasks[0].status, 'failed');
+    assert.equal(doc.progress.tasks[1].status, 'done');
+    await Promise.race([exited, new Promise((_, no) => setTimeout(() => no(new Error('the process was not killed')), 15000))]);
+    const nSaves = saved.length;
+    await finish(state, 1, null); // the process's own end arrives later: must not overwrite or re-free anything
+    assert.equal(saved.length, nSaves);
+    assert.equal(runner.activeCount(), 0);
+    await assert.rejects(runner.forceStopEvaluation('f1'), /not running/); // status is error now
+  } finally {
+    Object.assign(Evaluation, originals);
+    active.delete('f1');
+    try { child.kill(); } catch { /* gone */ }
+    await new Promise((r) => (state.log.writableFinished ? r() : state.log.on('finish', r)));
+    fs.rmSync(logFile, { force: true });
+  }
+});

@@ -321,7 +321,9 @@ Every source file with its responsibility. Start with `server/src/app.js` (what 
 | `pages/Datasets.jsx` | Datasets: In use / Candidates, filters, *Add datasets* dialog, inspect drawer, admin sync / verify / upload / remove. |
 | `pages/Suites.jsx` · `SuiteEditor.jsx` | Suite list · create / edit a suite with YAML preview (read-only when `canEdit` is false). Both copy through `components/CopySuiteModal.jsx` (free-name suggestion, name check, unsaved-contents choice). |
 | `pages/NewEvaluation.jsx` | Create an evaluation: model, suite, documents, options, checkpoint. |
-| `pages/Evaluations.jsx` | Evaluation list (live) and `EvalActions` (start, resume, cancel, rerun, delete). |
+| `pages/Evaluations.jsx` | Evaluation list (live) and `EvalActions` (start, stop, force stop, resume, run again, copy). |
+| `components/RunSlots.jsx` | Run slots panel (`useSlots`, `RunSlots`, `RunSlotsButton`): slot holders and queue from `GET /evaluations/slots`, with stop / force stop / force delete / unqueue. Used on Evaluations, the Progress tab (queued) and System. |
+| `components/CopyEvaluationDialog.jsx` | Copy dialog for an evaluation (name, model, checkpoint, notes, start). |
 | `pages/EvaluationDetail.jsx` | One evaluation: header (rename, `CheckpointTag`, notes, watch, reimport, delete) and the tabs. |
 | `pages/evaluation/ProgressTab.jsx` · `ResultsTab.jsx` · `SamplesTab.jsx` · `BreakdownTab.jsx` · `PerformanceTab.jsx` · `LogTab.jsx` | Live task progress · scores with intervals · per-document samples · per-category breakdown and distributions · latency / tokens / duration · run log (tail + live lines). |
 | `pages/ImportJobs.jsx` | Admin: list and import evalkit job folders. |
@@ -506,12 +508,35 @@ POST /evaluations (start=true) or /:id/start
                  └─ pump()  start the next queued evaluation
 ```
 
+**Run slots.** The `active` map (evaluation id → run state) *is* the set of run slots; `pump()`
+starts queued evaluations (`status: pending, queued: true`, by `queuedAt`) while
+`active.size < maxConcurrentRuns`. A state is **released** exactly once (`state.released = true`,
+`active.delete(id)`, log closed): normally at the end of `finish()` (in a `finally`, followed by
+`pump()`), or earlier by a force stop. Once released, everything that could still arrive from the
+old process (`handleLine`, `scheduleSave`, `queueImport`, the late `finish()`) is a no-op, so a
+force-stopped run cannot overwrite its own *error* or another run's state. `runSlots()` returns the
+slot list for `GET /api/evaluations/slots` (pid, process alive / exited, started, last output, phase,
+progress, `cancelRequested`).
+
 * **Cancel** (`cancelEvaluation`). For a running evaluation, it sets `cancelRequested` and kills
   the process tree (`taskkill /T /F` on Windows), and `finish()` marks it *error: cancelled by the
   user*. For a queued one, it clears `queued`.
+* **Force stop** (`forceStopEvaluation`). Releases the slot first, then kills the process tree,
+  destroys the child's pipes, marks running tasks *failed* and saves *error: force-stopped by
+  &lt;user&gt;* (`pid: null`), emits and calls `pump()`. It works without a run state too (an evaluation
+  still marked *running* whose process is gone): it kills the stored pid if it is alive.
+  `DELETE /:id?force=1` uses it before deleting a running evaluation.
 * **Resume.** Starts `main.py run --resume <jobId>` on the existing job. evalkit skips finished
   tasks (`task_skip`) and reuses cached requests. `attempts` is incremented.
-* **Run again.** Creates a new evaluation with the same model, suite and options.
+* **Run again** (`POST /:id/rerun`, *error* only). The same evaluation: validates
+  (`prepareConfigs` dry run), then `resetForRerun(ev)` deletes its TaskResult / EntryResult / Sample
+  documents and clears job, summary, progress, exclusions and `resumeRequested`, and
+  `startEvaluation` starts a new evalkit job (the old job folder stays on disk). A *completed*
+  evaluation answers 409: copy it instead.
+* **Copy** (`POST /:id/duplicate`). A new evaluation owned by the caller (any user who can see the
+  original): same suite and options (without subset / resume flags), optional other `model`, `name`
+  (default "&lt;name&gt; (copy)"), `notes`, `checkpoint` (copied only when the model is unchanged),
+  `start` (default true). Reference evaluations cannot be copied.
 * **Recovery** (`recover()`, at startup). For each evaluation still marked *running* (from a
   server that stopped), it reads the job's `job.json`:
   * the job is still running and the pid is alive → it is followed (`watch`);
@@ -1800,6 +1825,10 @@ POST   /api/suites/preview | /import-project | /:id/duplicate | /:id/reset
 GET    /api/evaluations       POST /api/evaluations {model, suite, name, options, notes, checkpoint: {label, step}, start}
 GET|PATCH|DELETE /api/evaluations/:id                 PATCH {name?, notes?, checkpoint?, options? (pending only)}
 POST   /api/evaluations/:id/start | /resume | /cancel | /rerun | /reimport | /watch {watch}
+POST   /api/evaluations/:id/force-stop             kill + free the slot at once (manage rights)
+POST   /api/evaluations/:id/duplicate {name?, model?, checkpoint?, notes?, start?}   copy; 201 with the new evaluation
+DELETE /api/evaluations/:id?force=1                 running: force stop, then delete (without force: 409)
+GET    /api/evaluations/slots                       {max, used, runs: [...], queue: [...]}; others' private ones as {hidden: true}
 POST   /api/evaluations/:id/exclude {entries, reason?} | /restore {entries}   remove wrong benchmark results (Evaluation.excludedEntries; importer skips them) / bring them back from the job folder
 GET    /api/evaluations/:id/log | /yaml | /results | /tasks/:task | /samples | /samples/:task/:docId/full
 GET    /api/evaluations/:id/export?format=csv|json

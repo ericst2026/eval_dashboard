@@ -2,15 +2,18 @@ import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import { Router } from 'express';
 import { EntryResult, Evaluation, ModelProfile, Sample, Suite, TaskResult } from '../models/index.js';
+import { config } from '../config.js';
 import {
-  canManageEvaluation, canSeeModel, evaluationFilter, managedEvaluation, ownerNames, visibleEvaluation,
+  canManageEvaluation, canSeeEvaluation, canSeeModel, evaluationFilter, managedEvaluation, ownerNames, visibleEvaluation,
 } from '../services/access.js';
 import { describeSubset } from '../services/analysis.js';
 import { requireAdmin } from '../services/auth.js';
 import {
   excludeEntries, importJobFolder, importJobResults, listJobFolders, readFullSample, restoreEntries,
 } from '../services/importer.js';
-import { cancelEvaluation, isActive, logRing, prepareConfigs, startEvaluation } from '../services/runner.js';
+import {
+  cancelEvaluation, forceStopEvaluation, isActive, logRing, prepareConfigs, resetForRerun, runSlots, startEvaluation,
+} from '../services/runner.js';
 import { emitEvaluation, evaluationAccessChanged } from '../socket.js';
 import { ah, escapeRegex, httpError, listParam } from './util.js';
 
@@ -95,6 +98,35 @@ router.post('/', ah(async (req, res) => {
   res.status(201).json(ev);
 }));
 
+/**
+ * The run slots (MAX_CONCURRENT_RUNS): which runs hold them and what waits in the queue. Evaluations
+ * the user may not see are listed without name or id (their slot is still taken).
+ */
+router.get('/slots', ah(async (req, res) => {
+  const runs = runSlots();
+  const fields = { name: 1, modelName: 1, suiteName: 1, owner: 1, visibility: 1, status: 1, queuedAt: 1, startedAt: 1, cancelRequested: 1 };
+  const [running, queued] = await Promise.all([
+    Evaluation.find({ _id: { $in: runs.map((r) => r.id) } }, fields).lean(),
+    Evaluation.find({ status: 'pending', queued: true }, fields).sort({ queuedAt: 1 }).lean(),
+  ]);
+  const byId = new Map(running.map((e) => [String(e._id), e]));
+  const names = await ownerNames([...running, ...queued].map((e) => e.owner));
+  const describe = (e) => (canSeeEvaluation(e, req.user)
+    ? { _id: e._id, name: e.name, modelName: e.modelName, suiteName: e.suiteName, ownerName: e.owner ? names.get(String(e.owner)) || null : null,
+      mine: Boolean(e.owner) && String(e.owner) === String(req.user._id), canManage: canManageEvaluation(e, req.user) }
+    : { hidden: true, ownerName: e.owner ? names.get(String(e.owner)) || null : null });
+  res.json({
+    max: config.maxConcurrentRuns,
+    used: runs.length,
+    runs: runs.map((r) => {
+      const e = byId.get(r.id);
+      const { id, pid, ...run } = r;
+      return { ...run, ...(e ? describe(e) : { hidden: true, missing: true }), ...(e && canSeeEvaluation(e, req.user) ? { pid } : {}) };
+    }),
+    queue: queued.map((e, i) => ({ position: i + 1, queuedAt: e.queuedAt, ...describe(e) })),
+  });
+}));
+
 router.get('/jobs', requireAdmin, ah(async (_req, res) => res.json(await listJobFolders())));
 
 // Imported jobs belong to the admin who imports them; they are private only when their model
@@ -164,20 +196,66 @@ router.post('/:id/cancel', ah(async (req, res) => {
   await managedEvaluation(req.params.id, req.user);
   res.json(await cancelEvaluation(req.params.id));
 }));
+/** Kill the run and free its slot at once, also when the process does not react to Stop. */
+router.post('/:id/force-stop', ah(async (req, res) => {
+  await managedEvaluation(req.params.id, req.user);
+  res.json(await forceStopEvaluation(req.params.id, { reason: `force-stopped by ${req.user.username}` }));
+}));
 
-/** New evaluation with the same model, suite and options (the model/suite as they are now). */
+/**
+ * Run a failed (or stopped) evaluation again from the start, as the same evaluation: its results so far
+ * are replaced, the model and suite are used as they are now, and a new evalkit job is created (the old
+ * job folder is kept). To continue the old job instead, use Resume; to keep the old results, Copy.
+ */
 router.post('/:id/rerun', ah(async (req, res) => {
+  const ev = await startable(req);
+  if (ev.status !== 'error') throw httpError(409, ev.status === 'completed' ? 'a completed evaluation is not run again; copy it instead' : 'only a failed or stopped evaluation can be run again');
+  if (isActive(ev._id)) throw httpError(409, 'the evaluation is still running');
+  if (!ev.model || !ev.suite) throw httpError(409, 'this evaluation has no model or suite in the dashboard (imported); copy it instead');
+  try {
+    await prepareConfigs(ev, { dryRun: true }); // before anything is deleted: the model and suite must still be valid
+  } catch (err) {
+    throw httpError(400, err.message);
+  }
+  await resetForRerun(ev);
+  res.json(await startEvaluation(ev._id));
+}));
+
+/**
+ * A new evaluation with the same suite and options (model, suite as they are now): owned by the user,
+ * with an optional other model, name, notes and checkpoint; started at once unless start=false.
+ */
+router.post('/:id/duplicate', ah(async (req, res) => {
   const ev = (await visibleEvaluation(req.params.id, req.user)).toObject();
-  const model = ev.model ? await usableModel(ev.model, req.user) : await usableModel(ev.modelName, req.user, true);
+  if (ev.origin === 'reference') throw httpError(400, 'published reference scores cannot be copied');
+  const body = req.body || {};
+  let model;
+  if (body.model) model = await usableModel(body.model, req.user);
+  else {
+    model = await (ev.model ? usableModel(ev.model, req.user) : usableModel(ev.modelName, req.user, true))
+      .catch(() => { throw httpError(409, 'the model of this evaluation is not available (deleted, or private); choose another model'); });
+  }
   const suite = ev.suite ? await Suite.findById(ev.suite).lean() : await Suite.findOne({ name: ev.suiteName, category: { $ne: 'reference' } }).lean();
-  if (!model || !suite) throw httpError(409, 'the model or suite of this evaluation does not exist in the dashboard');
+  if (!suite) throw httpError(409, 'the suite of this evaluation does not exist in the dashboard');
   const options = { ...(ev.options || {}) };
   delete options.subset; delete options.settings; delete options.resumeRequested;
-  if (req.body?.options) Object.assign(options, req.body.options);
-  const copy = await Evaluation.create({ name: `${ev.name} (again)`, model: model._id, suite: suite._id, modelName: model.name,
-    suiteName: suite.name, options: cleanOptions(options), status: 'pending', notes: ev.notes,
-    owner: req.user._id, visibility: model.visibility || 'public' });
-  res.status(201).json(req.body?.start === false ? copy : await startEvaluation(copy._id));
+  const sameModel = String(model._id) === String(ev.model);
+  let copy = await Evaluation.create({
+    name: String(body.name || '').trim().slice(0, 200) || `${ev.name} (copy)`, model: model._id, suite: suite._id,
+    modelName: model.name, suiteName: suite.name, options: cleanOptions(options), status: 'pending',
+    notes: body.notes !== undefined ? String(body.notes) : ev.notes || '',
+    checkpoint: body.checkpoint !== undefined ? cleanCheckpoint(body.checkpoint) : (sameModel ? cleanCheckpoint(ev.checkpoint) : cleanCheckpoint(null)),
+    owner: req.user._id, visibility: model.visibility || 'public',
+  });
+  try {
+    await prepareConfigs(copy, { dryRun: true });
+  } catch (err) {
+    await copy.deleteOne();
+    throw httpError(400, err.message);
+  }
+  emitEvaluation(copy._id, 'evaluation:update', copy.toObject());
+  if (body.start !== false) copy = await startEvaluation(copy._id);
+  res.status(201).json(copy);
 }));
 
 router.post('/:id/reimport', ah(async (req, res) => {
@@ -209,7 +287,11 @@ router.post('/:id/restore', ah(async (req, res) => {
 
 router.delete('/:id', ah(async (req, res) => {
   const ev = await managedEvaluation(req.params.id, req.user);
-  if (ev.status === 'running' || isActive(ev._id)) throw httpError(409, 'stop the evaluation first');
+  if (ev.status === 'running' || isActive(ev._id)) {
+    // force=1: stop it (kill main.py, free the run slot) and delete it in one go
+    if (req.query.force !== '1') throw httpError(409, 'stop the evaluation first (or delete with force)');
+    await forceStopEvaluation(ev._id, { reason: `deleted while running by ${req.user.username}` });
+  }
   await Promise.all([TaskResult.deleteMany({ evaluation: ev._id }), EntryResult.deleteMany({ evaluation: ev._id }),
     Sample.deleteMany({ evaluation: ev._id })]);
   await ev.deleteOne();

@@ -134,8 +134,8 @@ lists, detail pages, samples, logs, exports, the leaderboard, comparisons, trend
 Profiles imported from eval_project are **shared**: always public. An administrator can **Copy** one to
 make a variant, which can be private.
 
-**Evaluations.** Their owner starts, stops, resumes, renames and deletes them; administrators can do the
-same with public evaluations. Other users can *Run again* a public evaluation as their own.
+**Evaluations.** Their owner starts, stops, resumes, runs again, renames and deletes them; administrators
+can do the same with public evaluations. Other users can **Copy** a public evaluation: the copy is their own.
 
 ## 2. Concepts
 
@@ -532,10 +532,40 @@ tag after the name is the evaluation's checkpoint.
 |---|---|---|
 | **Start** | Pending | Starts it, or queues it if the maximum number of runs is reached. |
 | **Stop** | In progress | Stops `main.py` and the processes it started. The evaluation becomes *Error* with "cancelled by the user". Finished datasets keep their results. |
+| **Force stop** | In progress, after Stop | Shown when Stop was pressed but `main.py` is still running. Kills it and frees its run slot at once (see *Run slots* below). |
 | **Unqueue** | Queued | Takes it out of the queue without starting it. |
 | **Resume** | Error | Continues the same evalkit job. Finished datasets are skipped and cached model answers are reused, so you only pay for what is missing. |
-| **Run again** | Completed or Error | Creates a new evaluation with the same model, suite and options. |
-| **Delete** | Not running | Removes the evaluation and its stored results from the dashboard. |
+| **Run again** | Error | Runs **the same evaluation** again from the start, with the model and suite as they are now. Its results so far are replaced (the old evalkit job folder is kept on disk). The name does not change. |
+| **Copy** | Any | A new evaluation with the same suite and options. You can change the name, the model (for example another checkpoint), the checkpoint and the notes, and start it at once. The original and its results stay as they are. This is the way to repeat a *Completed* evaluation. |
+| **Delete** | Any | Removes the evaluation and its stored results from the dashboard (the evalkit job folder is kept). For a running evaluation, the detail page asks to **force stop and delete**. |
+
+**Resume, Run again or Copy?** *Resume* continues the old job and keeps what finished. *Run again*
+starts over in the same evaluation (useful after fixing a model or suite problem). *Copy* keeps the
+old evaluation and makes a new one next to it.
+
+### Run slots
+
+At most `MAX_CONCURRENT_RUNS` evaluations (default 1) run at the same time; each running evaluation
+holds a **run slot**. Further evaluations wait in the **queue** (shown as *Pending · queued*) and start
+in order when a slot is free. The **Run slots** button above the list (and on a queued evaluation's
+Progress tab, and the System page) shows:
+
+* each slot: the evaluation that holds it, its owner, since when it runs, when `main.py` last printed
+  something, its progress, and the process state (*running*, *stopping…*, *ended, finishing*, *process gone*);
+* the queue, in order.
+
+A run can get stuck: `main.py` hangs, does not react to Stop, or ended without the dashboard noticing.
+Then its slot is never freed and the queue does not move. The panel warns when a process has ended or
+printed nothing for 15 minutes. The owner (or an administrator, for public evaluations) can then:
+
+| Action | What it does |
+|---|---|
+| **Stop** | The normal stop: asks `main.py` to end. |
+| **Force stop** | Kills `main.py` and its child processes and frees the slot **at once**, without waiting for the process. The evaluation becomes *Error* ("force-stopped by …"). Finished datasets can be read again (**Read the job folder again** on the evaluation page) or continued with **Resume**. The next queued evaluation starts. |
+| **Force stop and delete** | Force stop, then delete the evaluation. |
+| **Unqueue** | Takes a queued evaluation out of the queue. |
+
+Other people's private evaluations are listed as "a private evaluation", without details.
 
 ---
 
@@ -1036,7 +1066,7 @@ restarted afterwards.
 | "connection refused" / timeouts in the log | The vLLM server is down or overloaded. Lower **Concurrent requests / replica**, raise **Timeout**, then **Resume**. |
 | A suite with LL datasets fails on a `chat` model | Chat endpoints only support generation. Use a `completions` profile, or exclude the LL datasets. |
 | Scores look far too low | Open **Samples** and filter by *wrong*. Look for extraction failures or cut-off outputs (also see **Performance → unfinished thinking**). Compare with **Published scores**. |
-| Stays **Pending** after Start | It is queued behind another run (*Queued* tooltip). It starts when that run ends. |
+| Stays **Pending** after Start | It is queued behind another run. **Run slots** shows which run holds the slot; if that run is stuck, its owner or an administrator can **Force stop** it. |
 | The live progress stopped moving | Check that the top bar shows **live**, then reload the page. The run itself continues on the server. |
 | Python / lm_eval "problem" on the System page | The server cannot find the Python that runs eval_project. The administrator sets `PYTHON` in `.env`. |
 | A dataset is missing from the catalog | Switch the Datasets page to **Candidates** first. Otherwise **Datasets → Sync from project**. If eval_project still does not know it, add it with a dataset JSON file. |

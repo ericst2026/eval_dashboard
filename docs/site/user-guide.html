@@ -64,6 +64,7 @@
     <a href="#checkpoints" class="sub">Checkpoints / training stages</a>
     <a href="#on-start">What happens on Start</a>
     <a href="#evaluations-list">The Evaluations list</a>
+    <a href="#run-slots" class="sub">Run slots</a>
     <a href="#live">Following a run live</a>
     <a href="#import">Importing CLI jobs</a>
   </div>
@@ -296,7 +297,7 @@ npm --prefix server run db:restore -- ../runtime/backups/&lt;folder&gt; --files 
   <div class="table-wrap"><table>
     <tr><th>Action</th><th>Owner</th><th>Other users</th><th>Administrator</th></tr>
     <tr><td>Create, edit, copy, delete a model or a suite</td><td>–</td><td>no (view only)</td><td>yes</td></tr>
-    <tr><td>Start, stop, resume, rename, delete an evaluation</td><td>yes</td><td>no; <b>Run again</b> on a public one makes their own copy</td><td>public evaluations</td></tr>
+    <tr><td>Start, stop, force stop, resume, run again, rename, delete an evaluation</td><td>yes</td><td>no; <b>Copy</b> on a public one makes their own evaluation</td><td>public evaluations</td></tr>
     <tr><td>Set an evaluation's checkpoint label / step</td><td>yes</td><td>no</td><td>public evaluations</td></tr>
     <tr><td>Datasets: add to / remove from the datasets in use, inspect, sync, verify, upload</td><td>–</td><td>no</td><td>yes</td></tr>
     <tr><td>Run <b>Analyze with AI</b>, read stored analyses</td><td>–</td><td>yes, on evaluations they can see</td><td>yes</td></tr>
@@ -751,11 +752,33 @@ metadata: {version: 1.0}</code></pre></div>
     <tr><th>Action</th><th class="nowrap">Available when</th><th>What it does</th></tr>
     <tr><td>Start</td><td>Pending</td><td>Starts it, or queues it if the maximum number of runs is reached.</td></tr>
     <tr><td>Stop</td><td>In progress</td><td>Stops <code>main.py</code> and everything it started. Becomes Error, "cancelled by the user". Finished datasets keep their results.</td></tr>
+    <tr><td>Force stop</td><td>In progress, after Stop</td><td>Shown when Stop was pressed but <code>main.py</code> still runs. Kills it and frees its run slot at once (see <a href="#run-slots">Run slots</a>).</td></tr>
     <tr><td>Unqueue</td><td>Queued</td><td>Takes it out of the queue; it stays Pending.</td></tr>
     <tr><td>Resume</td><td>Error</td><td>Continues the same evalkit job: finished datasets are skipped and cached model answers reused, so only what is missing is computed.</td></tr>
-    <tr><td>Run again</td><td>Completed, Error</td><td>A new evaluation with the same model, suite and options.</td></tr>
-    <tr><td>Delete</td><td>not running</td><td>Removes the evaluation and its stored results from the dashboard.</td></tr>
+    <tr><td>Run again</td><td>Error</td><td>Runs <b>the same evaluation</b> again from the start, with the model and suite as they are now. Its results so far are replaced (the old evalkit job folder stays on disk); the name does not change.</td></tr>
+    <tr><td>Copy</td><td>any</td><td>A new evaluation with the same suite and options. Name, model (e.g. another checkpoint), checkpoint and notes can be changed, and it can start at once. The original stays as it is. This is how a Completed evaluation is repeated.</td></tr>
+    <tr><td>Delete</td><td>any</td><td>Removes the evaluation and its stored results from the dashboard (the evalkit job folder is kept). For a running one the detail page offers <b>force stop and delete</b>.</td></tr>
   </table></div>
+  <p><b>Resume, Run again or Copy?</b> Resume continues the old job and keeps what finished. Run again starts over in the same evaluation (useful after fixing
+    a model or suite problem). Copy keeps the old evaluation and makes a new one next to it.</p>
+
+  <h3 id="run-slots">Run slots</h3>
+  <p>At most <code>MAX_CONCURRENT_RUNS</code> evaluations (default 1) run at the same time; each running evaluation holds a <b>run slot</b>. Further evaluations
+    wait in the <b>queue</b> (Pending · queued) and start in order when a slot is free. The <b>Run slots</b> button above the list (also on a queued evaluation's
+    Progress tab and on the System page) shows each slot (the evaluation holding it, owner, running since, last output of <code>main.py</code>, progress, process
+    state: running, stopping…, ended / finishing, process gone) and the queue in order.</p>
+  <figure class="shot"><img src="assets/img/run-slots.png" alt="Run slots dialog: one slot held by a running evaluation with Stop, Force stop and delete buttons; one evaluation in the queue" loading="lazy"><figcaption>Run slots: the running evaluation holding the only slot, and the queue.</figcaption></figure>
+  <p>A run can get stuck: <code>main.py</code> hangs, ignores Stop, or ended without the dashboard noticing. Its slot is then never freed and the queue does not move.
+    The panel warns when a process has ended or printed nothing for 15 minutes. The owner (or an administrator, for public evaluations) can then:</p>
+  <div class="table-wrap"><table>
+    <tr><th>Action</th><th>What it does</th></tr>
+    <tr><td>Stop</td><td>The normal stop: asks <code>main.py</code> to end.</td></tr>
+    <tr><td>Force stop</td><td>Kills <code>main.py</code> and its child processes and frees the slot <b>at once</b>, without waiting for the process. The evaluation becomes Error
+      ("force-stopped by …"). Finished datasets can be read again (<b>Read the job folder again</b>) or continued with Resume. The next queued evaluation starts.</td></tr>
+    <tr><td>Force stop and delete</td><td>Force stop, then delete the evaluation.</td></tr>
+    <tr><td>Unqueue</td><td>Takes a queued evaluation out of the queue.</td></tr>
+  </table></div>
+  <p>Other people's private evaluations are listed as "a private evaluation", without details.</p>
 
   <!-- ============================================================ -->
   <h2 id="live">Following a run live</h2>
@@ -1529,7 +1552,7 @@ npm --prefix server run refs:import -- --uri mongodb://127.0.0.1:27018/eval_dash
     <tr><td>"connection refused" or timeouts in the log</td><td>The vLLM server is down or overloaded. Lower <i>Concurrent requests / replica</i>, raise <i>Timeout</i>, then <b>Resume</b>.</td></tr>
     <tr><td>A suite with LL datasets fails on a chat model</td><td>Chat endpoints support only generation. Use a completions profile or exclude the LL datasets.</td></tr>
     <tr><td>Scores look far too low</td><td>Samples filtered by <i>wrong</i>: look for extraction failures or cut-off outputs (also Performance → unfinished thinking). Compare with Published scores.</td></tr>
-    <tr><td>Stays Pending after Start</td><td>It is queued behind another run; it starts when that run ends.</td></tr>
+    <tr><td>Stays Pending after Start</td><td>It is queued behind another run. <a href="#run-slots">Run slots</a> shows which run holds the slot; if it is stuck, its owner or an administrator can force-stop it.</td></tr>
     <tr><td>Live progress stopped moving</td><td>Check that the top bar shows <b>live</b>, then reload the page. The run continues on the server either way.</td></tr>
     <tr><td>Python / lm_eval "problem" on System</td><td>The server cannot find the Python that runs eval_project. The administrator sets <code>PYTHON</code> in <code>.env</code>.</td></tr>
     <tr><td>A dataset is missing from the catalog</td><td>First switch the Datasets page to <b>Candidates</b>: it may just not be in use yet. Otherwise Datasets → <b>Sync from project</b>. If eval_project still does not know it, add it with a dataset JSON file.</td></tr>
@@ -1548,7 +1571,7 @@ npm --prefix server run refs:import -- --uri mongodb://127.0.0.1:27018/eval_dash
   <details><summary>Does the dashboard change eval_project?</summary><div class="body"><p>No. It reads configs, data and job folders and runs <code>main.py</code>. Generated YAML and dashboard job outputs live in <code>eval_dashboard/runtime/</code>.</p></div></details>
   <details><summary>I edited a project model in the dashboard. Is the YAML file changed?</summary><div class="body"><p>No. The edit lives in the dashboard's database. At Start, a new YAML file with your settings is generated in <code>runtime/configs/models/</code>. <b>Restore project file</b> undoes the edit.</p></div></details>
   <details><summary>Why did Start not write a YAML file?</summary><div class="body"><p>An identical file already existed (eval_project's own file or one generated before), so it was reused. The Log says "identical file exists".</p></div></details>
-  <details><summary>Can I run several evaluations at the same time?</summary><div class="body"><p>Yes, up to <code>MAX_CONCURRENT_RUNS</code> (default 1). The rest wait in the queue as Pending.</p></div></details>
+  <details><summary>Can I run several evaluations at the same time?</summary><div class="body"><p>Yes, up to <code>MAX_CONCURRENT_RUNS</code> (default 1). The rest wait in the queue as Pending; see <a href="#run-slots">Run slots</a>.</p></div></details>
   <details><summary>What happens if I close the browser during a run?</summary><div class="body"><p>Nothing; the run continues on the server. Open the evaluation again to see its current state.</p></div></details>
   <details><summary>Are deleted evaluations' job folders removed?</summary><div class="body"><p>No. Delete removes the database records only; the job folder stays on disk.</p></div></details>
   <details><summary>Why is a dataset I never chose shown as “in use”?</summary><div class="body"><p>One of the test suites contains it. Every dataset a suite uses is in use; the <b>Used by</b> column names the suites.</p></div></details>

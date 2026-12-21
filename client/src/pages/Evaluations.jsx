@@ -2,10 +2,12 @@ import { useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { Button, Input, Popconfirm, Segmented, Select, Space, Table, Tag, Tooltip, Typography } from 'antd';
 import {
-  CaretRightOutlined, DeleteOutlined, DiffOutlined, ExperimentOutlined, RedoOutlined, StopOutlined,
+  CaretRightOutlined, CopyOutlined, DeleteOutlined, DiffOutlined, ExperimentOutlined, RedoOutlined, StopOutlined, ThunderboltOutlined,
 } from '@ant-design/icons';
 import { api } from '../api.js';
 import { EvalProgress, fitPagination, PageTitle, StatusTag, useAction, useApi, useFitPageSize, Visibility } from '../components/common.jsx';
+import CopyEvaluationDialog from '../components/CopyEvaluationDialog.jsx';
+import { RunSlotsButton } from '../components/RunSlots.jsx';
 import { cpLabel, elapsed, fmtDate, fmtDuration, fmtMetric } from '../format.js';
 import { useSocketEvent } from '../socket.js';
 import { useI18n } from '../i18n.jsx';
@@ -14,20 +16,32 @@ export function EvalActions({ ev, onChange, size = 'small' }) {
   const { t } = useI18n();
   const act = useAction();
   const navigate = useNavigate();
+  const [copying, setCopying] = useState(null);
   const run = (fn, msg) => act(fn, msg).then(onChange).catch(() => {});
-  const manage = ev.canManage !== false; // start / stop / resume: owner (admins for public ones)
+  const manage = ev.canManage !== false; // start / stop / resume / run again: owner (admins for public ones)
+  const running = ev.status === 'running';
   return (
     <Space size={4} wrap>
       {manage && ev.status === 'pending' && !ev.queued && <Button size={size} type="primary" icon={<CaretRightOutlined />}
         onClick={() => run(() => api.post(`/evaluations/${ev._id}/start`), t('started'))}>{t('Start')}</Button>}
-      {manage && (ev.status === 'running' || (ev.status === 'pending' && ev.queued)) && (
-        <Popconfirm title={ev.status === 'running' ? t('Stop main.py? Finished tasks are kept; you can resume later.') : t('Take it out of the queue?')}
+      {manage && (running || (ev.status === 'pending' && ev.queued)) && !(running && ev.cancelRequested) && (
+        <Popconfirm title={running ? t('Stop main.py? Finished tasks are kept; you can resume later.') : t('Take it out of the queue?')}
           onConfirm={() => run(() => api.post(`/evaluations/${ev._id}/cancel`), t('stopping'))}>
-          <Button size={size} danger icon={<StopOutlined />}>{ev.status === 'running' ? t('Stop') : t('Unqueue')}</Button></Popconfirm>)}
+          <Button size={size} danger icon={<StopOutlined />}>{running ? t('Stop') : t('Unqueue')}</Button></Popconfirm>)}
+      {manage && running && ev.cancelRequested && (
+        <Popconfirm title={t('Force stop?')} description={<div style={{ maxWidth: 300 }}>{t('Kills main.py and its child processes and frees the run slot at once. The evaluation is marked as stopped; finished tasks can be read again from the job folder or continued with Resume.')}</div>}
+          okButtonProps={{ danger: true }} onConfirm={() => run(() => api.post(`/evaluations/${ev._id}/force-stop`), t('force-stopped; the run slot is free'))}>
+          <Tooltip title={t('Stop was requested, but main.py is still running')}><Button size={size} danger icon={<ThunderboltOutlined />}>{t('Force stop')}</Button></Tooltip></Popconfirm>)}
       {manage && ev.status === 'error' && ev.jobId && ev.origin !== 'imported' && <Tooltip title={t('Continue the evalkit job: finished tasks are skipped, cached requests reused')}>
         <Button size={size} icon={<RedoOutlined />} onClick={() => run(() => api.post(`/evaluations/${ev._id}/resume`), t('resuming'))}>{t('Resume')}</Button></Tooltip>}
-      {['completed', 'error'].includes(ev.status) && ev.origin !== 'imported' && <Tooltip title={t('New evaluation with the same model, suite and options')}>
-        <Button size={size} icon={<ExperimentOutlined />} onClick={() => act(() => api.post(`/evaluations/${ev._id}/rerun`), t('started again')).then((c) => navigate(`/evaluations/${c._id}`)).catch(() => {})}>{t('Run again')}</Button></Tooltip>}
+      {manage && ev.status === 'error' && ev.origin !== 'imported' && (
+        <Popconfirm title={t('Run this evaluation again from the start?')}
+          description={<div style={{ maxWidth: 320 }}>{t('Its results so far are replaced by the new run (the old evalkit job folder is kept). To continue the old job instead, use Resume; to keep these results, use Copy.')}</div>}
+          onConfirm={() => run(() => api.post(`/evaluations/${ev._id}/rerun`), t('started again'))}>
+          <Button size={size} icon={<ExperimentOutlined />}>{t('Run again')}</Button></Popconfirm>)}
+      {ev.origin !== 'reference' && <Tooltip title={t('New evaluation with the same suite and options')}>
+        <Button size={size} icon={<CopyOutlined />} onClick={() => setCopying(ev)}>{t('Copy')}</Button></Tooltip>}
+      <CopyEvaluationDialog ev={copying} onClose={() => setCopying(null)} onCopied={(c) => navigate(`/evaluations/${c._id}`)} />
     </Space>
   );
 }
@@ -99,13 +113,14 @@ export default function Evaluations() {
         {e.startedAt && <Typography.Text type="secondary" style={{ fontSize: 12 }}>
           {fmtDuration(elapsed(e.startedAt, e.finishedAt || (e.status === 'running' ? null : e.updatedAt)))}</Typography.Text>}
       </Space>) },
-    { title: '', width: 120, render: (_, e) => <EvalActions ev={e} onChange={reload} /> },
+    { title: '', width: 150, render: (_, e) => <EvalActions ev={e} onChange={reload} /> },
   ];
 
   return (
     <>
       <PageTitle title={t('Evaluations')} sub={t('Pending → In progress → Completed / Error, updated live')}
         extra={[
+          <RunSlotsButton key="slots" />,
           <Button key="c" icon={<DiffOutlined />} disabled={selected.length < 2} onClick={() => navigate(`/analysis/compare?ids=${selected.join(',')}`)}>
             {t('Compare')} {selected.length > 1 ? `(${selected.length})` : ''}</Button>,
           <Popconfirm key="d" title={t('Delete {n} evaluation(s) and their stored results?', { n: deletable.length })}

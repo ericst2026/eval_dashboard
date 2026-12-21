@@ -887,7 +887,9 @@ npm --prefix server start        # API + client/dist + /docs on :4000</code></pr
     <tr><td><code>pages/Datasets.jsx</code></td><td>Datasets: In use / Candidates, filters, <i>Add datasets</i> dialog, inspect drawer, admin sync / verify / upload / remove.</td></tr>
     <tr><td><code>pages/Suites.jsx</code> · <code>SuiteEditor.jsx</code></td><td>Suite list · create / edit a suite with YAML preview (read-only when <code>canEdit</code> is false). Both copy through <code>components/CopySuiteModal.jsx</code> (free-name suggestion, name check, unsaved-contents choice).</td></tr>
     <tr><td><code>pages/NewEvaluation.jsx</code></td><td>Create an evaluation: model, suite, documents, options, checkpoint.</td></tr>
-    <tr><td><code>pages/Evaluations.jsx</code></td><td>Evaluation list (live) and <code>EvalActions</code> (start, resume, cancel, rerun, delete).</td></tr>
+    <tr><td><code>pages/Evaluations.jsx</code></td><td>Evaluation list (live) and <code>EvalActions</code> (start, stop, force stop, resume, run again, copy).</td></tr>
+    <tr><td><code>components/RunSlots.jsx</code></td><td>Run slots panel (<code>useSlots</code>, <code>RunSlots</code>, <code>RunSlotsButton</code>) from <code>GET /evaluations/slots</code>: stop / force stop / force delete / unqueue. On Evaluations, the Progress tab (queued) and System.</td></tr>
+    <tr><td><code>components/CopyEvaluationDialog.jsx</code></td><td>Copy dialog for an evaluation (name, model, checkpoint, notes, start).</td></tr>
     <tr><td><code>pages/EvaluationDetail.jsx</code></td><td>One evaluation: header (rename, <code>CheckpointTag</code>, notes, watch, reimport, delete) and the tabs.</td></tr>
     <tr><td><code>pages/evaluation/ProgressTab.jsx</code> · <code>ResultsTab.jsx</code> · <code>SamplesTab.jsx</code> · <code>BreakdownTab.jsx</code> · <code>PerformanceTab.jsx</code> · <code>LogTab.jsx</code></td><td>Live task progress · scores with intervals · per-document samples · per-category breakdown and distributions · latency / tokens / duration · run log (tail + live lines).</td></tr>
     <tr><td><code>pages/ImportJobs.jsx</code></td><td>Admin: list and import evalkit job folders.</td></tr>
@@ -1077,7 +1079,14 @@ npm --prefix server start        # API + client/dist + /docs on :4000</code></pr
     <tr><td>Finish</td><td><code>finish()</code> waits for queued imports, imports the whole job, sets <i>completed</i> (exit 0, job not failed) or <i>error</i> (cancel / exit code / last error), then <code>pump()</code> starts the next queued evaluation.</td></tr>
     <tr><td>Cancel</td><td>Running: <code>cancelRequested</code>, kill the process tree (<code>taskkill /T /F</code>); <code>finish()</code> marks "cancelled by the user". Queued: clear <code>queued</code>.</td></tr>
     <tr><td>Resume</td><td><code>main.py run --resume &lt;jobId&gt;</code> on the same job; evalkit skips finished tasks (<code>task_skip</code>) and reuses cached requests; <code>attempts</code> + 1.</td></tr>
-    <tr><td>Run again</td><td>A new evaluation with the same model, suite and options.</td></tr>
+    <tr><td>Force stop</td><td><code>forceStopEvaluation</code>: release the slot first (<code>state.released</code>, <code>active.delete</code>), kill the process tree, destroy the pipes, mark running tasks failed,
+      save <i>error</i> "force-stopped by &lt;user&gt;", emit, <code>pump()</code>. Works without a run state too (kills the stored pid if alive). Everything the old process still sends
+      (<code>handleLine</code>, <code>scheduleSave</code>, <code>queueImport</code>, the late <code>finish()</code>) is ignored once released. <code>DELETE /:id?force=1</code> uses it.</td></tr>
+    <tr><td>Run again</td><td><i>Error</i> only, in place: dry-run validation, <code>resetForRerun</code> (delete TaskResult / EntryResult / Sample, clear job, summary, progress, exclusions,
+      <code>resumeRequested</code>), then <code>startEvaluation</code> on a new job. A completed evaluation answers 409 (copy it instead).</td></tr>
+    <tr><td>Copy</td><td><code>POST /:id/duplicate</code>: a new evaluation owned by the caller, same suite and options, optional other model; the checkpoint is copied only for the same model.</td></tr>
+    <tr><td>Run slots</td><td>The <code>active</code> map is the slot set; <code>pump()</code> starts queued evaluations by <code>queuedAt</code> while <code>active.size &lt; maxConcurrentRuns</code>.
+      <code>runSlots()</code> feeds <code>GET /api/evaluations/slots</code>.</td></tr>
     <tr><td>Recovery</td><td><code>recover()</code> at startup, for evaluations still <i>running</i>: job running and pid alive → followed; job finished → <i>completed</i>; otherwise → <i>error</i> "use Resume to continue".</td></tr>
     <tr><td>Follow</td><td><code>watchTick</code> every 20 s for <code>watch: true</code> evaluations: reads <code>job.json</code> only if its mtime changed <i>and</i> it has been quiet for 5 s; updates progress and imports newly finished tasks.</td></tr>
   </table></div>
@@ -2090,7 +2099,11 @@ export async function sessionIdToken(token) {   // +
   <div class="ep-group"><h4>Evaluations</h4>
     <div class="ep"><span class="m get">GET</span><code>/api/evaluations</code> · <code>/:id</code></div>
     <div class="ep"><span class="m post">POST</span><code>/api/evaluations</code><span class="d">body <code>{model, suite, name, options, notes, checkpoint: {label, step}, start}</code></span></div>
-    <div class="ep"><span class="m post">POST</span><code>/:id/start</code> · <code>/:id/resume</code> · <code>/:id/cancel</code> · <code>/:id/rerun</code> · <code>/:id/reimport</code> · <code>/:id/watch</code><span class="d">watch body <code>{watch}</code></span></div>
+    <div class="ep"><span class="m post">POST</span><code>/:id/start</code> · <code>/:id/resume</code> · <code>/:id/cancel</code> · <code>/:id/rerun</code> · <code>/:id/reimport</code> · <code>/:id/watch</code><span class="d">watch body <code>{watch}</code>; rerun only for <i>error</i>, in place</span></div>
+    <div class="ep"><span class="m post">POST</span><code>/:id/force-stop</code><span class="d">kill and free the slot at once (manage rights)</span></div>
+    <div class="ep"><span class="m post">POST</span><code>/:id/duplicate</code><span class="d">body <code>{name?, model?, checkpoint?, notes?, start?}</code>; copy owned by the caller; 201</span></div>
+    <div class="ep"><span class="m del">DEL</span><code>/api/evaluations/:id?force=1</code><span class="d">a running evaluation: force stop, then delete (without <code>force</code>: 409)</span></div>
+    <div class="ep"><span class="m get">GET</span><code>/api/evaluations/slots</code><span class="d"><code>{max, used, runs, queue}</code>; others' private evaluations as <code>{hidden: true}</code></span></div>
     <div class="ep"><span class="m post">POST</span><code>/:id/exclude</code> · <code>/:id/restore</code><span class="d">owner / admin, not while running. Body <code>{entries, reason?}</code>.
       Exclude deletes the entries' EntryResult / TaskResult / Sample docs and records them in <code>Evaluation.excludedEntries</code> (<code>importTask</code> skips them);
       restore removes them from the list and re-imports their tasks from the job folder (<code>services/importer.js</code> <code>excludeEntries</code> / <code>restoreEntries</code>).

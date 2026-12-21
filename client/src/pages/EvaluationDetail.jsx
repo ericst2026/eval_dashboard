@@ -108,6 +108,9 @@ export default function EvaluationDetail() {
           {ev.canManage && ev.jobDir && !running && <Tooltip title={t('Read the job folder again')}><Button icon={<SyncOutlined />} onClick={async () => { await act(() => api.post(`/evaluations/${id}/reimport`), (r) => t('{n} tasks re-imported', { n: r.imported })); results.reload(); }} /></Tooltip>}
           {ev.canManage && !running && <Popconfirm title={t('Delete this evaluation and its stored results?')} description={t('The evalkit job folder is kept.')} onConfirm={async () => { await act(() => api.del(`/evaluations/${id}`), t('deleted')); navigate('/evaluations'); }}>
             <Button danger icon={<DeleteOutlined />} /></Popconfirm>}
+          {ev.canManage && running && <Popconfirm title={t('Force stop and delete this evaluation?')} description={t('main.py is killed and its run slot freed; the stored results are deleted. The evalkit job folder is kept.')}
+            okButtonProps={{ danger: true }} onConfirm={async () => { await act(() => api.del(`/evaluations/${id}?force=1`), t('deleted')); navigate('/evaluations'); }}>
+            <Tooltip title={t('Force stop and delete')}><Button danger icon={<DeleteOutlined />} /></Tooltip></Popconfirm>}
         </Space>
       </div>
       {running && <div style={{ maxWidth: 520, marginBottom: 8 }}><EvalProgress progress={ev.progress} status={ev.status} /></div>}
