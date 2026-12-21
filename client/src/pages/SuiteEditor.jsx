@@ -13,6 +13,25 @@ import { useI18n } from '../i18n.jsx';
 
 const EMPTY = { name: '', description: '', priority: 2, defaults: {}, tasks: [], exclude: [] };
 
+/** One line under a suite entry: the settings the task brings by itself (empty fields of the entry fall back to these). */
+function TaskDefaults({ value }) {
+  const { t } = useI18n();
+  if (!value) return null;
+  const parts = [];
+  if (value.num_fewshot !== null && value.num_fewshot !== undefined) parts.push(t('{n}-shot', { n: value.num_fewshot }));
+  if (value.generation) parts.push(value.generation.length > 70 ? `${value.generation.slice(0, 70)}…` : value.generation);
+  return (
+    <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+      <Tooltip title={<>{t('What the task does when the entry leaves a field empty (task YAML; see the Datasets page).')}{value.generation && <div style={{ marginTop: 4 }}>{value.generation}</div>}</>}>
+        <span>{t('Task defaults')}: {parts.join(' · ') || '–'}</span>
+      </Tooltip>
+      {value.genKwargs && <Tooltip title={<>{t("The dataset's Generation settings (Datasets page). They apply in every suite; this entry's gen_kwargs win.")}<pre style={{ margin: '4px 0 0', whiteSpace: 'pre-wrap' }}>{JSON.stringify(value.genKwargs, null, 1)}</pre></>}>
+        <Tag color="blue" style={{ marginLeft: 6, fontSize: 11 }}>{t('+ dataset settings')}</Tag>
+      </Tooltip>}
+    </Typography.Text>
+  );
+}
+
 export default function SuiteEditor() {
   const { t } = useI18n();
   const { id } = useParams();
@@ -46,6 +65,8 @@ export default function SuiteEditor() {
 
   const byName = useMemo(() => new Map((options.data || []).map((d) => [d.name, d])), [options.data]);
   const infoByName = useMemo(() => new Map((preview?.tasks || []).map((k) => [k.name, k.dataset])), [preview]);
+  // the task's own settings (task YAML + the dataset's Generation settings): what an empty field means
+  const defaultsByName = useMemo(() => new Map((preview?.tasks || []).map((k) => [k.name, k.taskDefaults])), [preview]);
   const pickerOptions = useMemo(() => {
     const groups = { benchmarks: [], subtasks: [] };
     for (const d of options.data || []) {
@@ -133,11 +154,15 @@ export default function SuiteEditor() {
                     {!d ? <Tag color="error">{t('unknown to the catalog')}</Tag> : <Space size={4}><RequestTypes types={d.requestTypes} />
                       {d.status !== 'ok' && <Tag color={d.status === 'partial' ? 'warning' : 'error'}>{d.status}</Tag>}
                       <Typography.Text type="secondary" style={{ fontSize: 12 }}>{d.nSubtasks > 1 ? t('{n} subtasks · ', { n: d.nSubtasks }) : ''}{d.nDocs ? t('{n} docs', { n: fmtInt(d.nDocs) }) : ''}</Typography.Text></Space>}
+                    <TaskDefaults value={defaultsByName.get(n)} />
                   </Space>;
                 } },
-                { title: t('Few-shot'), width: 100, render: (_, k, i) => <InputNumber size="small" min={0} value={k.num_fewshot} placeholder={t('default')} onChange={(v) => setTask(i, { num_fewshot: v ?? undefined })} /> },
+                { title: <Tooltip title={t("empty = the suite default, else the task's own (shown in grey)")}>{t('Few-shot')}</Tooltip>, width: 100, render: (_, k, i) => {
+                  const own = defaultsByName.get(k.name)?.num_fewshot;
+                  return <InputNumber size="small" min={0} value={k.num_fewshot} placeholder={String(suite.defaults?.num_fewshot ?? own ?? t('default'))} onChange={(v) => setTask(i, { num_fewshot: v ?? undefined })} />;
+                } },
                 { title: <Tooltip title={t('documents per leaf task: count or fraction')}>{t('Limit')}</Tooltip>, width: 100, render: (_, k, i) => <InputNumber size="small" min={0} value={k.limit} placeholder={t('all')} onChange={(v) => setTask(i, { limit: v ?? undefined })} /> },
-                { title: t('gen_kwargs (protocol)'), width: 220, render: (_, k, i) => <JsonInput rows={1} value={k.gen_kwargs} placeholder='{"temperature": 0.2}' onChange={(v) => setTask(i, { gen_kwargs: v })} /> },
+                { title: <Tooltip title={t("Settings of this suite's protocol for the dataset. They override the task YAML and the dataset's Generation settings key by key.")}>{t('gen_kwargs (protocol)')}</Tooltip>, width: 220, render: (_, k, i) => <JsonInput rows={1} value={k.gen_kwargs} placeholder='{"temperature": 0.2}' onChange={(v) => setTask(i, { gen_kwargs: v })} /> },
                 !readOnly && { title: '', width: 110, render: (_, __, i) => <Space size={0}>
                   <Button size="small" type="text" icon={<ArrowUpOutlined />} disabled={i === 0} onClick={() => move(i, -1)} />
                   <Button size="small" type="text" icon={<ArrowDownOutlined />} disabled={i === suite.tasks.length - 1} onClick={() => move(i, 1)} />

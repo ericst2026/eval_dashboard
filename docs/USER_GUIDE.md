@@ -515,7 +515,12 @@ Click **New suite**, or **Edit** on an existing suite.
    the number of documents per leaf task. A limit is either a count (`60`) or a fraction (`0.1` =
    10%). Empty = all documents.
 3. **Add datasets:** search the catalog (e.g. `mmlu`, `gsm8k`, `ifeval`) and add entries.
-4. Per entry you can override **few-shot**, **limit** and **gen_kwargs**.
+4. Per entry you can override **few-shot**, **limit** and **gen_kwargs**. Under each dataset name,
+   **Task defaults** shows what the task does by itself when a field is left empty: its few-shot count
+   and generation settings from the task YAML (hover for the full text). The few-shot field shows the
+   value that applies as grey placeholder text. A blue **+ dataset settings** tag means the dataset
+   has its own **Generation settings** (Datasets page); hover to see them. They apply in every suite,
+   and the entry's gen_kwargs override them key by key (see *Generation settings: where each belongs*).
 5. **Exclude leaf tasks:** name patterns to skip, e.g. `*gpqa*` for datasets whose data is not
    local.
 

@@ -733,7 +733,11 @@ metadata: {version: 1.0}</code></pre></div>
     <li><strong>Name, description, priority</strong>Lower priority = listed first.</li>
     <li><strong>Defaults</strong><b>Default few-shot</b> (empty = each dataset's own) and <b>Default limit</b>: documents per leaf task, a count (<code>60</code>) or a fraction (<code>0.1</code> = 10%). Empty = all.</li>
     <li><strong>Add datasets</strong>Search the catalog (<code>mmlu</code>, <code>gsm8k</code>, <code>ifeval</code>…) and add entries.</li>
-    <li><strong>Per-entry overrides</strong>Few-shot, limit and gen_kwargs for each entry.</li>
+    <li><strong>Per-entry overrides</strong>Few-shot, limit and gen_kwargs for each entry. Under each dataset name, <b>Task defaults</b> shows what the task
+      does by itself when a field is left empty: its few-shot count and generation settings from the task YAML (hover for the full text). The few-shot field
+      shows the value that applies as grey placeholder text. A blue <span class="tag blue">+ dataset settings</span> tag means the dataset has its own
+      <b>Generation settings</b> (Datasets page); hover to see them. They apply in every suite, and the entry's gen_kwargs override them key by key
+      (<a href="#generation-settings">Generation settings: where each belongs</a>).</li>
     <li><strong>Exclude leaf tasks</strong>Name patterns to skip, e.g. <code>*gpqa*</code> for data that is not local.</li>
     <li><strong>Save or Evaluate</strong><b>Save</b> stores the suite; <b>Evaluate</b> opens New evaluation with it selected.</li>
   </ol>

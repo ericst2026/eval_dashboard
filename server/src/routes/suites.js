@@ -15,6 +15,7 @@ import { importProjectSuites } from '../services/projectConfigs.js';
 import { dumpYaml, sameData, suiteYamlData } from '../services/yamlFiles.js';
 import { ah, httpError } from './util.js';
 import { assertDeletable, dependencies, moveToTrash } from '../services/trash.js';
+import { datasetInfo } from '../services/datasetInfo.js';
 
 const router = Router();
 
@@ -43,9 +44,22 @@ function checked(body) {
 /** Datasets behind the suite's entries: status, request types and document counts. */
 async function withDatasetInfo(suite) {
   const names = suite.tasks.map((t) => t.name);
-  const ds = await Dataset.find({ name: { $in: names } }, { name: 1, kind: 1, status: 1, requestTypes: 1, nDocs: 1, nSubtasks: 1, nAvailable: 1, needsJudge: 1 }).lean();
+  const ds = await Dataset.find({ name: { $in: names } }, { name: 1, kind: 1, status: 1, requestTypes: 1, nDocs: 1, nSubtasks: 1, nAvailable: 1, needsJudge: 1, genKwargs: 1 }).lean();
   const byName = new Map(ds.map((d) => [d.name, d]));
-  const tasks = suite.tasks.map((t) => ({ ...t, dataset: byName.get(t.name) || null }));
+  // the task's own settings, shown next to each entry: what applies when the entry leaves a field empty.
+  // num_fewshot / generation: the task YAML as described in datasets/info/benchmarks.json;
+  // genKwargs: the dataset's generation settings (Datasets page), merged at run time under the entry's gen_kwargs
+  // (runner.withTaskSettings; full order: user guide, "Generation settings: where each belongs").
+  const taskDefaults = (name, d) => {
+    const cur = datasetInfo(name)?.current || {};
+    const out = {
+      num_fewshot: typeof cur.num_fewshot === 'number' ? cur.num_fewshot : null,
+      generation: cur.generation || cur.mode || null,
+      genKwargs: d?.genKwargs && Object.keys(d.genKwargs).length ? d.genKwargs : null,
+    };
+    return out.num_fewshot === null && !out.generation && !out.genKwargs ? null : out;
+  };
+  const tasks = suite.tasks.map((t) => ({ ...t, dataset: byName.get(t.name) || null, taskDefaults: taskDefaults(t.name, byName.get(t.name)) }));
   const known = tasks.filter((t) => t.dataset);
   const docs = (t) => {
     const n = t.dataset?.nDocs;
