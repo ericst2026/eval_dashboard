@@ -153,6 +153,33 @@ make a variant, which can be private.
 can do the same with public evaluations. Users with *Others' runs* can start, stop and run again other
 users' public evaluations. Users with *Run* can **Copy** a public evaluation: the copy is their own.
 
+### Registration approval
+
+New accounts wait for an administrator before they can be used. This applies to accounts created on the
+sign-in page (**Create account**) and to the first sign-in through the external account service.
+
+1. The person creates an account. The page says *Account created. An administrator has to approve it*; no
+   session is started.
+2. Administrators see a red number next to **Users** in the menu, and on the Users page a yellow box
+   *n registration request(s) wait for your decision*. **Waiting for approval** filters the list to them.
+3. Tick the permissions the account should have (Run, Others' runs, Analysis, Models & suites), then press
+   **Approve**: the person can sign in at once. Or press **Deny** and optionally give a reason.
+
+| Status | Sign-in | What the person sees |
+|---|---|---|
+| waiting for approval | refused | *your registration is waiting for an administrator's approval* |
+| approved | normal | |
+| denied | refused, sessions end at once | *an administrator denied this registration: <reason>* |
+
+* A denied account keeps its username: the same name cannot register again. Approve it later, or delete it
+  (it goes to the Trash).
+* The very first account is the administrator and is approved automatically. Accounts that existed before
+  approval was introduced count as approved.
+* **New accounts need approval** (top of the Users page) switches approval off: new accounts can then sign in
+  at once, as before. The starting value can be set with `REGISTRATION_APPROVAL=false` in `.env`.
+* A wrong password still says *wrong username or password*, so the page does not reveal whether a name is waiting.
+
+
 ## 2. Concepts
 
 | Term | Meaning |
@@ -168,7 +195,7 @@ users' public evaluations. Users with *Run* can **Copy** a public evaluation: th
 
 | Status | Meaning |
 |---|---|
-| **Pending** | Created but not started. **Queued** is also shown as Pending: you pressed Start but the maximum number of runs at the same time is reached (`MAX_CONCURRENT_RUNS`, default 1), so it starts automatically when a slot frees. |
+| **Pending** | Created but not started. **Queued** is also shown as Pending: you pressed Start but the maximum number of runs at the same time is reached (default 3, set by administrators on the Run queue page; `MAX_CONCURRENT_RUNS` is the starting value), so it starts automatically when a slot frees. |
 | **In progress** | `main.py` is running. |
 | **Completed** | The job finished. Every dataset has results. |
 | **Error** | The run failed, was stopped by you, or the server stopped during the run. The message on the evaluation page says which. Results that finished before the error are kept. |
@@ -267,6 +294,31 @@ list shows *top-level* entries (groups and stand-alone tasks), not every subtask
 | **Sync from project** | admin | Re-exports the catalog from eval_project (about 30 s). Do this after adding data or tasks to eval_project. |
 | **Verify all** | admin | Builds every leaf task offline (about 5 minutes), then re-exports. |
 | **Load JSON** | admin | Loads a dataset JSON file (your own entries or extra details), saves it in `eval_dashboard/datasets/` and lists its datasets under In use. See *Loading your own datasets* below. |
+
+### The dataset drawer
+
+Click a dataset to open its drawer.
+
+| Tab | Content |
+|---|---|
+| **About** | Author, release date, paper, description and the recommended settings (from `datasets/info/benchmarks.json`); the generation verdict (*ok*, *check*, *change*); the models evaluated on it, with their latest score, and **Performance history** (opens the Benchmark view for it) |
+| **Samples** | Example documents, grouped by subject when the dataset has subjects (e.g. the 14 MMLU-Pro categories) or by leaf task |
+| **Generation settings** | The task's own settings and the dataset's overrides (users with *Models & suites*): they apply to every suite that uses the dataset. See Generation settings |
+| **Details** | The catalog entry: kind, leaf tasks, request types, documents, source, licence; **Inspect** results |
+
+* **Qwen3.5 card** (`evalkit_q35_*`, shown as *q35*) marks the tasks eval_project added to reproduce the Qwen3.5
+  model card: chat prompts in thinking mode with the card's settings. Use them with thinking profiles only.
+* **Inspect** (administrators) builds the dataset offline in eval_project (no model involved) and lists its exact
+  leaf tasks, request types, splits and document counts, and which subtasks fail to build here. It updates the
+  *Documents* and *Request types* columns.
+* **Delete** (administrators) is offered only for datasets added with Load JSON; catalog entries come from
+  eval_project. A dataset a test suite uses cannot be deleted.
+* The generation verdicts were checked against each benchmark's paper and the reference implementation:
+  51 *ok*, 25 *check* (works, but a report uses another setting), 5 *change* (`bbh_cot_fewshot`: the stop
+  sequence cuts chains of thought; `drop`: zero-shot with stop "." truncates decimal answers; `hendrycks_math`: a
+  setup no published number uses; `longbench2`: log-likelihood instead of the official generative test;
+  `mmlu_redux_generative`: the answer filter misreads chat replies). The drawer gives the reason and the suggested setting.
+
 
 ### In use and candidates
 
@@ -487,6 +539,186 @@ like, a new description, then click **Create copy**. The copy opens in the edito
 
 ---
 
+## Base vs instruct, CoT vs no-CoT
+
+Two settings decide most of what a score means, and they live in different places:
+
+* **Base vs instruct** (and, for reasoning models, **thinking vs non-thinking**) is a property of the
+  **model profile**: how prompts are rendered and sent.
+* **CoT vs no-CoT** is a property of the **dataset variant** in the suite: its prompt, its answer
+  extraction and its token budget. No profile field turns chain of thought on or off.
+
+Change either one and you measure something else, so compare scores only when both are the same.
+
+### Base and instruct models
+
+A **base** (pre-trained) model continues text. An **instruct** / chat (post-trained) model was trained
+further to answer chat messages, and ships a chat template.
+
+| | Base | Instruct / chat |
+|---|---|---|
+| Prompt | Plain text: task description, solved few-shot examples, the question; the model continues after `Answer:` | The same parts rendered with the model's chat template: a system message, each few-shot example as its own user / assistant turn, the question as the last user turn, then the assistant header |
+| Profile (**Chat template & thinking**) | **Apply chat template** off, **Thinking mode** *model has none* | **Apply chat template** on; **System instruction** optional |
+| **Endpoint** | `completions`: LL, PPL, GEN, EXEC | `completions` (evalkit renders the template with the local tokenizer; every request type) or `chat` (the server renders it; GEN and EXEC only) |
+| Datasets meant for it | LL multiple choice (`mmlu`, `arc_challenge`, `hellaswag`), few-shot generation (`gsm8k`, `bbh_cot_fewshot`, `minerva_math`), code continuation (`humaneval`, `mbpp`) | instruction prompts (`ifeval`, `gsm8k_cot_zeroshot`, `mmlu_redux_generative`), chat-style code (`humaneval_instruct`, `mbpp_instruct`), judged chat (`mt_bench`) |
+
+* Without a chat template the roles disappear: a **System instruction** becomes plain leading text.
+* An instruct model on `completions` can still run LL datasets: each option is scored right after the
+  template's assistant header. The Open LLM Leaderboard v2 ran chat models this way.
+* Plain `humaneval` / `mbpp` expect bare code. A chat model answers with prose or Markdown and scores
+  near 0%; use `humaneval_instruct` / `mbpp_instruct`, which ask for a solution, pre-fill the reply
+  with a code block and extract the code.
+
+**Why the scores are not comparable:** the model sees different text. Published reports test base and
+instruct models with different benchmarks and settings. evalkit's reproduction notes say gaps of 10 or
+more points usually mean a setup problem such as a chat template on a base model.
+
+#### Thinking and non-thinking
+
+Reasoning models (Qwen3, Qwen3.5) have two modes in one checkpoint. Set **Thinking mode** to
+*thinking* or *non-thinking*. Qwen3/3.5 templates think by default, so *model has none* does **not**
+mean off. Thinking mode needs **Apply chat template** (the form refuses it otherwise). At job start
+evalkit checks that the rendered prompt really is in the stated mode. In thinking mode evalkit:
+
+* sends no stop sequences to the server (they could match inside the reasoning);
+* scores only the text after the last **Think end token** (default `</think>`);
+* counts an answer as wrong when its thinking hits the token limit (Samples tag *thinking not
+  finished*, Performance tab *unfinished thinking*);
+* refuses LL / PPL datasets, datasets that pre-fill the reply (`humaneval_instruct`, `mbpp_instruct`,
+  RULER) and bare-code datasets (`humaneval`, `mbpp`). The suite `all_generation` contains only
+  datasets that work in both modes.
+
+Scores differ a lot between the two modes. Compare a model only with runs in the same mode.
+
+#### Base / instruct in the Reference section
+
+Every published model has a **Kind**: *base* or *instruct*. It comes from the source when the source
+says (leaderboard model type, EvalPlus "prompted", the report's model kind). Otherwise it is guessed
+from the name: `base` in the name gives *base*; words such as `instruct`, `chat`, `-it`, `sft`, `dpo`,
+`rlhf`, `thinking`, `reasoning` or `r1` give *instruct*; any other name counts as *base*. In **Compare with
+mine**, set the **base** / **instruct** filter to match your profile. The setting under each
+benchmark (e.g. *4-shot, CoT*) is the published one; your run is comparable only if your suite
+used it.
+
+### CoT and no-CoT dataset variants
+
+A chain-of-thought variant differs from the plain one in four ways:
+
+1. **Prompt**: few-shot examples with worked reasoning, or a zero-shot "Let's think step by step."
+2. **Request type**: always GEN. Log-likelihood variants score options and generate nothing.
+3. **Answer extraction**: filters find the final answer in the reasoning. GSM8K CoT tasks score two:
+   `strict-match` (needs "The answer is N") and `flexible-extract` (the last number in the output).
+   The headline uses `strict-match`. A gap between the two comes from formatting, not from the
+   model's reasoning.
+4. **Token budget**: reasoning needs room (`bbh_cot_fewshot` 1,024 tokens, `mmlu_pro` 2,048).
+
+| Benchmark | No CoT | CoT |
+|---|---|---|
+| BBH | `bbh_fewshot` (3-shot, direct answer, raw output compared exactly), `bbh_zeroshot`, `leaderboard_bbh` (LL) | `bbh_cot_fewshot` (3-shot, reads "the answer is …"), `bbh_cot_zeroshot` |
+| GSM8K | `gsm8k`, `evalkit_gsm8k` (examples are the dataset's own short solutions ending in `#### N`) | `gsm8k_cot`, `evalkit_gsm8k_cot` (8 hand-written CoT examples), `gsm8k_cot_zeroshot` |
+| MMLU-Pro | `leaderboard_mmlu_pro` (LL, 5-shot) | `mmlu_pro` (5-shot CoT) |
+| CRUXEval | `cruxeval_output`, `cruxeval_input` (lm-eval: direct prompt, 10 sampled answers; evalkit found its output extraction drops the quotes of string answers) | `evalkit_cruxeval_output_cot`, `evalkit_cruxeval_input_cot` (official CoT prompt) |
+| MATH | none | `minerva_math`, `evalkit_minerva_math` (4-shot worked solutions) |
+
+`evalkit_gsm8k`, `evalkit_gsm8k_cot` and `evalkit_minerva_math` are the lm-eval tasks with answers
+compared as numbers (GSM8K) or a text-answer check added (MATH); the report suites use them.
+
+**Configuring it in the suite editor** (Configure → Test suites):
+
+1. **Add datasets**: search for the benchmark (e.g. `bbh`) and add the variant you want.
+2. **Few-shot**: the published shot count (BBH 3, GSM8K 4 in the Qwen3 report). Zero-shot variants
+   (`*_cot_zeroshot`) set 0 in their own definition and ignore the suite's value.
+3. **gen_kwargs (protocol)**: stops and room for the reasoning, e.g. the report suites give
+   `bbh_cot_fewshot` `{"until": "</s>", "Q:", "\n\n", "max_gen_toks": 2048}`. Datasets that set no
+   token limit of their own fall back to the profile's **max_gen_toks** (lm-eval's 256 if they define
+   no generation settings at all).
+
+Keep decoding (temperature, top_p) in the profile's **gen_kwargs** and the benchmark protocol (stops,
+limits) in the suite. The suite entry's gen_kwargs override the profile's for the same keys.
+
+**Thinking models and CoT:** a thinking model reasons in its thinking block whatever the prompt
+asks. A CoT variant only adds reasoning examples. The dataset limits (256 to 2,048 tokens) are made
+for answers without long reasoning. The shipped `qwen3.5-4b-thinking` profile therefore gives every
+generation dataset 32,768 tokens (81,920 for HMMT and LiveCodeBench) through its legacy `task_gen_kwargs`.
+For a new thinking model, copy the suite and raise `max_gen_toks` in its entries (a suite for thinking runs):
+a dataset's **Generation settings** apply to every model that runs it. See
+Generation settings. A non-thinking chat model may
+still explain before it answers. That breaks variants that compare the raw output, such as
+`bbh_fewshot`: any extra text makes the answer wrong.
+
+### Recipes
+
+| Goal | Model profile | Suite | Compare with |
+|---|---|---|---|
+| Qwen3 report, base models | like `qwen3-4b-base`: `completions`, chat template off, *model has none*, greedy | `qwen3_base_report` (CoT where the report says CoT: `mmlu_pro`, `bbh_cot_fewshot`, `evalkit_gsm8k_cot`, `evalkit_minerva_math`) | *Qwen3 Technical Report - pre-trained base models*, filter **base** |
+| Qwen2.5 report, base models | like `qwen2.5-0.5b`: chat template off, greedy | `qwen25_base_report` (`evalkit_gsm8k` 4-shot) | *Qwen2.5 Technical Report - base models* |
+| Qwen2.5 report, instruct models | like `qwen2.5-0.5b-instruct`: chat template on | `qwen25_instruct_report` (settings not published; evalkit's assumptions) | *Qwen2.5 Technical Report - instruct models*, filter **instruct** |
+| Chat model vs Open LLM Leaderboard v2 | chat template on, `completions`, *non-thinking* for Qwen3/3.5 | `open_llm_leaderboard_v2` | *Open LLM Leaderboard v2* |
+| Thinking model | like `qwen3.5-4b-thinking`: chat template on, *thinking*, `</think>`, model-card sampling, large token budget | `all_generation`, `qwen35_card_sized` | *Qwen3.5-4B model card - language benchmarks*; repeat runs, because sampling varies |
+| Same model, no thinking | like `qwen3.5-4b`: *non-thinking*, greedy | any, including LL | other non-thinking runs only |
+
+### Common pitfalls
+
+| Symptom | Cause and fix |
+|---|---|
+| 10+ points below the published value | Chat template on a base model, or off on an instruct model. The Models list shows a *chat template* tag on profiles that use one. |
+| Run refused before it starts | LL / PPL datasets on a `chat` endpoint or in thinking mode. The suite editor's request-type tags show which entries are LL / PPL. |
+| Answers start with reasoning, `<think>` in prompts | Qwen3/3.5 with **Thinking mode** *model has none*: set *non-thinking*. |
+| CoT score low, answers cut off | **max_gen_toks** too small: the reasoning never reaches "The answer is". Check **Samples**; raise the limit in the suite entry's gen_kwargs. |
+| BBH words like "Queen" cut off | lm-eval's stop `Q`; use `Q:` as the report suites do. |
+| HumanEval / MBPP near 0% for a chat model | Use `humaneval_instruct` / `mbpp_instruct`. |
+| My number differs from the published one, or from the Results tab | Different variant, shots, filter or mode. A reference may use another filter than the headline (the Qwen3 GSM8K mapping uses `flexible-extract`). Compare like with like: same variant, few-shot, mode and decoding. |
+
+## Generation settings: where each belongs
+
+Generation settings (`temperature`, `top_p`, `max_gen_toks`, `until`, ...) can be set in four places. evalkit merges
+them for every dataset in a fixed order; a later layer wins key by key.
+
+| Order | Layer | Where you set it | Typical content |
+|---|---|---|---|
+| 1 | lm-eval defaults | (built in) | `temperature: 0`, `max_gen_toks: 256`, `until`: the few-shot delimiter. Used only for keys no layer sets |
+| 2 | Task YAML | eval_project `generation_kwargs` (read-only here) | what the benchmark defines: stop sequences, answer length, greedy or sampling |
+| 3 | Model profile `gen_kwargs` | **Models** → edit → Generation | what the model maker recommends for every task, e.g. Qwen3 thinking `temperature 0.6, top_p 0.95, top_k 20` |
+| 4 | Suite entry `gen_kwargs` | **Test suites** → editor; filled from the suite's defaults, then the dataset's **Generation settings** (Datasets → a dataset → Generation settings), then the entry itself | per-dataset settings: a longer answer budget for math, a sampling setup for pass@k |
+| 5 | Model profile `task_gen_kwargs` (legacy) | shown read-only on old profiles, with **Remove** | per-task overrides for one model; use the dataset's Generation settings instead |
+
+After the merge:
+
+* `max_gen_toks` of the **model profile** is used only when no layer set a token limit for that task.
+* `temperature > 0` turns `do_sample` on.
+* Tasks designed to sample (their YAML sets `do_sample: true`) keep their own sampling keys (`temperature`,
+  `top_p`, `top_k`, `min_p`, `do_sample`); the profile cannot make them greedy.
+* The **evaluation** adds no generation settings. It sets only the **sampling seed** (New evaluation → Advanced), so a
+  sampled run can be repeated.
+* In thinking mode no stop sequences are sent to the server (they could match inside the reasoning).
+
+The **Configuration** tab of an evaluation shows the generated suite YAML with the merged `gen_kwargs`, and the Log
+shows the settings evalkit used per task.
+
+### Which level for which parameter
+
+| Parameter | Set it on | Why |
+|---|---|---|
+| `until` (stop sequences) | the task (leave the YAML's) | depends on the prompt format, not on the model |
+| `max_gen_toks` | the dataset's **Generation settings** (e.g. 1024 – 4096 for MATH, AIME); the model profile's `max_gen_toks` as the fallback for long-answer models | the answer length is a property of the benchmark; a reasoning model needs a large fallback |
+| `temperature`, `top_p`, `top_k`, `min_p` | the model profile `gen_kwargs` when the model maker recommends them; the dataset when the benchmark defines sampling (pass@k) | a model card's sampling settings apply to every task; a benchmark's own sampling protocol applies to every model |
+| `repetition_penalty`, `presence_penalty` | the model profile | model behaviour, the same for every task |
+| `num_fewshot`, `limit` | the suite entry (not generation settings) | how the benchmark is run |
+| sampling seed | the evaluation | repeatability of one run |
+| `max_length` | the model profile (at most the server's `max_model_len`) | the context window: prompt + answer |
+
+> **Tip:** to compare with a published number, copy the report's setting into the dataset's Generation settings (it then
+> applies to every model) rather than into one model profile.
+
+Example: `qwen3.5-4b-thinking` on `gsm8k`. The task YAML says greedy, `max_gen_toks 256`, stop at `Question:`. The profile
+adds `temperature 0.6, top_p 0.95, top_k 20`; the dataset's Generation settings add `max_gen_toks 4096`. The run uses
+`temperature 0.6, top_p 0.95, top_k 20, do_sample true, max_gen_toks 4096` and, in thinking mode, no stop sequences.
+
+Changing generation settings changes what is measured. **Resume** of a stopped evaluation therefore refuses a changed
+token limit or sampling setting (evalkit would mix two settings in one result); use **Run again** for that. Other
+profile changes (timeouts, concurrency, server URL) are used by Resume.
+
+
 ## 7. Running evaluations
 
 ### Creating
@@ -561,7 +793,7 @@ old evaluation and makes a new one next to it.
 
 ### Run slots
 
-At most `MAX_CONCURRENT_RUNS` evaluations (default 1) run at the same time; each running evaluation
+At most n evaluations (default 3; administrators set it on the Run queue page) run at the same time; each running evaluation
 holds a **run slot**. Further evaluations wait in the **queue** (shown as *Pending · queued*) and start
 in order when a slot is free. The **Run slots** button above the list (and on a queued evaluation's
 Progress tab, and the System page) shows:
@@ -584,6 +816,32 @@ printed nothing for 15 minutes. The owner (or, for public evaluations, an admini
 Other people's private evaluations are listed as "a private evaluation", without details.
 
 ---
+
+### Run queue and server restarts
+
+**Menu: Evaluate → Run queue.** At most *n* evaluations run at the same time (default 3). The others wait in the
+queue and start in order.
+
+* **Administrators** set the number of parallel runs and can **pause** the queue (running evaluations continue;
+  nothing new starts) in the queue settings at the top of the page. `MAX_CONCURRENT_RUNS` in `.env` is only the
+  starting value.
+* **Reorder** queued evaluations with the arrows (top, up, down, bottom).
+* **Runs survive server restarts.** `main.py` runs as its own process. When the dashboard server restarts (an update,
+  a crash, a reboot of the service), it finds the running evaluations again from their process ids and log files and
+  follows them; the slot list marks them *followed again*. Their output since the restart is read from the log file.
+* **Check** asks the server to look at one run now: is the process alive, did it finish while nobody watched? A run
+  whose process is gone is finished with the exit code it left (or marked failed).
+* The server itself is kept running by a supervisor (`scripts/start-services.ps1`): it restarts the server after a
+  crash and writes `runtime/logs/server.log`.
+
+**Resume** continues a stopped or failed evaluation in the same evalkit job: finished datasets are kept. Changes to
+the model profile are used, except changes to generation settings (see
+Generation settings). **Run again** starts from scratch with the current profile and suite.
+
+Job folders are named `<model>_<suite>_<YYYYMMDD-HHMMSS>` (e.g. `qwen3.5-4b_core_20261123-180739`), so they sort by
+model. Folders from before 2026-12-21 (`<time>_<model>_<suite>`) can be renamed; see the developer guide,
+*Renaming old job folders*.
+
 
 ## 8. Following a running evaluation
 
@@ -665,24 +923,79 @@ score per metric.
 This is where you find *why* a model loses points: answer-extraction failures, truncated outputs,
 wrong formats.
 
+
+#### Where the answer is in the output
+
+In **Samples**, the model's output is marked so you can see at a glance why a document scored as it did:
+
+| Mark | Meaning |
+|---|---|
+| green | the reference (gold) answer appears here; for `#### 42` or `\boxed{42}` style golds the number is matched, so `$42`, `42.0` and `1,234` / `1234` count |
+| blue | the answer evalkit extracted (the last occurrence) |
+| both | the extracted answer is the reference answer |
+
+The **Gold** field is marked the same way. For multiple choice (log-likelihood) the options are listed with the
+gold option and the option the model scored most likely. A green mark without a blue one usually means the model knew
+the answer but the extraction did not find it (format problem).
+
 ### Breakdown
 
-* **Score per category** of a category field the dataset provides (e.g. subject, difficulty), with
-  intervals. A field counts as a category when most documents (80 %) have it, its values are short
-  single-line labels (at most 60 characters) and they repeat (at least 2 documents per value on
-  average). Question text that happens to be short enough to be stored (e.g. a few HumanEval prompts)
-  is not offered. Tasks without such a field (HumanEval, MBPP) show only the distribution.
-* **Distribution by outcome:** prompt tokens, output tokens and latency of right vs wrong answers.
-  For example, long outputs that are wrong often point to runaway thinking.
+**Score by category**: the score per value of a field the dataset provides (subject, difficulty, source, answer
+letter, ...), with Wilson 95% intervals and the number of documents. Choose the field at the top; **Table** shows the
+numbers.
+
+* A field is offered when most documents (80%) have it, its values are short single-line labels (at most 60
+  characters) and they repeat (at least 2 documents per value on average). Tasks without such a field (HumanEval,
+  MBPP) show only the distribution. *no category fields* means none qualified.
+* Use it to find weak areas: an MMLU-Pro score of 62% can hide 40% on law and 80% on biology. Wide intervals (few
+  documents) mean the difference may be noise.
+
+**Distribution by outcome**: prompt tokens, output tokens and latency of correct, wrong and not scored answers, with
+the averages (**Avg output tok.**, **Avg latency**). Long wrong answers usually mean rambling or unfinished reasoning;
+check them in Samples. Token counts need a local tokenizer (the model profile's tokenizer path).
 
 ### Performance
 
-* **Wall time** per dataset,
-* **Documents / minute**,
-* **Generated tokens**,
-* latency percentiles (p50, p95),
-* **Request errors**, and **unfinished thinking** (outputs cut off before the think end token).
+How long the run took and where the time went.
 
+| Part | Meaning |
+|---|---|
+| Wall time (datasets) | the sum of the datasets' durations |
+| Documents / minute | documents scored per minute over that time |
+| Generated tokens | output tokens in total, and per second |
+| Request errors · unfinished thinking | requests the server answered with an error (after retries), and thinking-mode answers cut off before the think end token (scored as wrong) |
+| Time per dataset | a bar per dataset (the 30 slowest when there are more) |
+| Table | per dataset: documents, duration, documents per minute, average prompt / output tokens, latency p50 / p95, errors and the scoring method |
+
+* High latency p95 with low p50: a few very long answers; raise the timeout or lower `max_gen_toks`.
+* Errors: the server was overloaded or timed out; lower the profile's concurrency or raise its timeout, then **Resume**.
+* Many unfinished thinking answers: the answer budget is too small for the model; raise `max_gen_toks` (dataset's
+  Generation settings) and run again.
+
+### Analysis report
+
+**Tab: Analysis report** (users with *Analysis*, on a finished evaluation). A report on one evaluation: where the model
+is weak and what to train next.
+
+1. **Per benchmark**: the score against reference levels (*below minimum*, *minimum*, *usable*, *strong*) from
+   `references/standards/llm-thresholds.json`, the random-guess baseline, the gap to *usable*, and whether the
+   interval is too wide to decide.
+2. **Per subject**: the weakest subjects inside each benchmark (e.g. MMLU-Pro law), at least 10 documents each.
+3. **Run problems**: truncated answers (> 3%), missing answers (> 5%), request errors (> 1%): fix these before
+   reading the scores.
+4. **Per domain** (knowledge, reasoning, math, code, instruction following, long context, ...): the level and the
+   **training suggestions**: the domains and subjects that need data most.
+5. **Teacher LLM** (optional, switch *Teacher LLM*): the analysis LLM (System → Settings) reads up to *n* failed
+   samples per weak benchmark and labels each with an error category (knowledge gap, reasoning error, calculation
+   error, format / extraction, instruction not followed, truncated, ...) with the decisive part of the answer. The
+   report then counts the categories and writes the summary.
+
+Press **Generate report**; earlier reports stay in the history list. **Markdown**, **HTML** and **Print** export it.
+
+> **Note:** No standard (NIST AI RMF, the EU AI Act, ISO/IEC 42001) sets numeric minimum scores for general LLM
+> benchmarks; they require you to define and document your own. The levels used here are engineering reference
+> levels collected from published model reports and leaderboards (93 sources, written up in
+> `references/standards/README.md`). Adjust them to your use case.
 ### Log
 
 The full output of the run, live while it runs.
@@ -743,6 +1056,25 @@ job. Click a cell to open that evaluation's Results; click a benchmark name for 
   **suite**, use full runs, and check the tooltips.
 * Overlapping 95% intervals mean the lead may be noise; use **Compare** for a significance test.
 * Reference (published) scores are never mixed in; private models appear only for their owner.
+
+#### Layouts and options
+
+| Control | Effect |
+|---|---|
+| Suite | only the benchmarks of that suite. Empty = every benchmark any model has |
+| Models | only the chosen models. Empty = all |
+| **latest run** / **best run** | a model evaluated several times: its most recent result per benchmark, or its highest |
+| include unfinished / failed runs | also use running, failed and partly finished evaluations (marked *incomplete* in the tooltip) |
+| **benchmarks as rows** / **models as rows** | benchmarks as rows suits many benchmarks (scroll down through them); models as rows suits many models: click a benchmark header to sort by it |
+| filter benchmarks | only benchmarks whose name contains the text |
+| all models / top N by mean | keep the N models with the best mean |
+| **by domain** | group the benchmarks by domain (code, knowledge, math, ...): group rows, or header groups in *models as rows* |
+| **compact** | smaller cells and no metric line, to fit more on the screen |
+| **chart** | show or hide the *Mean score per model* chart (a horizontal bar per model) |
+
+The header, the benchmark (or model) column and the summary (Mean, Rank, Benchmarks) stay in place while the table
+scrolls in both directions. The layout, grouping and compact choice are remembered in the browser.
+
 
 ### Compare
 
@@ -1013,6 +1345,104 @@ the Average and many benchmarks more than one row.
 
 ---
 
+#### Filtering the published models
+
+Next to the source list, **Compare with mine** narrows the published field:
+
+| Filter | Keeps |
+|---|---|
+| search | models whose name contains the text |
+| organizations | models of the chosen makers (Qwen, Meta, Google, ...) |
+| dense / MoE | dense models or mixture-of-experts models |
+| released | models released in the chosen years |
+| context ≥ | models with at least this context length |
+| similar size, base / instruct | as above |
+| shown | how many published models the ranking lists |
+
+**Reset** clears them. Ranks are recomputed for the filtered field. Clicking a model in the ranking table or the chart
+opens its drawer in place; **Highlight in this comparison** marks it in the charts. The page remembers the last
+evaluation you compared.
+
+#### Keeping published scores up to date
+
+**Reference → Sources → Automatic updates** (administrators change it; everyone sees the log).
+
+| Setting | Effect |
+|---|---|
+| Import again every *n* hours | the chosen sources are imported again on a schedule |
+| Sources | Model-card tables (`references/*.yaml`), eval_project tables, EvalPlus, Open LLM Leaderboard v2 / v1 (online) |
+| Watch the references/ folder | a table added to or changed in `eval_dashboard/references/` is imported within seconds |
+| **Update now** | import the chosen sources once, now |
+
+The log lists every update: when, what started it (*schedule*, *manual*, *folder*), the sources (red = failed, hover
+for the error), the **new models** and the number of scores added, changed or removed; expand a row for the details
+per source. New models are announced on open pages.
+
+Online sources need network access. Without it, an update keeps the copy downloaded before and logs an error; tables
+in `references/` always work offline. A source in the Trash is not imported again until it is restored.
+
+**Example 1: a new model is released.** Its model card has a table with MMLU-Pro, GPQA and LiveCodeBench. Create
+`eval_dashboard/references/acme_nova.yaml`:
+
+```yaml
+id: acme_nova
+title: Acme Nova model card
+url: https://huggingface.co/acme/nova-8b
+model_kind: instruct
+benchmarks:
+  MMLU-Pro:
+    setting: 5-shot CoT
+    evalkit:
+    - entry: mmlu_pro
+      metric: exact_match
+      filter: custom-extract
+  GPQA Diamond:
+    setting: 0-shot CoT
+  LiveCodeBench:
+    setting: v6, pass@1
+models:
+  nova-8b:
+    MMLU-Pro: 71.2
+    GPQA Diamond: 52.0
+    LiveCodeBench: 38.5
+model_info:
+  nova-8b:
+    size_b: 8.0
+    kind: instruct
+    hf_id: acme/nova-8b
+    released: 2026-12
+```
+
+Within a few seconds the log shows *folder · cards · 1 new model: nova-8b*, and the model appears in Reference
+models, Published scores and Compare with mine. `evalkit` under a benchmark tells Compare with mine which of your
+results to compare (here your `mmlu_pro` entry); benchmarks without it are *published only*.
+`scripts/build-reference-tables.py` writes such files from official model cards automatically.
+
+**Example 2: a CSV from a spreadsheet.** Sources → **Upload a table** with a file such as
+
+```csv
+model,benchmark,value,size_b,kind,setting
+nova-8b,MMLU-Pro,71.2,8,instruct,5-shot CoT
+nova-8b,GPQA Diamond,52.0,8,instruct,0-shot CoT
+```
+
+**Example 3: from a script** (a nightly job on another machine):
+
+```sh
+curl -b "evd_session=<admin session>" -H "Content-Type: application/json" \
+  -d '{"filename":"acme_nova.yaml","text":"<the YAML above as a string>"}' \
+  http://dashboard:4000/api/references/upload
+curl -b "evd_session=<admin session>" -X POST http://dashboard:4000/api/references/updates/run
+```
+
+**Example 4: an offline machine.** Online leaderboards cannot be downloaded there. Run the import on a connected
+machine, copy `runtime/references/` (the downloaded copies) and the `references/` folder to the offline one, then
+press **Update now** there with only *Model-card tables* ticked (or keep the folder watch on).
+
+**Example 5: daily refresh.** Tick *Import again every 24 hours* with Model-card tables, eval_project tables and
+EvalPlus. Each morning the log shows what changed; nothing else is needed.
+
+
 ## 11. Importing existing evalkit jobs
 
 **Menu: Evaluate → Import jobs**
@@ -1032,6 +1462,41 @@ status and whether they were already imported.
 > few seconds.
 
 ---
+
+## Deleting and the Trash
+
+Deleting anything (an evaluation, a model profile, a test suite, a dataset added with Load JSON, an account, a
+published-score source) first checks what depends on it, then moves it to the **Trash** (**Menu: Manage → Trash**).
+Nothing is removed at once.
+
+**The dependency check.** Opening a delete confirmation lists:
+
+* in red, what **blocks** the delete; **Delete** is disabled until it is resolved:
+
+| Item | Blocked by |
+|---|---|
+| model profile, test suite | an evaluation that uses it and is running or queued |
+| dataset | a test suite that contains it (remove it from the suite first); catalog entries cannot be deleted |
+| evaluation | running (use **Force stop and delete**) |
+| account | your own account; the last administrator |
+
+* below, what the delete **affects** but does not block: the finished evaluations of a model or suite (their results
+  stay, but Run again, Resume and Copy need the item back), the results and samples of an evaluation (hidden with it),
+  the owned items of an account (transferred to you), the scores of a source.
+
+**In the Trash.** A deleted item is hidden everywhere: lists, pickers, the leaderboard, comparisons, counts. It
+keeps its name, so a new item with the same name is refused until the deleted one is restored or deleted for good.
+The Trash lists the type, name, when and by whom.
+
+| Action | Who | Effect |
+|---|---|---|
+| **Restore** | the owner, the person who deleted it, an administrator (accounts, datasets, sources: administrators) | back as it was, with its results |
+| **Delete permanently** | administrators | removed for good, with its stored results and samples |
+
+* evalkit job folders are never removed. A permanently deleted evaluation can be read in again with **Import jobs**.
+* A deleted account cannot sign in. Restored, it signs in again (an external account only if that person has not
+  signed in again since: that created a new account).
+
 
 ## 12. System page
 
@@ -1073,6 +1538,57 @@ restarted afterwards.
 | Timeout (s) | 300 | 10–1800. |
 
 ---
+
+## Glossary of the interface
+
+| Term | Meaning |
+|---|---|
+| attempt | one start of an evaluation; Resume adds one (Configuration tab) |
+| benchmark / entry | one item of a test suite, e.g. `mmlu`; its headline score is what tables show |
+| leaf task / subtask | the smallest unit evalkit runs, e.g. `mmlu_astronomy`; a group's score is computed from them |
+| headline score | the benchmark's main metric (accuracy-like metrics in %, perplexity raw) |
+| metric · filter | e.g. `exact_match · flexible-extract`: how the answer is scored and how it was extracted from the output |
+| 95% interval (CI) | the range the true score lies in with 95% confidence; overlapping intervals mean the difference may be noise |
+| n | number of documents scored |
+| subset / partial | the run used a limit (e.g. 50 documents per task): numbers are less precise and not comparable with full runs |
+| incomplete | some leaf tasks of the benchmark have not finished (yet) |
+| request types LL / GEN / PPL / EXEC | log-likelihood (multiple choice), generation, perplexity, generated code that is executed |
+| few-shot | solved examples put before the question |
+| limit | documents per leaf task: a count or a fraction |
+| gen_kwargs | generation settings; see Generation settings |
+| checkpoint | a training stage of a model (tag on an evaluation) used by Model progress |
+| run slot | a place for one running evaluation; see Run queue |
+| pending · queued | waiting for a free run slot |
+| followed again | a run the server found again after a restart |
+| Resume / Run again / Copy | continue in the same job / start the same evaluation from scratch / a new evaluation with the same settings |
+| job / job id | evalkit's output folder of a run, `<model>_<suite>_<time>` |
+| public / private | who sees a model's evaluations |
+| reference / published | scores reported by others (model cards, leaderboards), shown only in the Reference section |
+| mapped / published only | a published benchmark that can / cannot be computed from your results |
+| level (minimum, usable, strong) | reference levels of the Analysis report |
+| Trash | deleted items, restorable; see Deleting and the Trash |
+| waiting for approval | an account an administrator has not approved yet; see Registration approval |
+
+### More questions
+
+**What does `dtype` in a model profile mean?**
+The number format the weights are loaded in: `auto` (what the checkpoint says), `bfloat16`, `float16` or `float32`. It matters only for the **hf** backend (the model is loaded in Python); `bfloat16` halves the memory of `float32` with practically the same scores on current GPUs, `float16` can overflow on some models. For **vLLM** the server decides (`vllm serve --dtype`); the profile's dtype is not sent.
+
+**How do `max_length` and `max_gen_toks` relate?**
+`max_length` is the context window for **prompt + answer** (tokens); for vLLM at most the server's `max_model_len`. `max_gen_toks` is the **answer** budget (the profile's value is used only when the task and the suite set none). They must fit together: longest prompt + max_gen_toks ≤ max_length. lm-eval keeps only the last `max_length − max_gen_toks` prompt tokens; before sending anything evalkit checks every request, and when an answer budget does not fit next to its prompt it runs the task with the budget that fits and records the change with the results. A prompt longer than max_length stops the task with a message to raise max_length. See Generation settings.
+
+**Do I need a `load.json` (Load JSON file) for every eval_project run?**
+No. Runs use the test suites and eval_project's task YAMLs; the catalog is exported from eval_project automatically (**Sync from project**). A JSON file loaded with **Load JSON** only *adds* names the export does not know yet or *enriches* entries (a description, size, licence). See Loading your own datasets.
+
+**What does *q35* / *Qwen3.5 card* mean on a dataset?**
+The `evalkit_q35_*` tasks eval_project added to reproduce the Qwen3.5 model card: chat prompts in thinking mode with the card's settings (e.g. `evalkit_q35_ifbench`, `evalkit_q35_livecodebench_v6`). Run them with a thinking profile; see The dataset drawer.
+
+**What does **Inspect** do on a dataset?**
+It builds the dataset offline in eval_project, the way a run does (no model involved, a few seconds), and lists its exact leaf tasks with request type, splits and number of documents, the metrics, an example document, and which subtasks fail to build here. It also updates the Documents and Request types columns.
+
+**Can I get a deleted item back?**
+Yes, from the Trash, until an administrator deletes it permanently.
+
 
 ## 13. Troubleshooting
 
@@ -1290,6 +1806,90 @@ restoring. Docker alternative (database only, compact):
 `docker compose exec mongo mongodump --db eval_dashboard --archive=/data/db/evd-backup.archive.gz --gzip`,
 restore with `mongorestore --drop --archive=... --gzip`. Schedule with Windows `schtasks` or Linux cron
 (see the HTML guide). Copy backups to another disk; they contain accounts and all results.
+
+### Upgrading, or moving the database to an offline machine
+
+Use this when you bring a new version of eval_dashboard to a machine (often an offline one) that has its own
+database, or when you move a database from one machine to another. Every step works without network.
+
+**What this version changes in the database.** No migration script is needed: the new version reads an older
+database as it is, and adds what it needs on start.
+
+| Change | Older data | Effect |
+|---|---|---|
+| `deletedAt`, `deletedBy`, `deletedNote` on evaluations, models, suites, datasets, users and results (soft delete, Trash) | no field = not deleted | nothing to do |
+| `approval`, `approvalBy`, `approvalAt`, `approvalNote` on users (registration approval) | no field = approved | existing accounts keep signing in |
+| new `settings` keys: `runQueue`, `registration`, `referenceUpdates`, `referenceUpdateLog` | missing = defaults (3 parallel runs, approval on, updates off) | set them in the UI after the first start |
+| `insights` with scope `evaluation-report` (analysis reports) | none | |
+| evalkit job ids `<model>_<suite>_<time>` (`evaluations.jobId`, `jobDir`, `taskresults.jobId`, `entryresults.jobId`) | `<time>_<model>_<suite>` | job folders and database must use the same names: step 6 |
+| indexes on the new fields | | created when the server starts |
+
+> **Warning:** do not run an **older** dashboard version against a database the new version has used: it ignores
+> `deletedAt` and `approval`, so deleted items reappear and accounts waiting for approval can sign in. To go back,
+> restore the backup taken in step 2 (see *Going back* below).
+
+**Step by step** (paths for Windows; on Linux use `scripts/*.sh` and `.tools/linux/node/bin/node`):
+
+1. **On the source machine** (only when the database moves too): let running evaluations finish or stop them, then
+   ```
+   cd eval_dashboard\server
+   ..\.tools\node\node.exe scripts\backup.mjs create --files --label for-offline
+   ..\.tools\node\node.exe scripts\backup.mjs verify ..\runtime\backups\<folder>
+   ```
+   Copy the backup folder, the new `eval_dashboard` folder (or a `git bundle` of branch `work`) and, if it changed,
+   `eval_project` to the offline machine (USB disk, network share). `.env` is not in git: keep the offline
+   machine's own, or copy it.
+2. **On the offline machine, back up the current database first**, with the server still running:
+   ```
+   cd eval_dashboard\server
+   ..\.tools\node\node.exe scripts\backup.mjs create --files --label before-upgrade
+   ```
+3. **Stop the services**: `powershell -ExecutionPolicy Bypass -File scripts\stop-services.ps1`. It refuses while an
+   evaluation is running or queued; wait, or add `-Force` (running `main.py` processes keep running and are followed
+   again after the start).
+4. **Put the new code in place**: copy the folder over the old one (keep `.env` and `runtime/`), or
+   `git pull <bundle> work`. `node_modules` and `client/dist` are part of the folder; if they are missing:
+   `npm ci --offline --cache ..\.tools\npm-cache` in `server/` and `client/`, then `npm run build` in `client/`.
+   Compare `.env` with `.env.example` for new keys (`REGISTRATION_APPROVAL`; `MAX_CONCURRENT_RUNS` is only the
+   starting value now).
+5. **Restore the database** (only when it moves from the source machine; skip this to keep the offline machine's own
+   data). Start only MongoDB (`scripts\start-mongo.ps1`), then
+   ```
+   cd eval_dashboard\server
+   ..\.tools\node\node.exe scripts\backup.mjs restore <copied backup folder> --files --yes ^
+     --map D:/cosmos/eval_dashboard=E:/work/eval_dashboard --map D:/cosmos/eval_project=E:/work/eval_project
+   ```
+   `--map` rewrites the folder paths stored in the database (job folders, logs, YAML) when the folders are in another
+   place; leave it out when the paths are the same. The restore checks the backup first and takes a `-pre-restore`
+   safety backup of the database it replaces.
+6. **Job folder names.** evalkit now names job folders `<model>_<suite>_<time>` (was `<time>_<model>_<suite>`);
+   the database and the folders must agree. With MongoDB running (step 5) and the dashboard stopped:
+   ```
+   cd eval_dashboard\server
+   ..\.tools\node\node.exe scripts\rename-jobs.mjs            # dry run: lists what would change
+   ..\.tools\node\node.exe scripts\rename-jobs.mjs --apply    # renames the folders and updates the database
+   ```
+   This handles every case: old folders with an old database (both change), old folders with a database restored
+   from a machine that already uses the new names (only the folders change), and nothing to do (a second run finds
+   nothing). It works on the dashboard's jobs folder (`runtime/outputs/jobs`); run it once more for evalkit's own one:
+   `--root <eval_project>/outputs/jobs --apply`. Running jobs and
+   folders open in another program are skipped; run it again later. Without Node or with the database on another
+   machine, use `python scripts\rename_jobs.py` (standard library only; `--mongosh-script` writes the database
+   update to run where MongoDB is; see [Renaming old job folders](DEVELOPER_GUIDE.md#renaming-old-job-folders) in the developer guide).
+7. **Start**: `powershell -ExecutionPolicy Bypass -File scripts\start-services.ps1`. Check
+   `runtime/logs/server.log` for `API + Socket.IO on http://localhost:4000` and the lines *run queue: …*,
+   *references: automatic updates …*.
+8. **Check**: sign in; open a few evaluations (Results, Samples, Configuration → job folder exists); **Users**:
+   existing accounts are *approved*; **Run queue**: set the number of parallel runs; **Reference → Sources**: turn on
+   automatic updates if wanted (online sources stay unavailable offline; model-card tables work).
+   `node scripts/offline-check.mjs` checks the offline kit.
+
+**Going back.** Stop the services, put the old code back, start only MongoDB, restore the `before-upgrade` backup
+(`backup.mjs restore ..\runtime\backups\<…-before-upgrade> --files --yes`), start again. The old database expects the
+old job folder names: rename the folders back using the list step 6 wrote (`runtime/logs/rename-jobs-<time>.json`,
+old → new).
+
+**Without the backup tool** (MongoDB data folder copy, same MongoDB version only): see *File-level copy* below.
 
 ---
 

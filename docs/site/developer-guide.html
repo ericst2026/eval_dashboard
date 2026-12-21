@@ -39,6 +39,7 @@
     <a href="#docker-build" class="sub">Docker: building the image</a>
     <a href="#docker-data" class="sub">Docker: moving data in</a>
     <a href="#backup">Backup and restore</a>
+    <a href="#backup-upgrade" class="sub">Upgrading / moving to offline</a>
     <a href="#offline">Working offline</a>
     <a href="#launch-check">Launch checklist</a>
     <a href="#launch-services" class="sub">Stopping and starting services</a>
@@ -46,6 +47,7 @@
     <a href="#config">Configuration (.env)</a>
     <a href="#running">Running &amp; debugging</a>
     <a href="#where-to-look" class="sub">Where to look</a>
+    <a href="#rename-jobs" class="sub">Renaming old job folders</a>
   </div>
   <div class="group"><div class="group-title">Architecture</div>
     <a href="#layout">Repository layout</a>
@@ -480,6 +482,40 @@ npm --prefix server run db:backup -- --uri mongodb://127.0.0.1:27018/eval_dashbo
     (for Docker: <code>=/app</code> and <code>=/workspace/eval_project</code>). Restoring into another database: <code>--uri mongodb://…/other_name</code>.
     The format does not depend on the MongoDB version, so a backup of the Windows 4.4 database restores into 8.0 and back.</p>
 
+  <h3 id="backup-upgrade">Upgrading, or moving the database to an offline machine</h3>
+  <p>Use this when you bring a new version of eval_dashboard to a machine (often an offline one) that has its own database, or when you move a database from one machine to another. Every step works without network.</p>
+  <p><b>What this version changes in the database.</b> No migration script is needed: the new version reads an older database as it is, and adds what it needs on start.</p>
+  <div class="table-wrap"><table>
+    <tr><th>Change</th><th>Older data</th><th>Effect</th></tr>
+    <tr><td><code>deletedAt</code>, <code>deletedBy</code>, <code>deletedNote</code> on evaluations, models, suites, datasets, users and results (soft delete, <a href="user-guide.html#trash">Trash</a>)</td><td>no field = not deleted</td><td>nothing to do</td></tr>
+    <tr><td><code>approval</code>, <code>approvalBy</code>, <code>approvalAt</code>, <code>approvalNote</code> on users (<a href="user-guide.html#registration-approval">registration approval</a>)</td><td>no field = approved</td><td>existing accounts keep signing in</td></tr>
+    <tr><td>new <code>settings</code> keys: <code>runQueue</code>, <code>registration</code>, <code>referenceUpdates</code>, <code>referenceUpdateLog</code></td><td>missing = defaults (3 parallel runs, approval on, updates off)</td><td>set them in the UI after the first start</td></tr>
+    <tr><td><code>insights</code> with scope <code>evaluation-report</code> (analysis reports)</td><td>none</td><td></td></tr>
+    <tr><td>evalkit job ids <code>&lt;model&gt;_&lt;suite&gt;_&lt;time&gt;</code> (<code>evaluations.jobId</code>, <code>jobDir</code>, <code>taskresults.jobId</code>, <code>entryresults.jobId</code>)</td><td><code>&lt;time&gt;_&lt;model&gt;_&lt;suite&gt;</code></td><td>job folders and database must use the same names: step 6</td></tr>
+    <tr><td>indexes on the new fields</td><td></td><td>created when the server starts</td></tr>
+  </table></div>
+  <div class="callout warn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 9v4M12 17h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/></svg><div><p><b>Warning:</b> do not run an <b>older</b> dashboard version against a database the new version has used: it ignores <code>deletedAt</code> and <code>approval</code>, so deleted items reappear and accounts waiting for approval can sign in. To go back, restore the backup taken in step 2 (see <i>Going back</i> below).</p></div></div>
+  <p><b>Step by step</b> (paths for Windows; on Linux use <code>scripts/*.sh</code> and <code>.tools/linux/node/bin/node</code>):</p>
+  <ol class="steps">
+    <li><strong>On the source machine</strong> (only when the database moves too): let running evaluations finish or stop them, then<pre><code class="lang-sh">cd eval_dashboard\server
+..\.tools\node\node.exe scripts\backup.mjs create --files --label for-offline
+..\.tools\node\node.exe scripts\backup.mjs verify ..\runtime\backups\&lt;folder&gt;</code></pre><p>Copy the backup folder, the new <code>eval_dashboard</code> folder (or a <code>git bundle</code> of branch <code>work</code>) and, if it changed, <code>eval_project</code> to the offline machine (USB disk, network share). <code>.env</code> is not in git: keep the offline machine's own, or copy it.</p></li>
+    <li><strong>On the offline machine, back up the current database first</strong>, with the server still running:<pre><code class="lang-sh">cd eval_dashboard\server
+..\.tools\node\node.exe scripts\backup.mjs create --files --label before-upgrade</code></pre></li>
+    <li><strong>Stop the services</strong><code>powershell -ExecutionPolicy Bypass -File scripts\stop-services.ps1</code>. It refuses while an evaluation is running or queued; wait, or add <code>-Force</code> (running <code>main.py</code> processes keep running and are followed again after the start).</li>
+    <li><strong>Put the new code in place</strong>copy the folder over the old one (keep <code>.env</code> and <code>runtime/</code>), or <code>git pull &lt;bundle&gt; work</code>. <code>node_modules</code> and <code>client/dist</code> are part of the folder; if they are missing: <code>npm ci --offline --cache ..\.tools\npm-cache</code> in <code>server/</code> and <code>client/</code>, then <code>npm run build</code> in <code>client/</code>. Compare <code>.env</code> with <code>.env.example</code> for new keys (<code>REGISTRATION_APPROVAL</code>; <code>MAX_CONCURRENT_RUNS</code> is only the starting value now).</li>
+    <li><strong>Restore the database</strong> (only when it moves from the source machine; skip this to keep the offline machine's own data). Start only MongoDB (<code>scripts\start-mongo.ps1</code>), then<pre><code class="lang-sh">cd eval_dashboard\server
+..\.tools\node\node.exe scripts\backup.mjs restore &lt;copied backup folder&gt; --files --yes ^
+  --map D:/cosmos/eval_dashboard=E:/work/eval_dashboard --map D:/cosmos/eval_project=E:/work/eval_project</code></pre><p><code>--map</code> rewrites the folder paths stored in the database (job folders, logs, YAML) when the folders are in another place; leave it out when the paths are the same. The restore checks the backup first and takes a <code>-pre-restore</code> safety backup of the database it replaces.</p></li>
+    <li><strong>Job folder names.</strong> evalkit now names job folders <code>&lt;model&gt;_&lt;suite&gt;_&lt;time&gt;</code> (was <code>&lt;time&gt;_&lt;model&gt;_&lt;suite&gt;</code>); the database and the folders must agree. With MongoDB running (step 5) and the dashboard stopped:<pre><code class="lang-sh">cd eval_dashboard\server
+..\.tools\node\node.exe scripts\rename-jobs.mjs            # dry run: lists what would change
+..\.tools\node\node.exe scripts\rename-jobs.mjs --apply    # renames the folders and updates the database</code></pre><p>This handles every case: old folders with an old database (both change), old folders with a database restored from a machine that already uses the new names (only the folders change), and nothing to do (a second run finds nothing). It works on the dashboard's jobs folder (<code>runtime/outputs/jobs</code>); run it once more for evalkit's own one: <code>--root &lt;eval_project&gt;/outputs/jobs --apply</code>. Running jobs and folders open in another program are skipped; run it again later. Without Node or with the database on another machine, use <code>python scripts\rename_jobs.py</code> (standard library only; <code>--mongosh-script</code> writes the database update to run where MongoDB is; see <a href="#rename-jobs">Renaming old job folders</a>).</p></li>
+    <li><strong>Start</strong><code>powershell -ExecutionPolicy Bypass -File scripts\start-services.ps1</code>. Check <code>runtime/logs/server.log</code> for <code>API + Socket.IO on http://localhost:4000</code> and the lines <i>run queue: …</i>, <i>references: automatic updates …</i>.</li>
+    <li><strong>Check</strong>sign in; open a few evaluations (Results, Samples, Configuration → job folder exists); <strong>Users</strong>: existing accounts are <i>approved</i>; <strong>Run queue</strong>: set the number of parallel runs; <strong>Reference → Sources</strong>: turn on automatic updates if wanted (online sources stay unavailable offline; model-card tables work). <code>node scripts/offline-check.mjs</code> checks the offline kit.</li>
+  </ol>
+  <p><b>Going back.</b> Stop the services, put the old code back, start only MongoDB, restore the <code>before-upgrade</code> backup (<code>backup.mjs restore ..\runtime\backups\&lt;…-before-upgrade&gt; --files --yes</code>), start again. The old database expects the old job folder names: rename the folders back using the list step 6 wrote (<code>runtime/logs/rename-jobs-&lt;time&gt;.json</code>, old → new).</p>
+  <p><b>Without the backup tool</b> (MongoDB data folder copy, same MongoDB version only): see <i>File-level copy</i> below.</p>
+
   <h3 id="backup-docker">Docker</h3>
   <pre><code class="lang-sh"># from the host, through the published MongoDB port (MONGO_HOST_PORT, here 27018)
 npm --prefix server run db:backup -- --uri mongodb://127.0.0.1:27018/eval_dashboard --label docker
@@ -768,6 +804,21 @@ npm --prefix server start        # API + client/dist + /docs on :4000</code></pr
     <tr><td><code>GET /api/evaluations/:id</code></td><td>Status, progress, error, command, pid, exit code.</td></tr>
     <tr><td><code>.tools\mongodb\bin\mongo.exe eval_dashboard</code></td><td>MongoDB shell, e.g. <code>db.evaluations.find({status:'error'}).pretty()</code>.</td></tr>
   </table></div>
+  <h3 id="rename-jobs">Renaming old job folders</h3>
+  <p>Job folders made before 2026-12-21 are named <code>&lt;time&gt;_&lt;model&gt;_&lt;suite&gt;</code>. Two tools rename them to <code>&lt;model&gt;_&lt;suite&gt;_&lt;time&gt;</code> and update every reference (the folder, <code>job_id</code> and paths in its text files, the dashboard's <code>evaluations</code>, <code>taskresults</code> and <code>entryresults</code>). Both do a dry run unless given <code>--apply</code>, skip running jobs and taken names, and are safe to run twice. Stop the dashboard and take a backup first (<code>npm run db:backup</code> in <code>server/</code>, and a copy of the jobs folder).</p>
+  <p>On the dashboard machine (Node, reads <code>.env</code>):</p>
+  <pre><code class="lang-text">cd server
+npm run jobs:rename                                   # dry run
+node scripts/rename-jobs.mjs --apply                  # runtime/outputs/jobs + MONGO_URI
+node scripts/rename-jobs.mjs --root D:/cosmos/eval_project/outputs/jobs --apply</code></pre>
+  <p>Offline, or where only Python is installed (<code>scripts/rename_jobs.py</code>, standard library only; copy the one file):</p>
+  <pre><code class="lang-text">python rename_jobs.py --root &lt;eval_project&gt;/outputs/jobs                  # dry run
+python rename_jobs.py --root &lt;eval_project&gt;/outputs/jobs --apply --mongosh-script update-db.js
+mongosh "mongodb://127.0.0.1:27017/eval_dashboard" update-db.js           # or the legacy mongo shell</code></pre>
+  <p><code>--apply</code> also writes <code>&lt;jobs folder&gt;/../jobs_renamed_&lt;date&gt;.json</code> (<code>{"old": "new"}</code>). If the folders were renamed already, update only the database from that record: <code>python rename_jobs.py --from-record outputs/jobs_renamed_2026-12-21.json --mongosh-script update-db.js</code> (or <code>--mongo-uri &lt;uri with database&gt;</code> to update directly; needs <code>pymongo</code>).</p>
+  <p>To reproduce a failing run outside the dashboard, copy the command from the evaluation's <b>Configuration</b> tab and run it in <code>D:\cosmos\eval_project</code>.</p>
+  <p>---</p>
+
   <p>To reproduce a failing run outside the dashboard, copy the command from the evaluation's <b>Configuration</b> tab and run it in <code>D:\cosmos\eval_project</code>.</p>
 
   <!-- ============================================================ -->
