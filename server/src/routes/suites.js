@@ -4,8 +4,10 @@ import yaml from 'js-yaml';
 import { Router } from 'express';
 import { config } from '../config.js';
 import { Dataset, Evaluation, Suite } from '../models/index.js';
-import { canEditSuite, evaluationFilter, ownerNames } from '../services/access.js';
-import { requireAdmin } from '../services/auth.js';
+import { canEditSuite, evaluationFilter, ownerNames, PERMISSION_DENIED } from '../services/access.js';
+import { requireAdmin, requirePermission } from '../services/auth.js';
+
+const configure = requirePermission('configure');
 import { refreshInventory } from '../services/inventory.js';
 import { cleanSuite, validateSuite } from '../services/evalkitSchema.js';
 import { importProjectSuites } from '../services/projectConfigs.js';
@@ -25,7 +27,7 @@ async function editableSuite(id, user) {
   let doc = null;
   try { doc = await Suite.findById(id); } catch { /* bad id */ }
   if (!doc) throw httpError(404, 'suite not found');
-  if (!canEditSuite(doc, user)) throw httpError(403, 'only an administrator can do this');
+  if (!canEditSuite(doc, user)) throw httpError(403, PERMISSION_DENIED.configure);
   return doc;
 }
 
@@ -89,13 +91,13 @@ router.get('/:id', ah(async (req, res) => {
   res.json({ ...(await withDatasetInfo(s)), yaml: dumpYaml(suiteYamlData(s)), canEdit: canEditSuite(s, req.user) });
 }));
 
-router.post('/', requireAdmin, ah(async (req, res) => {
+router.post('/', configure, ah(async (req, res) => {
   const suite = checked(req.body);
   if (await Suite.exists({ name: suite.name, category: { $ne: 'reference' } })) throw httpError(409, `a suite named "${suite.name}" exists already`);
   res.status(201).json(await Suite.create({ ...suite, source: 'dashboard', owner: req.user._id }));
 }));
 
-router.put('/:id', requireAdmin, ah(async (req, res) => {
+router.put('/:id', configure, ah(async (req, res) => {
   const doc = await editableSuite(req.params.id, req.user);
   const suite = checked(req.body);
   if (suite.name !== doc.name && doc.source === 'project') throw httpError(400, 'project suites keep their name; duplicate the suite to rename it');
@@ -118,7 +120,7 @@ router.put('/:id', requireAdmin, ah(async (req, res) => {
  * Body (all optional): name (default: the first free "<name>-copy", "<name>-copy-2", …), description,
  * content: the suite as edited but not saved ({priority, defaults, tasks, exclude}); without it the saved suite is copied.
  */
-router.post('/:id/duplicate', requireAdmin, ah(async (req, res) => {
+router.post('/:id/duplicate', configure, ah(async (req, res) => {
   const doc = await Suite.findById(req.params.id).lean().catch(() => null);
   if (!doc || doc.category === 'reference') throw httpError(404, 'suite not found');
   const body = req.body || {};
@@ -138,7 +140,7 @@ async function freeName(base) {
   return `${base}-${i}`;
 }
 
-router.post('/:id/reset', requireAdmin, ah(async (req, res) => {
+router.post('/:id/reset', configure, ah(async (req, res) => {
   const doc = await editableSuite(req.params.id, req.user);
   if (doc.source !== 'project') throw httpError(400, 'only project suites can be reset');
   const original = cleanSuite({ ...yaml.load(await fs.readFile(path.join(config.evalProject, doc.projectFile), 'utf8')), name: doc.name });
@@ -147,7 +149,7 @@ router.post('/:id/reset', requireAdmin, ah(async (req, res) => {
   res.json(doc);
 }));
 
-router.delete('/:id', requireAdmin, ah(async (req, res) => {
+router.delete('/:id', configure, ah(async (req, res) => {
   const doc = await editableSuite(req.params.id, req.user);
   if (await Evaluation.exists({ suite: doc._id, status: { $in: ['running', 'pending'] } })) throw httpError(409, 'the suite is used by a pending or running evaluation');
   await doc.deleteOne();

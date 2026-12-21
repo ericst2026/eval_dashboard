@@ -1,8 +1,9 @@
 // /api/users: user management (administrators only; mounted behind requireAdmin in app.js).
 import { Router } from 'express';
 import { Evaluation, ModelProfile, Session, Suite, User } from '../models/index.js';
+import { PERMISSIONS } from '../services/access.js';
 import { publicUser } from '../services/auth.js';
-import { disconnectUser, evaluationAccessReset } from '../socket.js';
+import { disconnectUser, evaluationAccessReset, toRoom } from '../socket.js';
 import { ah, httpError } from './util.js';
 
 const router = Router();
@@ -43,6 +44,26 @@ router.put('/:id/role', ah(async (req, res) => {
   }
   u.role = role;
   await u.save();
+  toRoom(`user:${u._id}`, 'auth:changed', publicUser(u)); // the user's open pages update their menus and buttons
+  res.json(publicUser(u));
+}));
+
+/**
+ * Grant or revoke permissions of a regular user (services/access.js): body {run?, operate?, analysis?, configure?},
+ * booleans; keys left out keep their value. Administrators have every permission; theirs cannot be changed.
+ * Takes effect with the user's next request; their open pages are told at once.
+ */
+router.put('/:id/permissions', ah(async (req, res) => {
+  const body = req.body || {};
+  const keys = Object.keys(body);
+  const unknown = keys.filter((k) => !PERMISSIONS.includes(k));
+  if (unknown.length) throw httpError(400, `unknown permission: ${unknown.join(', ')} (known: ${PERMISSIONS.join(', ')})`);
+  if (keys.some((k) => typeof body[k] !== 'boolean')) throw httpError(400, 'permissions are true or false');
+  const u = await loadUser(req.params.id);
+  if (u.role === 'admin') throw httpError(409, 'administrators have every permission; make the account a regular user first');
+  for (const k of keys) u.set(`permissions.${k}`, body[k]);
+  await u.save();
+  toRoom(`user:${u._id}`, 'auth:changed', publicUser(u));
   res.json(publicUser(u));
 }));
 

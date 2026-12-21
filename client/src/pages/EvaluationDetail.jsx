@@ -7,6 +7,7 @@ import { CodeBlock, EvalProgress, StatusTag, Visibility, useAction, useApi } fro
 import { cpLabel, fmtDate, fmtMetric } from '../format.js';
 import { useEvaluationRoom, useSocketEvent } from '../socket.js';
 import { useI18n } from '../i18n.jsx';
+import { useAuth } from '../auth.jsx';
 import { EvalActions } from './Evaluations.jsx';
 import ProgressTab from './evaluation/ProgressTab.jsx';
 import ResultsTab from './evaluation/ResultsTab.jsx';
@@ -42,6 +43,7 @@ function ConfigTab({ ev }) {
 
 export default function EvaluationDetail() {
   const { t } = useI18n();
+  const { can } = useAuth();
   const { id } = useParams();
   const [params, setParams] = useSearchParams();
   const navigate = useNavigate();
@@ -92,7 +94,7 @@ export default function EvaluationDetail() {
             {ev.origin === 'imported' && <Tag>{t('imported from {source}', { source: ev.jobDir?.includes('eval_project') ? 'eval_project' : t('job folder') })}</Tag>}
           </Space>
           <Typography.Text type="secondary">
-            {t('model')} <Link to={`/analysis/history?model=${encodeURIComponent(ev.modelName)}`}><b>{ev.modelName}</b></Link> · {t('suite')} <b>{ev.suiteName}</b> · {ev.subset}
+            {t('model')} {can('analysis') ? <Link to={`/analysis/history?model=${encodeURIComponent(ev.modelName)}`}><b>{ev.modelName}</b></Link> : <b>{ev.modelName}</b>} · {t('suite')} <b>{ev.suiteName}</b> · {ev.subset}
             · {t('created {date}', { date: fmtDate(ev.createdAt) })}{ev.finishedAt ? ` · ${t('finished {date}', { date: fmtDate(ev.finishedAt) })}` : ''}
             {ev.summary?.meanScore != null && <> · {t('mean score')} <b>{fmtMetric(ev.summary.meanScore, 'acc', 1)}</b></>}
           </Typography.Text>
@@ -104,7 +106,7 @@ export default function EvaluationDetail() {
               <Space><Switch checked={ev.watch} onChange={async (w) => { await act(() => api.post(`/evaluations/${id}/watch`, { watch: w })); reload(); }} /><Typography.Text>{t('follow')}</Typography.Text></Space>
             </Tooltip>)}
           {ev.status === 'completed' && <Button icon={<FundOutlined />} onClick={() => navigate(`/reference/compare?evaluation=${id}`)}>{t('vs published models')}</Button>}
-          {ev.status !== 'pending' && <Button icon={<DiffOutlined />} onClick={() => navigate(`/analysis/compare?ids=${id}`)}>{t('Compare…')}</Button>}
+          {ev.status !== 'pending' && can('analysis') && <Button icon={<DiffOutlined />} onClick={() => navigate(`/analysis/compare?ids=${id}`)}>{t('Compare…')}</Button>}
           {ev.canManage && ev.jobDir && !running && <Tooltip title={t('Read the job folder again')}><Button icon={<SyncOutlined />} onClick={async () => { await act(() => api.post(`/evaluations/${id}/reimport`), (r) => t('{n} tasks re-imported', { n: r.imported })); results.reload(); }} /></Tooltip>}
           {ev.canManage && !running && <Popconfirm title={t('Delete this evaluation and its stored results?')} description={t('The evalkit job folder is kept.')} onConfirm={async () => { await act(() => api.del(`/evaluations/${id}`), t('deleted')); navigate('/evaluations'); }}>
             <Button danger icon={<DeleteOutlined />} /></Popconfirm>}
@@ -131,6 +133,7 @@ export default function EvaluationDetail() {
 /** Training-stage tag: shows the checkpoint and lets the owner set or change it. */
 function CheckpointTag({ ev, onSaved }) {
   const { t } = useI18n();
+  const { can } = useAuth();
   const act = useAction();
   const [open, setOpen] = useState(false);
   const [label, setLabel] = useState(ev.checkpoint?.label || '');
@@ -153,7 +156,7 @@ function CheckpointTag({ ev, onSaved }) {
         <Input value={label} onChange={(e) => setLabel(e.target.value)} maxLength={80} placeholder={t('label, e.g. sft-v2')} />
         <InputNumber value={step} onChange={setStep} min={0} style={{ width: '100%' }} placeholder={t('training step (optional)')} />
         <Space><Button type="primary" size="small" onClick={save}>{t('Save')}</Button>
-          <Link to={`/analysis/progress?model=${encodeURIComponent(ev.modelName)}`}>{t('model progress →')}</Link></Space>
+          {can('analysis') && <Link to={`/analysis/progress?model=${encodeURIComponent(ev.modelName)}`}>{t('model progress →')}</Link>}</Space>
       </Space>)}>
       {tag}
     </Popover>);

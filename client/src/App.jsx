@@ -43,16 +43,16 @@ const MENU = [
     { key: '/suites', icon: <AppstoreOutlined />, label: tk('Test suites') },
   ] },
   { type: 'group', label: tk('Evaluate'), children: [
-    { key: '/evaluations/new', icon: <ExperimentOutlined />, label: tk('New evaluation') },
+    { key: '/evaluations/new', icon: <ExperimentOutlined />, label: tk('New evaluation'), perm: 'run' },
     { key: '/evaluations', icon: <OrderedListOutlined />, label: tk('Evaluations') },
     { key: '/import', icon: <ImportOutlined />, label: tk('Import jobs'), admin: true },
   ] },
   { type: 'group', label: tk('Analyze'), children: [
-    { key: '/analysis/leaderboard', icon: <TrophyOutlined />, label: tk('Leaderboard') },
-    { key: '/analysis/compare', icon: <DiffOutlined />, label: tk('Compare') },
-    { key: '/analysis/progress', icon: <NodeIndexOutlined />, label: tk('Model progress') },
-    { key: '/analysis/benchmark', icon: <AimOutlined />, label: tk('Benchmark view') },
-    { key: '/analysis/history', icon: <LineChartOutlined />, label: tk('Trends & regressions') },
+    { key: '/analysis/leaderboard', icon: <TrophyOutlined />, label: tk('Leaderboard'), perm: 'analysis' },
+    { key: '/analysis/compare', icon: <DiffOutlined />, label: tk('Compare'), perm: 'analysis' },
+    { key: '/analysis/progress', icon: <NodeIndexOutlined />, label: tk('Model progress'), perm: 'analysis' },
+    { key: '/analysis/benchmark', icon: <AimOutlined />, label: tk('Benchmark view'), perm: 'analysis' },
+    { key: '/analysis/history', icon: <LineChartOutlined />, label: tk('Trends & regressions'), perm: 'analysis' },
   ] },
   { type: 'group', label: tk('Reference'), children: [
     { key: '/reference/models', icon: <BookOutlined />, label: tk('Reference models') },
@@ -66,6 +66,15 @@ const MENU = [
     { key: '/system', icon: <SettingOutlined />, label: tk('System'), admin: true },
   ] },
 ];
+
+/** Pages that need a permission (Users page); without it a short note is shown (the API refuses anyway). */
+function NeedsPermission({ permission, children }) {
+  const { can } = useAuth();
+  const { t } = useI18n();
+  const what = { run: t('running evaluations'), analysis: t('the analysis pages') }[permission] || permission;
+  return can(permission) ? children
+    : <Result status="403" title={t('No permission')} subTitle={t('Your account has no permission for {what}. An administrator can grant it on the Users page.', { what })} />;
+}
 
 /** Pages for administrators: others see a short note instead (the API refuses them anyway). */
 function AdminOnly({ children }) {
@@ -105,7 +114,7 @@ function Shell({ mode, setMode }) {
   useSocketEvent('evaluation:update', () => {
     fetch('/api/system').then((r) => r.json()).then((s) => setRunning(s.running || 0)).catch(() => {});
   });
-  const { user, isAdmin, signOut } = useAuth();
+  const { user, isAdmin, can, signOut } = useAuth();
   const { t, lang, setLang } = useI18n();
   const { notification } = AntApp.useApp();
   const navigate = useNavigate();
@@ -128,11 +137,11 @@ function Shell({ mode, setMode }) {
   });
   const [passwordOpen, setPasswordOpen] = useState(false);
   const items = useMemo(() => {
-    const visible = (i) => !i.admin || isAdmin;
+    const visible = (i) => (!i.admin || isAdmin) && (!i.perm || can(i.perm));
     const link = (i) => (i.children ? { ...i, label: t(i.label), children: i.children.filter(visible).map(link) }
       : i.type ? { ...i, label: t(i.label) } : { key: i.key, icon: i.icon, label: <Link to={i.key}>{t(i.label)}</Link> });
     return MENU.filter(visible).map(link).filter((g) => !g.children || g.children.length); // no empty groups (Manage for users)
-  }, [isAdmin, t]);
+  }, [isAdmin, can, t]);
   const initials = (user.displayName || user.username).slice(0, 1).toUpperCase();
   const tokens = PALETTE[mode];
 
@@ -190,14 +199,14 @@ function Shell({ mode, setMode }) {
             <Route path="/suites/new" element={<SuiteEditor />} />
             <Route path="/suites/:id" element={<SuiteEditor />} />
             <Route path="/evaluations" element={<Evaluations />} />
-            <Route path="/evaluations/new" element={<NewEvaluation />} />
+            <Route path="/evaluations/new" element={<NeedsPermission permission="run"><NewEvaluation /></NeedsPermission>} />
             <Route path="/evaluations/:id" element={<EvaluationDetail />} />
             <Route path="/import" element={<AdminOnly><ImportJobs /></AdminOnly>} />
-            <Route path="/analysis/leaderboard" element={<Leaderboard />} />
-            <Route path="/analysis/compare" element={<Compare />} />
-            <Route path="/analysis/history" element={<History />} />
-            <Route path="/analysis/progress" element={<ModelProgress />} />
-            <Route path="/analysis/benchmark" element={<BenchmarkView />} />
+            <Route path="/analysis/leaderboard" element={<NeedsPermission permission="analysis"><Leaderboard /></NeedsPermission>} />
+            <Route path="/analysis/compare" element={<NeedsPermission permission="analysis"><Compare /></NeedsPermission>} />
+            <Route path="/analysis/history" element={<NeedsPermission permission="analysis"><History /></NeedsPermission>} />
+            <Route path="/analysis/progress" element={<NeedsPermission permission="analysis"><ModelProgress /></NeedsPermission>} />
+            <Route path="/analysis/benchmark" element={<NeedsPermission permission="analysis"><BenchmarkView /></NeedsPermission>} />
             <Route path="/reference/models" element={<ReferenceModelsPage />} />
             <Route path="/reference/scores" element={<ReferenceScoresPage />} />
             <Route path="/reference/compare" element={<ReferenceComparePage />} />

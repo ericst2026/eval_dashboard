@@ -263,19 +263,32 @@ npm --prefix server run db:restore -- ../runtime/backups/&lt;folder&gt; --files 
     </div>
     <figure class="shot"><img src="assets/img/signin.png" alt="Sign-in page" loading="lazy"><figcaption>Sign in, or create an account.</figcaption></figure>
   </div>
-  <h3 id="roles">Roles</h3>
+  <h3 id="roles">Roles and permissions</h3>
+  <p>An <b>administrator</b> can do everything. What a regular <b>user</b> may do is set by four <b>permissions</b>, which an administrator
+    grants or revokes on the <a href="#users">Users page</a>:</p>
   <div class="table-wrap"><table>
-    <tr><th></th><th>Administrator</th><th>User</th></tr>
-    <tr><td>Create, edit, copy, delete model profiles and test suites</td><td>yes</td><td>no (view only)</td></tr>
-    <tr><td>Datasets: add to the datasets in use, inspect, sync, verify, upload</td><td>yes</td><td>no (view only)</td></tr>
-    <tr><td>System and Settings pages, Import jobs, <b>Users</b> page</td><td>yes</td><td>no</td></tr>
-    <tr><td>Create and run evaluations, view results, compare, analyze</td><td>yes</td><td>yes</td></tr>
+    <tr><th>Permission</th><th>Allows</th><th class="nowrap">New accounts</th></tr>
+    <tr><td><b>Run</b></td><td>Create, copy, start, resume and run again evaluations (their own; others' with <i>Others' runs</i> too)</td><td>on</td></tr>
+    <tr><td><b>Others' runs</b></td><td>Start, stop, force stop, resume, run again and unqueue <b>other users' public</b> evaluations</td><td>off</td></tr>
+    <tr><td><b>Analysis</b></td><td>The Analyze pages: Leaderboard, Compare, Model progress, Benchmark view, Trends &amp; regressions, AI analysis and training reports</td><td>on</td></tr>
+    <tr><td><b>Models &amp; suites</b></td><td>Create, edit, copy and delete model profiles and test suites</td><td>off</td></tr>
   </table></div>
+  <p>Always, without a permission: public evaluations with all their tabs (results, samples, breakdown, performance, log), the Overview page,
+    the Reference section, and stopping or unqueueing your own evaluations. Only administrators: datasets (add, inspect, sync, verify, upload),
+    the System and Settings pages, Import jobs, the Users page, importing model / suite files from eval_project, and renaming or deleting other
+    users' evaluations. <i>Others' runs</i> never covers private evaluations, renaming or deleting.</p>
+  <p>A user without <i>Run</i> is a viewer: New evaluation and the Start / Copy buttons are hidden. Without <i>Analysis</i> the Analyze menu
+    group and the links to those pages disappear.</p>
   <h3 id="users">Users page</h3>
   <p><b>Menu: Manage → Users</b> (administrators). Every account with its sign-in type (<i>dashboard account</i> or <i>external</i>), role,
-    evaluations, creation date and last sign-in.</p>
+    permissions, evaluations, creation date and last sign-in.</p>
+  <figure class="shot"><img src="assets/img/users-permissions.png" alt="Users page: an administrator and a regular user with the four permission checkboxes" loading="lazy">
+    <figcaption>The Users page: tick a permission to grant it, untick to revoke it.</figcaption></figure>
   <ul>
-    <li><b>Make admin</b> / <b>Revoke admin</b> grants or removes administrator rights, effective at once.</li>
+    <li><b>Permissions</b>: tick or untick a box to grant or revoke it. It takes effect at once, also on pages the person has open (their menu
+      and buttons change without reloading). Administrators show <i>all</i>.</li>
+    <li><b>Make admin</b> / <b>Revoke admin</b> grants or removes administrator rights, effective at once. A former administrator keeps the
+      permissions ticked for them (new accounts: Run and Analysis).</li>
     <li><b>Delete</b> removes an account: the person is signed out at once, and their evaluations (and any models or suites they own) are
       transferred to you. An external account can sign in again through the account service, which creates a new regular account.</li>
     <li>You cannot change your own role or delete yourself, and the last administrator always stays.</li>
@@ -296,11 +309,13 @@ npm --prefix server run db:restore -- ../runtime/backups/&lt;folder&gt; --files 
   <h3 id="permissions">Who may change what</h3>
   <div class="table-wrap"><table>
     <tr><th>Action</th><th>Owner</th><th>Other users</th><th>Administrator</th></tr>
-    <tr><td>Create, edit, copy, delete a model or a suite</td><td>–</td><td>no (view only)</td><td>yes</td></tr>
-    <tr><td>Start, stop, force stop, resume, run again, rename, delete an evaluation</td><td>yes</td><td>no; <b>Copy</b> on a public one makes their own evaluation</td><td>public evaluations</td></tr>
+    <tr><td>Create, edit, copy, delete a model or a suite</td><td>–</td><td>with <i>Models &amp; suites</i> (a private model: only its owner)</td><td>yes</td></tr>
+    <tr><td>Start, stop, force stop, resume, run again, unqueue an evaluation</td><td>yes (start / resume / run again need <i>Run</i>)</td><td>public ones with <i>Others' runs</i></td><td>public evaluations</td></tr>
+    <tr><td>Rename, delete an evaluation, exclude results</td><td>yes</td><td>no</td><td>public evaluations</td></tr>
+    <tr><td>Copy an evaluation</td><td>with <i>Run</i></td><td>public ones, with <i>Run</i>; the copy is theirs</td><td>yes</td></tr>
     <tr><td>Set an evaluation's checkpoint label / step</td><td>yes</td><td>no</td><td>public evaluations</td></tr>
     <tr><td>Datasets: add to / remove from the datasets in use, inspect, sync, verify, upload</td><td>–</td><td>no</td><td>yes</td></tr>
-    <tr><td>Run <b>Analyze with AI</b>, read stored analyses</td><td>–</td><td>yes, on evaluations they can see</td><td>yes</td></tr>
+    <tr><td>Analyze pages, <b>Analyze with AI</b>, stored analyses</td><td>–</td><td>with <i>Analysis</i>, on evaluations they can see</td><td>yes</td></tr>
     <tr><td>Users, System and Settings pages, Import jobs, runtime warmup, analysis LLM settings</td><td>–</td><td>no</td><td>yes</td></tr>
   </table></div>
   <figure class="shot"><img src="assets/img/evaluations-access.png" alt="Evaluations list with owners" loading="lazy">
@@ -769,13 +784,13 @@ metadata: {version: 1.0}</code></pre></div>
     state: running, stopping…, ended / finishing, process gone) and the queue in order.</p>
   <figure class="shot"><img src="assets/img/run-slots.png" alt="Run slots dialog: one slot held by a running evaluation with Stop, Force stop and delete buttons; one evaluation in the queue" loading="lazy"><figcaption>Run slots: the running evaluation holding the only slot, and the queue.</figcaption></figure>
   <p>A run can get stuck: <code>main.py</code> hangs, ignores Stop, or ended without the dashboard noticing. Its slot is then never freed and the queue does not move.
-    The panel warns when a process has ended or printed nothing for 15 minutes. The owner (or an administrator, for public evaluations) can then:</p>
+    The panel warns when a process has ended or printed nothing for 15 minutes. The owner (or, for public evaluations, an administrator or a user with <i>Others' runs</i>) can then:</p>
   <div class="table-wrap"><table>
     <tr><th>Action</th><th>What it does</th></tr>
     <tr><td>Stop</td><td>The normal stop: asks <code>main.py</code> to end.</td></tr>
     <tr><td>Force stop</td><td>Kills <code>main.py</code> and its child processes and frees the slot <b>at once</b>, without waiting for the process. The evaluation becomes Error
       ("force-stopped by …"). Finished datasets can be read again (<b>Read the job folder again</b>) or continued with Resume. The next queued evaluation starts.</td></tr>
-    <tr><td>Force stop and delete</td><td>Force stop, then delete the evaluation.</td></tr>
+    <tr><td>Force stop and delete</td><td>Force stop, then delete the evaluation (owner or administrator only).</td></tr>
     <tr><td>Unqueue</td><td>Takes a queued evaluation out of the queue.</td></tr>
   </table></div>
   <p>Other people's private evaluations are listed as "a private evaluation", without details.</p>

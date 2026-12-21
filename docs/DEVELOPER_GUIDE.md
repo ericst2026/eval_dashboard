@@ -270,7 +270,7 @@ Every source file with its responsibility. Start with `server/src/app.js` (what 
 | `routes/analysis.js` | `/api/analysis`: overview, leaderboard, compare, history, breakdown, distribution, references; **progress** (models, overview, alert, model, benchmarks, benchmark), **llm** settings / test, **report**, **ai**. Localizes findings with `localizeMessages`. |
 | `routes/references.js` | `/api/references`: sources, models, families, table, scores, compare, suggest, import, upload, manual scores, benchmark edits, delete source. |
 | `services/access.js` | Visibility rules: `modelFilter`, `evaluationFilter`, `canSee*` / `canEdit*` / `canManageEvaluation`, loaders `visibleEvaluation` (404), `managedEvaluation` (403), `visibleModel`, `editableModel`, `visibleEvaluationIds`, `ownerNames`. |
-| `services/auth.js` | Passwords, sessions, cookies, sign-in throttle, `attachUser` / `requireUser` / `requireAdmin` middleware. |
+| `services/auth.js` | Passwords, sessions, cookies, sign-in throttle, `attachUser` / `requireUser` / `requireAdmin` / `requirePermission(p)` middleware. |
 | `services/runner.js` | Runs `main.py`: queue (`pump`), `startEvaluation`, `prepareConfigs`, `buildArgs`, `launch`, line / event handling, incremental import, `finish` (+ `notifyCheckpointChanges`), cancel, `recover`, follow of imported jobs. |
 | `services/progressParser.js` | `parseProgressLine` (EVALKIT_PROGRESS), `parseTqdm`, `parseErrorLine`, `lineSplitter`. |
 | `services/importer.js` | Job folder → TaskResult / EntryResult / Sample; `importJobFolder`, `listJobFolders`, `readFullSample`, manifest helpers. |
@@ -648,13 +648,24 @@ test.
   `POST /api/auth/signup | login | logout | password` (logout returns `logoutUrl`, the service's end-session URL,
   for external accounts), `GET /api/auth/oidc/start?next=&signup=1`, `GET /api/auth/oidc/callback`.
   Everything else under `/api` requires a session (`requireUser`). **Administrators only** (`requireAdmin`):
-  every write of models and suites (create / update / duplicate / reset / delete), every dataset write
-  (`inventory`, `inspect`, sync, upload, edit, delete, `inventory/refresh`), `GET /api/system`, `system/warmup`,
-  `/api/users`, `jobs`, `jobs/import`, project imports, reference imports / uploads / edits, `PUT /analysis/llm`,
-  `POST /analysis/llm/test`. Regular users run and view evaluations (`POST /models/:id/check` stays open).
+  every dataset write (`inventory`, `inspect`, sync, upload, edit, delete, `inventory/refresh`),
+  `GET /api/system`, `system/warmup`, `/api/users`, `jobs`, `jobs/import`, project imports of models and
+  suites, reference imports / uploads / edits, `PUT /analysis/llm`, `POST /analysis/llm/test`.
+  **Permissions** (`requirePermission(p)`, 403 `{error, permission}`; administrators pass every check):
+  * `run`: `POST /evaluations`, `POST /evaluations/:id/duplicate`, and (in `startable`) start / resume / rerun;
+  * `operate`: via `operatedEvaluation` / `canOperateEvaluation`, start / resume / rerun / cancel (stop, unqueue) /
+    force-stop of **other users' public** evaluations (owners and admins pass without it);
+  * `analysis`: `/analysis/leaderboard | compare | history | progress* | benchmark(s) | report | ai | training-report`
+    (not `/analysis/overview`, `breakdown*`, `distribution`, `reference(s)`, which the Overview page and an
+    evaluation's own tabs use);
+  * `configure`: model and suite create / update / duplicate / reset / delete (`canEditModel`, `canEditSuite`).
+  Rename, delete, exclude / restore, reimport, watch and `DELETE ?force=1` stay owner / admin
+  (`managedEvaluation`). `POST /models/:id/check` stays open.
 * **Users** (`routes/users.js`, admin): `GET /api/users` (accounts with `source`, `provider`, counts of
-  evaluations / models / suites / live sessions), `PUT /:id/role {role}` (not your own; at least one admin
-  stays), `DELETE /:id` (not yourself, not the last admin; transfers the account's evaluations, models and
+  evaluations / models / suites / live sessions; `permissions` effective), `PUT /:id/role {role}` (not your own;
+  at least one admin stays), `PUT /:id/permissions {run?, operate?, analysis?, configure?}` (booleans; 400 for
+  unknown keys or non-booleans, 409 for administrators; both PUTs send `auth:changed` with the new
+  `publicUser` to room `user:<id>`, and `auth.jsx` merges it so menus and buttons change at once), `DELETE /:id` (not yourself, not the last admin; transfers the account's evaluations, models and
   suites to the deleting admin, deletes its sessions, clears the socket access cache and disconnects its sockets).
 * **External sign-in** (`services/oidc.js`): OpenID Connect authorization-code flow with PKCE (S256), `state`
   bound to the httpOnly cookie `evd_oidc` (path `/api/auth/oidc`, 10 min) and a `nonce`. Discovery and JWKS are
@@ -676,18 +687,25 @@ test.
   changing a model's visibility updates its evaluations. `evaluationFilter(user)` /
   `modelFilter(user)` = public or own; every list, detail, result, sample, log, export and analysis query
   goes through them (`visibleEvaluation`, `managedEvaluation`, `visibleModel`, `editableModel`). Hidden
-  items answer **404**, not 403, so their existence is not revealed. `canEditModel` = admin who can see the
-  model; `canEditSuite` = admin.
+  items answer **404**, not 403, so their existence is not revealed. `canEditModel` = `configure` and can see
+  the model; `canEditSuite` = `configure`. **Permissions**: `User.permissions` `{run, operate, analysis,
+  configure}` (booleans; a missing key = `DEFAULT_PERMISSIONS`: run and analysis on, the others off);
+  `permissionsOf(user)` gives the effective set (all true for admins), `can(user, p)` checks one, and
+  `publicUser()` (so `/auth/me` and `/users`) returns it. The user is read from MongoDB on every request, so a
+  change applies to the next request.
 * **Live updates** (`socket.js`): the handshake authenticates with the cookie; sockets join `users` and
   `user:<id>`. `emitEvaluation(id, …)` sends to `users` for public evaluations and to `user:<owner>` for
   private ones (access cached per evaluation, cleared on visibility changes); `eval:<id>` log rooms are
   joined only with view access.
 * **Client**: `auth.jsx` (`AuthProvider`, `RequireAuth`, sign-in / sign-up page with the external buttons,
-  password dialog); `App.jsx` `AdminOnly` wraps Users / System / Settings / Import jobs and hides admin menu
-  items (and empty groups); `pages/Users.jsx`; Models / Datasets / Suites hide management actions for users and
-  the suite editor is read-only (`ConfigProvider componentDisabled`);
+  password dialog, `can(p)`); `App.jsx` `AdminOnly` wraps Users / System / Settings / Import jobs,
+  `NeedsPermission` wraps New evaluation (`run`) and the Analyze pages (`analysis`), and menu items with
+  `admin` / `perm` are hidden (and empty groups); `pages/Users.jsx` (permission checkboxes, `PERMISSIONS`);
+  Models / Suites show management actions with `can('configure')`, Datasets only to admins, and the suite
+  editor is read-only otherwise (`ConfigProvider componentDisabled`);
   `api.js` raises `auth:expired` on 401; the socket connects only while signed in. List responses carry
-  `canEdit` / `canManage`, `mine`, `ownerName` so pages show only allowed actions.
+  `canEdit` / `canManage` / `canOperate` / `canRun` (evaluations), `mine`, `ownerName` so pages show only
+  allowed actions.
 
 ## 11b. Dataset verification
 
@@ -1955,9 +1973,14 @@ npm --prefix client run build      # the client compiles (Vite)
 | 8 | runtime warmup creates, probes and cleans | `runtime.js` |
 | 9 | passwords are salted scrypt hashes | `services/auth.js` |
 | 10 | access rules for public / private models and evaluations | `access.js` |
-| 11 | analysis LLM, both providers, against a local fake HTTP server | `llm.js` |
-| 12 | progress insights: improved, regressed, past-best, plateau | `progress.js` |
-| 13 | Japanese server templates keep placeholders; findings are localized | `messages.js` |
+| 11 | permissions: defaults, grants, administrators, `canOperateEvaluation`, `requirePermission` | `access.js`, `auth.js` |
+| 12 | analysis LLM, both providers, against a local fake HTTP server | `llm.js` |
+| 13 | progress insights: improved, regressed, past-best, plateau | `progress.js` |
+| 14 | Japanese server templates keep placeholders; findings are localized | `messages.js` |
+| 15 | live job folders are never read from `job.json` | `liveJobs.js` |
+| 16 | a code task counts as finished only after the sandbox scored it | `progress` handling in `runner.js` |
+| 17 | external sign-in: ID token signature, claims, redirect checks | `oidc.js` |
+| 18 | force stop frees the slot at once; the late process end changes nothing | `runner.js` |
 
 Rules:
 

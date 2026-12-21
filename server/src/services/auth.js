@@ -11,6 +11,7 @@
 import crypto from 'node:crypto';
 import { promisify } from 'node:util';
 import { Evaluation, ModelProfile, Session, Suite, User } from '../models/index.js';
+import { can, PERMISSION_DENIED, permissionsOf } from './access.js';
 
 const scrypt = promisify(crypto.scrypt);
 export const SESSION_COOKIE = 'evd_session';
@@ -38,6 +39,7 @@ const sha256 = (s) => crypto.createHash('sha256').update(s).digest('hex');
 
 export function publicUser(u) {
   return u && { _id: u._id, username: u.username, displayName: u.displayName || u.username, role: u.role,
+    permissions: permissionsOf(u),
     source: u.source || 'local', email: u.email || '', createdAt: u.createdAt, lastLoginAt: u.lastLoginAt };
 }
 
@@ -187,6 +189,15 @@ export async function attachUser(req, _res, next) {
 export function requireUser(req, res, next) {
   if (!req.user) return res.status(401).json({ error: 'sign in required' });
   return next();
+}
+
+/** Route guard for one permission of services/access.js (administrators have all). */
+export function requirePermission(permission) {
+  return (req, res, next) => {
+    if (!req.user) return res.status(401).json({ error: 'sign in required' });
+    if (!can(req.user, permission)) return res.status(403).json({ error: PERMISSION_DENIED[permission], permission });
+    return next();
+  };
 }
 
 export function requireAdmin(req, res, next) {

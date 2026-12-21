@@ -212,7 +212,7 @@ export default function Models() {
   const [q, setQ] = useState('');
   const [copying, setCopying] = useState(null);
   const act = useAction();
-  const { isAdmin } = useAuth();
+  const { isAdmin, can } = useAuth();
 
   const rows = useMemo(() => (data || []).filter((m) => !q || `${m.name} ${m.description} ${m.config?.served_model_name || ''}`.toLowerCase().includes(q.toLowerCase())), [data, q]);
 
@@ -262,7 +262,7 @@ export default function Models() {
     { title: '', width: 140, render: (_, m) => (
       <Space size={0}>
         {m.canEdit && <Tooltip title={t('Edit')}><Button type="text" icon={<EditOutlined />} onClick={() => setDrawer({ open: true, model: m })} /></Tooltip>}
-        {isAdmin && <Tooltip title={t('Copy')}><Button type="text" icon={<CopyOutlined />} onClick={() => setCopying(m)} /></Tooltip>}
+        {can('configure') && <Tooltip title={t('Copy')}><Button type="text" icon={<CopyOutlined />} onClick={() => setCopying(m)} /></Tooltip>}
         {m.canEdit && m.source === 'project' && m.modified && <Popconfirm title={t('Restore the settings of the project file?')} onConfirm={async () => { await act(() => api.post(`/models/${m._id}/reset`), t('restored')); reload(); }}>
           <Tooltip title={t('Restore project file')}><Button type="text" icon={<UndoOutlined />} /></Tooltip></Popconfirm>}
         {m.canEdit && <Popconfirm title={t('Delete {name}?', { name: m.name })} description={t('Results of its evaluations are kept.')} onConfirm={async () => { await act(() => api.del(`/models/${m._id}`), t('deleted')); reload(); }}>
@@ -278,7 +278,7 @@ export default function Models() {
           isAdmin && <Popconfirm key="i" title={t('Import configs/models/*.yaml from eval_project?')} description={t('New files are added; unchanged project profiles are refreshed; your edits are kept.')}
             onConfirm={async () => { await act(() => api.post('/models/import-project'), (r) => t('imported: {created} new, {updated} refreshed, {kept} kept', { created: r.created, updated: r.updated, kept: r.kept })); reload(); }}>
             <Button icon={<ImportOutlined />}>{t('Sync from project')}</Button></Popconfirm>,
-          isAdmin && <Dropdown key="n" menu={{ items: [{ key: 'vllm', label: t('vLLM server') }, { key: 'hf', label: t('Local safetensors (hf)') }, { key: 'dummy', label: t('Dummy (random answers)') }],
+          can('configure') && <Dropdown key="n" menu={{ items: [{ key: 'vllm', label: t('vLLM server') }, { key: 'hf', label: t('Local safetensors (hf)') }, { key: 'dummy', label: t('Dummy (random answers)') }],
             onClick: ({ key }) => setDrawer({ open: true, template: key }) }}>
             <Button type="primary" icon={<PlusOutlined />}>{t('New model')} <DownOutlined /></Button>
           </Dropdown>,

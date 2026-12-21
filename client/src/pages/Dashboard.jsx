@@ -7,6 +7,7 @@ import { categoryAxis, useTokens, valueAxis } from '../theme.js';
 import { fmtInt, fmtMetric, fromNow } from '../format.js';
 import { useSocketEvent } from '../socket.js';
 import { tk, useI18n } from '../i18n.jsx';
+import { useAuth } from '../auth.jsx';
 
 export default function Dashboard() {
   const { t } = useI18n();

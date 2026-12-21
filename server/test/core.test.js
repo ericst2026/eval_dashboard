@@ -166,6 +166,42 @@ test('access rules: public / private models and evaluations', async () => {
   assert.deepEqual(access.modelFilter(bob).$and[0], { category: { $ne: 'reference' } });
 });
 
+test('permissions: defaults, grants and revokes, administrators have all', async () => {
+  const access = await import('../src/services/access.js');
+  const { requirePermission } = await import('../src/services/auth.js');
+  const plain = { _id: 'u1', role: 'user' };
+  const operator = { _id: 'u2', role: 'user', permissions: { operate: true, configure: true } };
+  const viewer = { _id: 'u3', role: 'user', permissions: { run: false, analysis: false } };
+  const admin = { _id: 'z9', role: 'admin', permissions: { run: false } };
+  assert.deepEqual(access.permissionsOf(plain), { run: true, operate: false, analysis: true, configure: false });
+  assert.deepEqual(access.permissionsOf(operator), { run: true, operate: true, analysis: true, configure: true });
+  assert.deepEqual(access.permissionsOf(viewer), { run: false, operate: false, analysis: false, configure: false });
+  assert.equal(access.can(admin, 'run'), true, 'administrators have every permission, whatever is stored');
+  assert.equal(access.can(null, 'analysis'), false);
+  const othersPublic = { owner: 'u9', visibility: 'public' };
+  const othersPrivate = { owner: 'u9', visibility: 'private' };
+  const own = { owner: 'u3', visibility: 'public' };
+  assert.equal(access.canOperateEvaluation(othersPublic, plain), false);
+  assert.equal(access.canOperateEvaluation(othersPublic, operator), true);
+  assert.equal(access.canOperateEvaluation(othersPrivate, operator), false, 'private stays the owner\'s');
+  assert.equal(access.canManageEvaluation(othersPublic, operator), false, 'operate does not allow rename / delete');
+  assert.equal(access.canOperateEvaluation(own, viewer), true, 'an owner can always stop their own run');
+  assert.equal(access.canEditModel({ owner: null, visibility: 'public' }, operator), true);
+  assert.equal(access.canEditModel({ owner: 'u9', visibility: 'private' }, operator), false);
+  assert.equal(access.canEditSuite({ owner: null }, operator), true);
+  assert.equal(access.canEditSuite({ owner: null }, plain), false);
+  const run = (user, perm) => {
+    let status = 200; let body = null; let passed = false;
+    const res = { status(s) { status = s; return this; }, json(b) { body = b; return this; } };
+    requirePermission(perm)({ user }, res, () => { passed = true; });
+    return { status, body, passed };
+  };
+  assert.equal(run(viewer, 'analysis').status, 403);
+  assert.match(run(viewer, 'analysis').body.error, /analysis/);
+  assert.equal(run(plain, 'analysis').passed, true);
+  assert.equal(run(null, 'run').status, 401);
+});
+
 test('analysis LLM: OpenAI-compatible and Anthropic providers (local fake servers)', async () => {
   const http = await import('node:http');
   const { complete } = await import('../src/services/llm.js');

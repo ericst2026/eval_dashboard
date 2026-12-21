@@ -18,7 +18,8 @@ export default function SuiteEditor() {
   const { id } = useParams();
   const navigate = useNavigate();
   const act = useAction();
-  const { isAdmin } = useAuth();
+  const { can } = useAuth();
+  const isAdmin = can('configure'); // create / edit / copy suites: administrators and users with the `configure` permission
   const existing = useApi(id ? `/suites/${id}` : null);
   const options = useApi('/datasets/options');
   const [suite, setSuite] = useState(id ? null : EMPTY);
@@ -59,7 +60,7 @@ export default function SuiteEditor() {
     return [{ label: t('Benchmarks'), options: groups.benchmarks }, { label: t('Subtasks & tags'), options: groups.subtasks }];
   }, [options.data, suite, t]);
 
-  if (!id && !isAdmin) return <Result status="403" title={t('Administrators only')} subTitle={t('Only administrators create suites.')} />;
+  if (!id && !isAdmin) return <Result status="403" title={t('No permission')} subTitle={t('Your account has no permission to create test suites. An administrator can grant it on the Users page.')} />;
   if (!suite) return null;
   const update = (patch) => setSuite((s) => ({ ...s, ...patch }));
   const setTask = (i, patch) => update({ tasks: suite.tasks.map((k, j) => (j === i ? { ...k, ...patch } : k)) });

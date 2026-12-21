@@ -344,7 +344,6 @@ export default {
   "a model with this name exists already": "この名前のモデルは既にあります",
   "Who can use the copy": "コピーを使えるユーザー",
   "View only: model profiles are managed by administrators.": "閲覧のみ：モデルプロファイルは管理者が管理します。",
-  "Only administrators create suites.": "スイートを作成できるのは管理者だけです。",
   "The datasets and settings an evaluation with this suite runs": "このスイートで評価するときのデータセットと設定",
   "View only: suites are managed by administrators.": "閲覧のみ：スイートは管理者が管理します。",
   "View": "表示",

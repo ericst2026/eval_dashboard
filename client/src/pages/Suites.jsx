@@ -15,7 +15,7 @@ export default function Suites() {
   const act = useAction();
   const [q, setQ] = useState('');
   const [copying, setCopying] = useState(null);
-  const { isAdmin } = useAuth();
+  const { isAdmin, can } = useAuth();
   const rows = useMemo(() => (data || []).filter((s) => !q || `${s.name} ${s.description} ${s.tasks.map((k) => k.name).join(' ')}`
     .toLowerCase().includes(q.toLowerCase())), [data, q]);
 
@@ -27,7 +27,7 @@ export default function Suites() {
           isAdmin && <Popconfirm key="i" title={t('Import configs/suites/*.yaml from eval_project?')} description={t('New files are added; unchanged project suites are refreshed; your edits are kept.')}
             onConfirm={async () => { await act(() => api.post('/suites/import-project'), (r) => t('imported: {created} new, {updated} refreshed, {kept} kept', { created: r.created, updated: r.updated, kept: r.kept })); reload(); }}>
             <Button icon={<ImportOutlined />}>{t('Sync from project')}</Button></Popconfirm>,
-          isAdmin && <Button key="n" type="primary" icon={<PlusOutlined />} onClick={() => navigate('/suites/new')}>{t('New suite')}</Button>,
+          can('configure') && <Button key="n" type="primary" icon={<PlusOutlined />} onClick={() => navigate('/suites/new')}>{t('New suite')}</Button>,
         ].filter(Boolean)} />
       <FitTable rowHeight={64} rowKey="_id" loading={loading} dataSource={rows} size="middle" pagination={{ hideOnSinglePage: true }}
         columns={[
@@ -54,7 +54,7 @@ export default function Suites() {
             <Space size={0}>
               <Tooltip title={t('Evaluate with this suite')}><Button type="text" icon={<ExperimentOutlined />} onClick={() => navigate(`/evaluations/new?suite=${s._id}`)} /></Tooltip>
               <Tooltip title={s.canEdit ? t('Edit') : t('View')}><Button type="text" icon={s.canEdit ? <EditOutlined /> : <EyeOutlined />} onClick={() => navigate(`/suites/${s._id}`)} /></Tooltip>
-              {isAdmin && <Tooltip title={t('Copy')}><Button type="text" icon={<CopyOutlined />} onClick={() => setCopying(s)} /></Tooltip>}
+              {can('configure') && <Tooltip title={t('Copy')}><Button type="text" icon={<CopyOutlined />} onClick={() => setCopying(s)} /></Tooltip>}
               {s.canEdit && s.source === 'project' && s.modified && <Popconfirm title={t("Restore the project file's settings?")} onConfirm={async () => { await act(() => api.post(`/suites/${s._id}/reset`), t('restored')); reload(); }}>
                 <Button type="text" icon={<UndoOutlined />} /></Popconfirm>}
               {s.canEdit && <Popconfirm title={t('Delete {name}?', { name: s.name })} onConfirm={async () => { await act(() => api.del(`/suites/${s._id}`), t('deleted')); reload(); }}>

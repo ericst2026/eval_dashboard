@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState } 
 import { Alert, App as AntApp, Button, Card, Divider, Form, Input, Modal, Segmented, Spin, Tabs, Typography } from 'antd';
 import { BarChartOutlined, LockOutlined, LoginOutlined, UserAddOutlined, UserOutlined } from '@ant-design/icons';
 import { api } from './api.js';
-import { connectSocket, disconnectSocket } from './socket.js';
+import { connectSocket, disconnectSocket, socket } from './socket.js';
 import { LANGUAGES, useI18n } from './i18n.jsx';
 
 const AuthContext = createContext(null);
@@ -30,10 +30,18 @@ export function AuthProvider({ children }) {
   useEffect(() => {
     if (state.user) connectSocket(); else disconnectSocket();
   }, [state.user?._id]); // eslint-disable-line react-hooks/exhaustive-deps
+  // an administrator changed this account's role or permissions: menus and buttons follow at once
+  useEffect(() => {
+    const changed = (u) => setState((s) => (s.user && u && String(u._id) === String(s.user._id) ? { ...s, user: { ...s.user, ...u } } : s));
+    socket.on('auth:changed', changed);
+    return () => socket.off('auth:changed', changed);
+  }, []);
 
   const value = useMemo(() => ({
     ...state,
     isAdmin: state.user?.role === 'admin',
+    /** Permission of the signed-in user (run, operate, analysis, configure); administrators have all. */
+    can: (permission) => state.user?.role === 'admin' || state.user?.permissions?.[permission] === true,
     signIn: async (username, password) => {
       const r = await api.post('/auth/login', { username, password });
       setState((s) => ({ ...s, user: r.user }));

@@ -103,19 +103,34 @@ The **first account ever created is the administrator** and takes over everythin
 accounts were introduced. Your name in the top-right corner opens **Change password** (dashboard
 accounts) and **Sign out**.
 
-**Roles.**
+**Roles and permissions.** An **administrator** can do everything. What a regular **user** may do
+is set by four **permissions**, which an administrator grants or revokes on the Users page:
 
-| | Administrator | User |
+| Permission | Allows | New accounts |
 |---|---|---|
-| Create, edit, copy, delete model profiles and test suites | yes | no (view only) |
-| Datasets: add to the datasets in use, inspect, sync, verify, upload | yes | no (view only) |
-| System and Settings pages, Import jobs, **Users** page | yes | no |
-| Create and run evaluations, view results, compare, analyze | yes | yes |
+| **Run** | Create, copy, start, resume and run again evaluations (their own; others' with *Others' runs* too) | on |
+| **Others' runs** | Start, stop, force stop, resume, run again and unqueue **other users' public** evaluations | off |
+| **Analysis** | The Analyze pages: Leaderboard, Compare, Model progress, Benchmark view, Trends & regressions, AI analysis and training reports | on |
+| **Models & suites** | Create, edit, copy and delete model profiles and test suites | off |
+
+Always, without a permission: see public evaluations with all their tabs (results, samples, breakdown,
+performance, log), the Overview page, the Reference section, and stop or unqueue your own evaluations.
+Only administrators: datasets (add, inspect, sync, verify, upload), the System and Settings pages,
+Import jobs, the Users page, importing model / suite files from eval_project, and renaming or deleting
+other users' evaluations. *Others' runs* never covers private evaluations or renaming / deleting.
+
+A user without *Run* is a viewer: New evaluation and the Start / Copy buttons are hidden. A user
+without *Analysis* does not see the Analyze menu group; links to those pages disappear too.
 
 **Users page** (Manage → Users, administrators): every account with its sign-in type (dashboard or
-external), role, evaluations, creation date and last sign-in.
+external), role, permissions, evaluations, creation date and last sign-in.
 
+![Users page: an administrator and a regular user with the four permission checkboxes](site/assets/img/users-permissions.png)
+
+* **Permissions**: tick or untick a box to grant or revoke it. It takes effect at once, also on pages
+  the person has open (their menu and buttons change without reloading). Administrators show *all*.
 * **Make admin** / **Revoke admin** grants or removes administrator rights. It takes effect at once.
+  A former administrator keeps the permissions ticked for them (new accounts: Run and Analysis).
 * **Delete** removes an account. The person is signed out at once, and their evaluations (and any models
   or suites they own) are transferred to you. An external account can sign in again later through the
   account service, which creates a new regular account.
@@ -135,7 +150,8 @@ Profiles imported from eval_project are **shared**: always public. An administra
 make a variant, which can be private.
 
 **Evaluations.** Their owner starts, stops, resumes, runs again, renames and deletes them; administrators
-can do the same with public evaluations. Other users can **Copy** a public evaluation: the copy is their own.
+can do the same with public evaluations. Users with *Others' runs* can start, stop and run again other
+users' public evaluations. Users with *Run* can **Copy** a public evaluation: the copy is their own.
 
 ## 2. Concepts
 
@@ -556,13 +572,13 @@ Progress tab, and the System page) shows:
 
 A run can get stuck: `main.py` hangs, does not react to Stop, or ended without the dashboard noticing.
 Then its slot is never freed and the queue does not move. The panel warns when a process has ended or
-printed nothing for 15 minutes. The owner (or an administrator, for public evaluations) can then:
+printed nothing for 15 minutes. The owner (or, for public evaluations, an administrator or a user with *Others' runs*) can then:
 
 | Action | What it does |
 |---|---|
 | **Stop** | The normal stop: asks `main.py` to end. |
 | **Force stop** | Kills `main.py` and its child processes and frees the slot **at once**, without waiting for the process. The evaluation becomes *Error* ("force-stopped by …"). Finished datasets can be read again (**Read the job folder again** on the evaluation page) or continued with **Resume**. The next queued evaluation starts. |
-| **Force stop and delete** | Force stop, then delete the evaluation. |
+| **Force stop and delete** | Force stop, then delete the evaluation (owner or administrator only). |
 | **Unqueue** | Takes a queued evaluation out of the queue. |
 
 Other people's private evaluations are listed as "a private evaluation", without details.

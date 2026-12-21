@@ -4,10 +4,11 @@ import { Router } from 'express';
 import { EntryResult, Evaluation, ModelProfile, Sample, Suite, TaskResult } from '../models/index.js';
 import { config } from '../config.js';
 import {
-  canManageEvaluation, canSeeEvaluation, canSeeModel, evaluationFilter, managedEvaluation, ownerNames, visibleEvaluation,
+  can, canManageEvaluation, canOperateEvaluation, canSeeEvaluation, canSeeModel, evaluationFilter, managedEvaluation, operatedEvaluation,
+  ownerNames, PERMISSION_DENIED, visibleEvaluation,
 } from '../services/access.js';
 import { describeSubset } from '../services/analysis.js';
-import { requireAdmin } from '../services/auth.js';
+import { requireAdmin, requirePermission } from '../services/auth.js';
 import {
   excludeEntries, importJobFolder, importJobResults, listJobFolders, readFullSample, restoreEntries,
 } from '../services/importer.js';
@@ -24,7 +25,8 @@ const LIGHT = { modelSnapshot: 0, suiteSnapshot: 0, command: 0, 'progress.tasks'
 async function withAccess(items, user) {
   const names = await ownerNames(items.map((e) => e.owner));
   return items.map((e) => ({ ...e, visibility: e.visibility || 'public', ownerName: e.owner ? names.get(String(e.owner)) || null : null,
-    mine: Boolean(e.owner) && String(e.owner) === String(user._id), canManage: canManageEvaluation(e, user) }));
+    mine: Boolean(e.owner) && String(e.owner) === String(user._id), canManage: canManageEvaluation(e, user),
+    canOperate: canOperateEvaluation(e, user), canRun: canOperateEvaluation(e, user) && can(user, 'run') }));
 }
 
 /** The model of a new evaluation: must exist and be usable by the user (public, or private and own). */
@@ -76,7 +78,7 @@ router.get('/', ah(async (req, res) => {
   res.json({ items: (await withAccess(items, req.user)).map((e) => ({ ...e, subset: describeSubset(e) })), total, page, pageSize });
 }));
 
-router.post('/', ah(async (req, res) => {
+router.post('/', requirePermission('run'), ah(async (req, res) => {
   const { model: modelId, suite: suiteId, name, notes, start, checkpoint } = req.body || {};
   const model = await usableModel(modelId, req.user);
   const suite = await Suite.findById(suiteId).lean().catch(() => null);
@@ -113,7 +115,8 @@ router.get('/slots', ah(async (req, res) => {
   const names = await ownerNames([...running, ...queued].map((e) => e.owner));
   const describe = (e) => (canSeeEvaluation(e, req.user)
     ? { _id: e._id, name: e.name, modelName: e.modelName, suiteName: e.suiteName, ownerName: e.owner ? names.get(String(e.owner)) || null : null,
-      mine: Boolean(e.owner) && String(e.owner) === String(req.user._id), canManage: canManageEvaluation(e, req.user) }
+      mine: Boolean(e.owner) && String(e.owner) === String(req.user._id), canManage: canManageEvaluation(e, req.user),
+      canOperate: canOperateEvaluation(e, req.user) }
     : { hidden: true, ownerName: e.owner ? names.get(String(e.owner)) || null : null });
   res.json({
     max: config.maxConcurrentRuns,
@@ -181,9 +184,13 @@ router.post('/:id/watch', ah(async (req, res) => {
   res.json(ev);
 }));
 
-/** Starting needs the model to be usable by the user now (it may have become private since). */
+/**
+ * Starting needs the `run` permission, the right to operate this evaluation (owner, admin, or `operate`
+ * for a public one) and the model to be usable by the user now (it may have become private since).
+ */
 async function startable(req) {
-  const ev = await managedEvaluation(req.params.id, req.user);
+  const ev = await operatedEvaluation(req.params.id, req.user);
+  if (!can(req.user, 'run')) throw httpError(403, PERMISSION_DENIED.run);
   if (ev.model) {
     const model = await ModelProfile.findById(ev.model, { visibility: 1, owner: 1 }).lean();
     if (model && !canSeeModel(model, req.user)) throw httpError(403, 'the model of this evaluation is private');
@@ -193,12 +200,12 @@ async function startable(req) {
 router.post('/:id/start', ah(async (req, res) => { await startable(req); res.json(await startEvaluation(req.params.id)); }));
 router.post('/:id/resume', ah(async (req, res) => { await startable(req); res.json(await startEvaluation(req.params.id, { resume: true })); }));
 router.post('/:id/cancel', ah(async (req, res) => {
-  await managedEvaluation(req.params.id, req.user);
+  await operatedEvaluation(req.params.id, req.user);
   res.json(await cancelEvaluation(req.params.id));
 }));
 /** Kill the run and free its slot at once, also when the process does not react to Stop. */
 router.post('/:id/force-stop', ah(async (req, res) => {
-  await managedEvaluation(req.params.id, req.user);
+  await operatedEvaluation(req.params.id, req.user);
   res.json(await forceStopEvaluation(req.params.id, { reason: `force-stopped by ${req.user.username}` }));
 }));
 
@@ -225,7 +232,7 @@ router.post('/:id/rerun', ah(async (req, res) => {
  * A new evaluation with the same suite and options (model, suite as they are now): owned by the user,
  * with an optional other model, name, notes and checkpoint; started at once unless start=false.
  */
-router.post('/:id/duplicate', ah(async (req, res) => {
+router.post('/:id/duplicate', requirePermission('run'), ah(async (req, res) => {
   const ev = (await visibleEvaluation(req.params.id, req.user)).toObject();
   if (ev.origin === 'reference') throw httpError(400, 'published reference scores cannot be copied');
   const body = req.body || {};

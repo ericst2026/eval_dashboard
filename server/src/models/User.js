@@ -14,6 +14,13 @@ const userSchema = new Schema({
   externalId: { type: String, default: null },
   passwordHash: { type: String, default: '' },
   role: { type: String, enum: ['admin', 'user'], default: 'user' },
+  // What a regular user may do (administrators may do everything); see services/access.js. Missing = the default.
+  permissions: {
+    run: { type: Boolean, default: undefined },
+    operate: { type: Boolean, default: undefined },
+    analysis: { type: Boolean, default: undefined },
+    configure: { type: Boolean, default: undefined },
+  },
   lastLoginAt: Date,
 }, { timestamps: true });
 userSchema.index({ provider: 1, externalId: 1 }, { unique: true, partialFilterExpression: { externalId: { $type: 'string' } } });

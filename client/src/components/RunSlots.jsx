@@ -69,7 +69,7 @@ export default function RunSlots({ enabled = true, bordered = true }) {
     { title: t('Progress'), width: 140, render: (_, r) => (r.free ? null : (
       <Typography.Text type="secondary" style={{ fontSize: 12 }}>{r.nTasks ? t('{done} of {n} tasks', { done: r.nDone, n: r.nTasks }) : t(PHASE[r.phase] || PHASE.starting)}{r.currentTask ? ` · ${r.currentTask}` : ''}</Typography.Text>)) },
     { title: t('Process'), width: 140, render: (_, r) => (r.free ? null : <ProcessState r={r} t={t} />) },
-    { title: '', width: 210, render: (_, r) => (r.free || !r.canManage ? null : (
+    { title: '', width: 210, render: (_, r) => (r.free || !(r.canOperate || r.canManage) ? null : (
       <Space size={4}>
         {!r.cancelRequested && !r.exited && r.processAlive && (
           <Popconfirm title={t('Stop main.py? Finished tasks are kept; you can resume later.')} onConfirm={() => act(() => api.post(`/evaluations/${r._id}/cancel`), t('stopping')).then(done).catch(() => {})}>
@@ -77,9 +77,9 @@ export default function RunSlots({ enabled = true, bordered = true }) {
         <Popconfirm title={t('Force stop?')} description={<div style={{ maxWidth: 300 }}>{t('Kills main.py and its child processes and frees the run slot at once. The evaluation is marked as stopped; finished tasks can be read again from the job folder or continued with Resume.')}</div>}
           okButtonProps={{ danger: true }} onConfirm={() => act(() => api.post(`/evaluations/${r._id}/force-stop`), t('force-stopped; the run slot is free')).then(done).catch(() => {})}>
           <Button size="small" danger icon={<ThunderboltOutlined />}>{t('Force stop')}</Button></Popconfirm>
-        <Popconfirm title={t('Force stop and delete this evaluation?')} description={t('Its stored results are deleted; the evalkit job folder is kept.')}
+        {r.canManage && <Popconfirm title={t('Force stop and delete this evaluation?')} description={t('Its stored results are deleted; the evalkit job folder is kept.')}
           okButtonProps={{ danger: true }} onConfirm={() => act(() => api.del(`/evaluations/${r._id}?force=1`), t('deleted')).then(done).catch(() => {})}>
-          <Tooltip title={t('Force stop and delete')}><Button size="small" danger icon={<DeleteOutlined />} /></Tooltip></Popconfirm>
+          <Tooltip title={t('Force stop and delete')}><Button size="small" danger icon={<DeleteOutlined />} /></Tooltip></Popconfirm>}
       </Space>)) },
   ];
 
@@ -100,7 +100,7 @@ export default function RunSlots({ enabled = true, bordered = true }) {
           { title: '#', dataIndex: 'position', width: 44 },
           { title: t('Evaluation'), render: (_, r) => <Holder r={r} t={t} /> },
           { title: t('Queued'), width: 130, render: (_, r) => fromNow(r.queuedAt) },
-          { title: '', width: 130, render: (_, r) => (r.canManage ? (
+          { title: '', width: 130, render: (_, r) => (r.canOperate || r.canManage ? (
             <Popconfirm title={t('Take it out of the queue?')} onConfirm={() => act(() => api.post(`/evaluations/${r._id}/cancel`), t('taken out of the queue')).then(done).catch(() => {})}>
               <Button size="small" icon={<StopOutlined />}>{t('Unqueue')}</Button></Popconfirm>) : null) },
         ]} />

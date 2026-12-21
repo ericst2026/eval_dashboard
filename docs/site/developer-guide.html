@@ -836,7 +836,7 @@ npm --prefix server start        # API + client/dist + /docs on :4000</code></pr
     <tr><td><code>routes/analysis.js</code></td><td><code>/api/analysis</code>: overview, leaderboard, compare, history, breakdown, distribution, references; <b>progress</b> (models, overview, alert, model, benchmarks, benchmark), <b>llm</b> settings / test, <b>report</b>, <b>ai</b>. Localizes findings with <code>localizeMessages</code>.</td></tr>
     <tr><td><code>routes/references.js</code></td><td><code>/api/references</code>: sources, models, families, table, scores, compare, suggest, import, upload, manual scores, benchmark edits, delete source.</td></tr>
     <tr><td><code>services/access.js</code></td><td>Visibility rules: <code>modelFilter</code>, <code>evaluationFilter</code>, <code>canSee*</code> / <code>canEdit*</code> / <code>canManageEvaluation</code>, loaders <code>visibleEvaluation</code> (404), <code>managedEvaluation</code> (403), <code>visibleModel</code>, <code>editableModel</code>, <code>visibleEvaluationIds</code>, <code>ownerNames</code>.</td></tr>
-    <tr><td><code>services/auth.js</code></td><td>Passwords, sessions, cookies, sign-in throttle, <code>attachUser</code> / <code>requireUser</code> / <code>requireAdmin</code> middleware.</td></tr>
+    <tr><td><code>services/auth.js</code></td><td>Passwords, sessions, cookies, sign-in throttle, <code>attachUser</code> / <code>requireUser</code> / <code>requireAdmin</code> / <code>requirePermission(p)</code> middleware.</td></tr>
     <tr><td><code>services/runner.js</code></td><td>Runs <code>main.py</code>: queue (<code>pump</code>), <code>startEvaluation</code>, <code>prepareConfigs</code>, <code>buildArgs</code>, <code>launch</code>, line / event handling, incremental import, <code>finish</code> (+ <code>notifyCheckpointChanges</code>), cancel, <code>recover</code>, follow of imported jobs.</td></tr>
     <tr><td><code>services/progressParser.js</code></td><td><code>parseProgressLine</code> (EVALKIT_PROGRESS), <code>parseTqdm</code>, <code>parseErrorLine</code>, <code>lineSplitter</code>.</td></tr>
     <tr><td><code>services/importer.js</code></td><td>Job folder → TaskResult / EntryResult / Sample; <code>importJobFolder</code>, <code>listJobFolders</code>, <code>readFullSample</code>, manifest helpers.</td></tr>
@@ -1194,11 +1194,18 @@ npm --prefix server start        # API + client/dist + /docs on :4000</code></pr
     <tr><th>Rule (<code>services/access.js</code>)</th><th>Meaning</th></tr>
     <tr><td><code>modelFilter</code> / <code>evaluationFilter</code></td><td>public, or owned by the user. Every list, detail, result, sample, log, export and analysis query goes through them.</td></tr>
     <tr><td><code>visibleEvaluation</code> / <code>visibleModel</code></td><td>load or answer <b>404</b> (hidden items are not revealed by a 403).</td></tr>
-    <tr><td><code>managedEvaluation</code></td><td>start / stop / resume / rename / delete: owner, or admin for public evaluations.</td></tr>
-    <tr><td><code>editableModel</code> / <code>canEditSuite</code></td><td>administrators (a private model only by an admin who can see it).</td></tr>
-    <tr><td><code>requireAdmin</code></td><td>every write of models and suites (create / update / duplicate / reset / delete), every dataset write (<code>inventory</code>, <code>inspect</code>, sync,
-      upload, edit, delete, <code>inventory/refresh</code>), <code>GET /api/system</code>, <code>system/warmup</code>, <code>/api/users</code>, <code>jobs</code>, <code>jobs/import</code>, project imports,
-      reference imports / uploads / edits, <code>PUT /analysis/llm</code>, <code>POST /analysis/llm/test</code>. Regular users run and view evaluations; <code>POST /models/:id/check</code> stays open.</td></tr>
+    <tr><td><code>managedEvaluation</code></td><td>rename / delete / exclude / restore / reimport / watch / <code>DELETE ?force=1</code>: owner, or admin for public evaluations.</td></tr>
+    <tr><td><code>operatedEvaluation</code></td><td>start / resume / rerun / cancel (stop, unqueue) / force-stop: as <code>managedEvaluation</code>, plus users with <code>operate</code> for public evaluations.
+      Start / resume / rerun also need <code>run</code> (<code>startable</code>).</td></tr>
+    <tr><td><code>editableModel</code> / <code>canEditSuite</code></td><td>the <code>configure</code> permission (a private model only by its owner).</td></tr>
+    <tr><td><code>permissionsOf</code> / <code>can</code></td><td>effective permissions <code>{run, operate, analysis, configure}</code>: all for admins; else <code>User.permissions</code>, a missing key = <code>DEFAULT_PERMISSIONS</code>
+      (run and analysis on). <code>publicUser()</code> returns them (<code>/auth/me</code>, <code>/users</code>). The user is read on every request, so changes apply at once.</td></tr>
+    <tr><td><code>requirePermission(p)</code></td><td>403 <code>{error, permission}</code>. <code>run</code>: <code>POST /evaluations</code>, <code>/:id/duplicate</code>. <code>analysis</code>: <code>/analysis/leaderboard | compare | history |
+      progress* | benchmark(s) | report | ai | training-report</code> (not <code>overview</code>, <code>breakdown*</code>, <code>distribution</code>, <code>reference(s)</code>, used by the Overview page and an
+      evaluation's own tabs). <code>configure</code>: model and suite create / update / duplicate / reset / delete.</td></tr>
+    <tr><td><code>requireAdmin</code></td><td>every dataset write (<code>inventory</code>, <code>inspect</code>, sync, upload, edit, delete, <code>inventory/refresh</code>), <code>GET /api/system</code>,
+      <code>system/warmup</code>, <code>/api/users</code>, <code>jobs</code>, <code>jobs/import</code>, project imports of models and suites, reference imports / uploads / edits,
+      <code>PUT /analysis/llm</code>, <code>POST /analysis/llm/test</code>. <code>POST /models/:id/check</code> stays open.</td></tr>
   </table></div>
   <p>Evaluations copy <code>owner</code> (creator) and <code>visibility</code> (from the model). Changing a model's visibility runs
     <code>syncEvaluationVisibility</code> and clears the socket access cache.</p>
@@ -1210,6 +1217,8 @@ npm --prefix server start        # API + client/dist + /docs on :4000</code></pr
   <div class="ep-group"><h4>Users (administrators, <code>routes/users.js</code>)</h4>
     <div class="ep"><span class="m get">GET</span><code>/api/users</code><span class="d">accounts with source, provider and counts of evaluations / models / suites / live sessions</span></div>
     <div class="ep"><span class="m put">PUT</span><code>/api/users/:id/role</code><span class="d"><code>{role}</code>; not your own; at least one admin stays</span></div>
+    <div class="ep"><span class="m put">PUT</span><code>/api/users/:id/permissions</code><span class="d"><code>{run?, operate?, analysis?, configure?}</code> booleans; 400 unknown key / non-boolean, 409 for admins.
+      Both PUTs send <code>auth:changed</code> (the new <code>publicUser</code>) to <code>user:&lt;id&gt;</code>; <code>auth.jsx</code> merges it, so menus and buttons change at once</span></div>
     <div class="ep"><span class="m del">DELETE</span><code>/api/users/:id</code><span class="d">not yourself or the last admin; transfers evaluations, models, suites to you; ends sessions and sockets</span></div>
   </div>
   <h3 id="oidc">External sign-in (OpenID Connect)</h3>
@@ -1226,7 +1235,9 @@ npm --prefix server start        # API + client/dist + /docs on :4000</code></pr
     <code>emitEvaluation(id, …)</code> sends to <code>users</code> for public evaluations and to <code>user:&lt;owner&gt;</code> for private ones;
     <code>eval:&lt;id&gt;</code> log rooms are joined only with view access. <b>Client:</b> <code>auth.jsx</code> (provider, sign-in page, password dialog);
     <code>api.js</code> raises <code>auth:expired</code> on 401; the socket connects only while signed in; responses carry <code>canEdit</code> /
-    <code>canManage</code> / <code>mine</code> / <code>ownerName</code>.</p>
+    <code>canManage</code> / <code>canOperate</code> / <code>canRun</code> / <code>mine</code> / <code>ownerName</code>. <code>can(p)</code> in <code>useAuth()</code>; <code>App.jsx</code>
+    <code>NeedsPermission</code> wraps New evaluation (<code>run</code>) and the Analyze pages (<code>analysis</code>); menu items with <code>perm</code> are hidden;
+    <code>pages/Users.jsx</code> has the permission checkboxes.</p>
 
   <h2 id="oidc-connect">Connecting the real account service (offline network)</h2>
   <p>This section is for the developer who replaces the virtual account service with the organization's real one, on a network without internet access. It goes through the sign-in code one piece at a time: what each piece sends and receives, which <code>.env</code> setting controls it, and how to change the code where the real service differs from standard OpenID Connect. Each code change names its file and function; line numbers are those of the version in which this section was written, so if they have moved, search for the quoted code.</p>
@@ -2217,9 +2228,14 @@ npm --prefix client run build      # the client compiles (Vite)</code></pre>
     <tr><td>8</td><td>runtime warmup creates, probes and cleans</td><td><code>runtime.js</code></td></tr>
     <tr><td>9</td><td>passwords are salted scrypt hashes</td><td><code>services/auth.js</code></td></tr>
     <tr><td>10</td><td>access rules for public / private models and evaluations</td><td><code>access.js</code></td></tr>
-    <tr><td>11</td><td>analysis LLM, both providers, against a local fake HTTP server (thinking, effort, fallback beta header, <code>&lt;think&gt;</code> stripping)</td><td><code>llm.js</code></td></tr>
-    <tr><td>12</td><td>progress insights: improved, regressed, past-best, plateau</td><td><code>progress.js</code> <code>modelInsights</code></td></tr>
-    <tr><td>13</td><td>Japanese server templates keep placeholders; findings are localized</td><td><code>messages.js</code>, <code>benchmarkInsights</code></td></tr>
+    <tr><td>11</td><td>permissions: defaults, grants, administrators, <code>canOperateEvaluation</code>, <code>requirePermission</code></td><td><code>access.js</code>, <code>auth.js</code></td></tr>
+    <tr><td>12</td><td>analysis LLM, both providers, against a local fake HTTP server (thinking, effort, fallback beta header, <code>&lt;think&gt;</code> stripping)</td><td><code>llm.js</code></td></tr>
+    <tr><td>13</td><td>progress insights: improved, regressed, past-best, plateau</td><td><code>progress.js</code> <code>modelInsights</code></td></tr>
+    <tr><td>14</td><td>Japanese server templates keep placeholders; findings are localized</td><td><code>messages.js</code>, <code>benchmarkInsights</code></td></tr>
+    <tr><td>15</td><td>live job folders are never read from <code>job.json</code></td><td><code>liveJobs.js</code></td></tr>
+    <tr><td>16</td><td>a code task counts as finished only after the sandbox scored it</td><td><code>runner.js</code> progress handling</td></tr>
+    <tr><td>17</td><td>external sign-in: ID token signature, claims, redirect checks</td><td><code>oidc.js</code></td></tr>
+    <tr><td>18</td><td>force stop frees the slot at once; the late process end changes nothing</td><td><code>runner.js</code></td></tr>
   </table></div>
   <ul>
     <li>Tests must not need MongoDB, Python or eval_project; keep pure logic in separate functions.</li>
