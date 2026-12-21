@@ -24,6 +24,7 @@ export function initSocket(httpServer) {
     const { user } = socket.data;
     socket.join('users');
     socket.join(`user:${user._id}`);
+    if (user.role === 'admin') socket.join('admins'); // registration requests (services/registration.js)
     socket.on('eval:join', async (id) => {
       if (!id) return;
       try {

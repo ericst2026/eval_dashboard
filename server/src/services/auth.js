@@ -12,6 +12,7 @@ import crypto from 'node:crypto';
 import { promisify } from 'node:util';
 import { Evaluation, ModelProfile, Session, Suite, User } from '../models/index.js';
 import { WITH_DELETED } from '../models/softDelete.js';
+import { approvalBlock, approvalOf, notifyAdmins, registrationSettings } from './registration.js';
 import { can, PERMISSION_DENIED, permissionsOf } from './access.js';
 
 const scrypt = promisify(crypto.scrypt);
@@ -40,7 +41,7 @@ const sha256 = (s) => crypto.createHash('sha256').update(s).digest('hex');
 
 export function publicUser(u) {
   return u && { _id: u._id, username: u.username, displayName: u.displayName || u.username, role: u.role,
-    permissions: permissionsOf(u),
+    permissions: permissionsOf(u), approval: approvalOf(u),
     source: u.source || 'local', email: u.email || '', createdAt: u.createdAt, lastLoginAt: u.lastLoginAt };
 }
 
@@ -64,9 +65,11 @@ export async function createUser({ username, password, displayName }) {
 /** Store a new account; the very first one is admin and adopts pre-account data. */
 async function createAccount(fields) {
   const first = (await User.estimatedDocumentCount()) === 0;
+  const approval = first || !(await registrationSettings()).requireApproval ? 'approved' : 'pending';
   const user = await User.create({ ...fields, displayName: String(fields.displayName || '').trim().slice(0, 64),
-    role: first ? 'admin' : 'user' });
+    role: first ? 'admin' : 'user', approval, ...(approval === 'approved' ? { approvalAt: new Date() } : {}) });
   if (first) await adoptLegacyData(user);
+  if (approval === 'pending') notifyAdmins().catch(() => {});
   return user;
 }
 
@@ -123,7 +126,8 @@ export async function userFromToken(token) {
   if (!token) return null;
   const session = await Session.findOne({ tokenHash: sha256(token), expiresAt: { $gt: new Date() } }).lean();
   if (!session) return null;
-  return User.findById(session.user).lean();
+  const user = await User.findById(session.user).lean();
+  return user && !approvalBlock(user) ? user : null; // pending / denied accounts have no session (defensive)
 }
 
 export function parseCookies(header) {

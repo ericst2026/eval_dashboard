@@ -6,6 +6,7 @@ import { publicUser } from '../services/auth.js';
 import { disconnectUser, evaluationAccessReset, toRoom } from '../socket.js';
 import { ah, httpError } from './util.js';
 import { assertDeletable, dependencies, moveToTrash } from '../services/trash.js';
+import { notifyAdmins, pendingCount, registrationSettings, saveRegistrationSettings } from '../services/registration.js';
 
 const router = Router();
 
@@ -30,8 +31,31 @@ router.get('/', ah(async (req, res) => {
   res.json(users.map((u) => {
     const id = String(u._id);
     return { ...publicUser(u), provider: u.provider || null, self: id === String(req.user._id),
+      approvalAt: u.approvalAt || null, approvalNote: u.approvalNote || null, approvalBy: u.approvalBy || null,
       nEvaluations: evals.get(id) || 0, nModels: models.get(id) || 0, nSuites: suites.get(id) || 0, nSessions: sessions.get(id) || 0 };
   }));
+}));
+
+/** Registration approval on or off (services/registration.js). */
+router.get('/registration', ah(async (_req, res) => res.json({ ...(await registrationSettings()), pending: await pendingCount() })));
+router.put('/registration', ah(async (req, res) => res.json(await saveRegistrationSettings(req.body || {}, req.user))));
+
+/**
+ * Approve or deny a registration: body {decision: 'approve' | 'deny', note?}. A denied account cannot sign in
+ * (its sessions end); it can be approved later, or deleted. Your own account is not decided here.
+ */
+router.put('/:id/approval', ah(async (req, res) => {
+  const { decision } = req.body || {};
+  if (!['approve', 'deny'].includes(decision)) throw httpError(400, 'decision is approve or deny');
+  const u = await loadUser(req.params.id);
+  if (String(u._id) === String(req.user._id)) throw httpError(400, 'you cannot decide on your own account');
+  if (decision === 'deny' && u.role === 'admin') throw httpError(409, 'make the account a regular user before denying it');
+  const note = String(req.body?.note || '').trim().slice(0, 300);
+  u.set({ approval: decision === 'approve' ? 'approved' : 'denied', approvalBy: req.user._id, approvalAt: new Date(), approvalNote: note || undefined });
+  await u.save();
+  if (decision === 'deny') { await Session.deleteMany({ user: u._id }); disconnectUser(u._id); }
+  await notifyAdmins();
+  res.json({ ...publicUser(u), approvalNote: u.approvalNote || null });
 }));
 
 /** Grant or revoke administrator rights. Not for your own account; at least one administrator always remains. */
@@ -84,6 +108,7 @@ router.delete('/:id', ah(async (req, res) => {
   await moveToTrash('user', u, req.user, { note: `owned items transferred to ${req.user.username}` });
   evaluationAccessReset(); // live updates of the transferred private evaluations now go to the new owner
   disconnectUser(u._id);
+  if (u.approval === 'pending') notifyAdmins().catch(() => {});
   res.json({ ok: true, transferred: { evaluations: evaluations.modifiedCount || 0, models: models.modifiedCount || 0, suites: suites.modifiedCount || 0 } });
 }));
 

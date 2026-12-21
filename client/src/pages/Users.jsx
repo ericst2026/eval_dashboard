@@ -1,9 +1,10 @@
 import { useMemo, useState } from 'react';
-import { Alert, Button, Checkbox, Input, Popconfirm, Space, Tag, Tooltip, Typography } from 'antd';
-import { CrownOutlined, DeleteOutlined, QuestionCircleOutlined, UserOutlined } from '@ant-design/icons';
+import { Alert, Badge, Button, Checkbox, Input, Popconfirm, Segmented, Space, Switch, Tag, Tooltip, Typography } from 'antd';
+import { CheckOutlined, CloseOutlined, CrownOutlined, DeleteOutlined, QuestionCircleOutlined, UserOutlined } from '@ant-design/icons';
 import { api } from '../api.js';
 import { useAuth } from '../auth.jsx';
 import { FitTable, PageTitle, useAction, useApi } from '../components/common.jsx';
+import { useSocketEvent } from '../socket.js';
 import { fmtDate, fromNow } from '../format.js';
 import DeleteConfirm from '../components/DeleteConfirm.jsx';
 import { tk, useI18n } from '../i18n.jsx';
@@ -21,9 +22,28 @@ export default function Users() {
   const { t } = useI18n();
   const { external } = useAuth();
   const { data, loading, reload } = useApi('/users');
+  const registration = useApi('/users/registration');
+  useSocketEvent('users:pending', () => { reload(); registration.reload(); });
   const act = useAction();
   const [q, setQ] = useState('');
-  const rows = useMemo(() => (data || []).filter((u) => !q || `${u.username} ${u.displayName} ${u.email}`.toLowerCase().includes(q.toLowerCase())), [data, q]);
+  const [show, setShow] = useState('all');
+  const nPending = (data || []).filter((u) => u.approval === 'pending').length;
+  const rows = useMemo(() => (data || [])
+    .filter((u) => show === 'all' || u.approval === show)
+    .filter((u) => !q || `${u.username} ${u.displayName} ${u.email}`.toLowerCase().includes(q.toLowerCase()))
+    // requests waiting for a decision first
+    .sort((a, b) => (a.approval === 'pending' ? 0 : 1) - (b.approval === 'pending' ? 0 : 1)), [data, q, show]);
+  const [denyNote, setDenyNote] = useState('');
+  const decide = async (u, decision, note) => {
+    await act(() => api.put(`/users/${u._id}/approval`, { decision, note }),
+      decision === 'approve' ? t('{name} approved: they can sign in now', { name: u.username }) : t('{name} denied', { name: u.username }));
+    setDenyNote('');
+    reload();
+  };
+  const setRequireApproval = async (v) => {
+    await act(() => api.put('/users/registration', { requireApproval: v }), v ? t('new accounts need approval') : t('new accounts can sign in at once'));
+    registration.reload();
+  };
   const nAdmins = (data || []).filter((u) => u.role === 'admin').length;
 
   const setRole = async (u, role) => {
@@ -41,7 +61,20 @@ export default function Users() {
   return (
     <>
       <PageTitle title={t('Users')} sub={t('Accounts of this dashboard: administrators can do everything; what a regular user may do is set by their permissions')}
-        extra={[<Input.Search key="q" placeholder={t('search users')} allowClear onChange={(e) => setQ(e.target.value)} style={{ width: 220 }} />]} />
+        extra={[
+          <Tooltip key="r" title={t('On: an account created on the sign-in page, or at the first sign-in with the account service, waits until an administrator approves it. Off: new accounts can sign in at once.')}>
+            <Space size={6}><Switch checked={registration.data?.requireApproval !== false} loading={registration.loading} onChange={setRequireApproval} />
+              <Typography.Text>{t('New accounts need approval')}</Typography.Text></Space></Tooltip>,
+          <Input.Search key="q" placeholder={t('search users')} allowClear onChange={(e) => setQ(e.target.value)} style={{ width: 220 }} />]} />
+      {nPending > 0 && <Alert type="warning" showIcon style={{ marginBottom: 12 }}
+        message={t('{n} registration request(s) wait for your decision', { n: nPending })}
+        description={t('Approve to let them sign in (with the permissions ticked for them), or deny: a denied account cannot sign in. You can approve a denied account later, or delete it.')}
+        action={show !== 'pending' && <Button size="small" onClick={() => setShow('pending')}>{t('Show requests')}</Button>} />}
+      <Segmented style={{ marginBottom: 12 }} value={show} onChange={setShow} options={[
+        { value: 'all', label: t('All') },
+        { value: 'pending', label: <Badge count={nPending} size="small" offset={[8, -2]}>{t('Waiting for approval')}</Badge> },
+        { value: 'approved', label: t('Approved') },
+        { value: 'denied', label: t('Denied') }]} />
       <Alert type="info" showIcon style={{ marginBottom: 12 }}
         message={external?.enabled
           ? t('People sign in with a dashboard account or with {name}. An account is created at the first sign-in as a regular user.', { name: external.name })
@@ -56,7 +89,9 @@ export default function Users() {
         columns={[
           { title: t('User'), sorter: (a, b) => a.username.localeCompare(b.username), render: (_, u) => (
             <Space direction="vertical" size={0}>
-              <Space size={6}><b>{u.displayName || u.username}</b>{u.self && <Tag color="blue">{t('you')}</Tag>}</Space>
+              <Space size={6}><b>{u.displayName || u.username}</b>{u.self && <Tag color="blue">{t('you')}</Tag>}
+                {u.approval === 'pending' && <Tag color="orange">{t('waiting for approval')}</Tag>}
+                {u.approval === 'denied' && <Tooltip title={u.approvalNote}><Tag color="red">{t('denied')}</Tag></Tooltip>}</Space>
               <Typography.Text type="secondary" style={{ fontSize: 12 }}>@{u.username}{u.email ? ` · ${u.email}` : ''}</Typography.Text>
             </Space>) },
           { title: t('Sign-in'), render: (_, u) => (u.source === 'external'
@@ -82,6 +117,19 @@ export default function Users() {
           { title: '', width: 230, render: (_, u) => {
             const lastAdmin = u.role === 'admin' && nAdmins <= 1;
             const why = u.self ? t('not for your own account') : lastAdmin ? t('the last administrator') : null;
+            if (u.approval === 'pending' || u.approval === 'denied') {
+              return (
+                <Space size={4} wrap>
+                  <Button size="small" type="primary" icon={<CheckOutlined />} onClick={() => decide(u, 'approve')}>{t('Approve')}</Button>
+                  {u.approval === 'pending' && <Popconfirm title={t('Deny the registration of {name}?', { name: u.username })} okButtonProps={{ danger: true }} okText={t('Deny')}
+                    description={<div style={{ maxWidth: 300 }}>{t('They cannot sign in with this account. The reason is shown to them when they try.')}
+                      <Input.TextArea style={{ marginTop: 6 }} rows={2} maxLength={300} placeholder={t('reason (optional)')} value={denyNote} onChange={(e) => setDenyNote(e.target.value)} /></div>}
+                    onConfirm={() => decide(u, 'deny', denyNote)} onOpenChange={(o) => o && setDenyNote('')}>
+                    <Button size="small" danger icon={<CloseOutlined />}>{t('Deny')}</Button></Popconfirm>}
+                  <DeleteConfirm kind="user" id={u._id} url={`/users/${u._id}`} title={t('Delete the account {name}?', { name: u.username })} onDone={reload}>
+                    <Button size="small" danger type="text" icon={<DeleteOutlined />} aria-label={t('Delete')} /></DeleteConfirm>
+                </Space>);
+            }
             return (
               <Space size={4}>
                 {u.role === 'admin'

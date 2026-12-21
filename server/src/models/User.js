@@ -24,6 +24,11 @@ const userSchema = new Schema({
     configure: { type: Boolean, default: undefined },
   },
   lastLoginAt: Date,
+  // registration approval (services/registration.js): pending | approved | denied; missing = approved
+  approval: { type: String, enum: ['pending', 'approved', 'denied'], default: undefined, index: true },
+  approvalBy: { type: Schema.Types.ObjectId, ref: 'User', default: undefined },
+  approvalAt: Date,
+  approvalNote: { type: String, default: undefined }, // the administrator's reason (shown to a denied user)
 }, { timestamps: true });
 userSchema.index({ provider: 1, externalId: 1 }, { unique: true, partialFilterExpression: { externalId: { $type: 'string' } } });
 

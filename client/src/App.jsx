@@ -118,7 +118,7 @@ function Shell({ mode, setMode }) {
   useSocketEvent('evaluation:update', () => {
     fetch('/api/system').then((r) => r.json()).then((s) => setRunning(s.running || 0)).catch(() => {});
   });
-  const { user, isAdmin, can, signOut } = useAuth();
+  const { user, isAdmin, can, signOut, pendingApprovals } = useAuth();
   const { t, lang, setLang } = useI18n();
   const { notification } = AntApp.useApp();
   const navigate = useNavigate();
@@ -143,9 +143,11 @@ function Shell({ mode, setMode }) {
   const items = useMemo(() => {
     const visible = (i) => (!i.admin || isAdmin) && (!i.perm || can(i.perm));
     const link = (i) => (i.children ? { ...i, label: t(i.label), children: i.children.filter(visible).map(link) }
-      : i.type ? { ...i, label: t(i.label) } : { key: i.key, icon: i.icon, label: <Link to={i.key}>{t(i.label)}</Link> });
+      : i.type ? { ...i, label: t(i.label) } : { key: i.key, icon: i.icon, label: <Link to={i.key}>{t(i.label)}
+        {/* administrators: registration requests waiting for approval */}
+        {i.key === '/users' && pendingApprovals > 0 && <Badge count={pendingApprovals} size="small" style={{ marginInlineStart: 8 }} />}</Link> });
     return MENU.filter(visible).map(link).filter((g) => !g.children || g.children.length); // no empty groups (Manage for users)
-  }, [isAdmin, can, t]);
+  }, [isAdmin, can, t, pendingApprovals]);
   const initials = (user.displayName || user.username).slice(0, 1).toUpperCase();
   const tokens = PALETTE[mode];
 
