@@ -56,6 +56,9 @@ function fromForm(v) {
 }
 
 function ModelForm({ form, backend, tokenizer }) {
+  // task_gen_kwargs: settings per task inside a model profile (evalkit still applies them). They belong to the task:
+  // new settings go to the Datasets page (generation settings of a task); old profiles show theirs read-only here.
+  const legacyTaskKwargs = Form.useWatch('task_gen_kwargs', { form, preserve: true });
   const { t } = useI18n();
   const section = (title, children) => ({ key: title, label: t(title), children, forceRender: true });
   return (
@@ -105,7 +108,13 @@ function ModelForm({ form, backend, tokenizer }) {
                 : t('searched in {folder}', { folder: tokenizer.folder }))}>
             <Input placeholder={DEFAULT_TOKENIZER_PATH} /></Form.Item>
           <Form.Item name="gen_kwargs" label={t('gen_kwargs (override the task YAMLs)')}><JsonInput placeholder='{"temperature": 0.0}' /></Form.Item>
-          <Form.Item name="task_gen_kwargs" label="task_gen_kwargs ({glob: gen_kwargs})"><JsonInput placeholder='{"aime*": {"max_gen_toks": 32768}}' /></Form.Item>
+          {legacyTaskKwargs && Object.keys(legacyTaskKwargs).length > 0 && (
+            <Alert type="warning" showIcon style={{ marginBottom: 12 }} message={t('task_gen_kwargs: settings per task in this model profile')}
+              description={<>
+                <div>{t('These settings belong to the task, not to the model: set them as the task\'s generation settings on the Datasets page, then remove them here. Until then evalkit still applies them; they win over the suite\'s settings.')}</div>
+                <CodeBlock maxHeight={160}>{JSON.stringify(legacyTaskKwargs, null, 2)}</CodeBlock>
+              </>}
+              action={<Button size="small" danger onClick={() => form.setFieldValue('task_gen_kwargs', undefined)}>{t('Remove')}</Button>} />)}
         </>),
         section(tk('Chat template & thinking'), <>
           <Row gutter={12}>

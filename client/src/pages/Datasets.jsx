@@ -1,90 +1,16 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  Alert, App, Button, Descriptions, Drawer, Input, Modal, Popconfirm, Segmented, Select, Space, Switch, Table, Tag, Tooltip, Typography, Upload,
+  Alert, App, Button, Input, Modal, Popconfirm, Segmented, Select, Space, Switch, Table, Tag, Tooltip, Typography, Upload,
 } from 'antd';
-import { CloudSyncOutlined, ExperimentOutlined, MinusCircleOutlined, PlusOutlined, SafetyCertificateOutlined, UploadOutlined } from '@ant-design/icons';
+import { CloudSyncOutlined, MinusCircleOutlined, PlusOutlined, SafetyCertificateOutlined, UploadOutlined } from '@ant-design/icons';
 import { api } from '../api.js';
 import { useAuth } from '../auth.jsx';
 import { fitPagination, PageTitle, RequestTypes, useAction, useApi, useFitPageSize } from '../components/common.jsx';
-import { fmtDate, fmtInt, fromNow } from '../format.js';
+import { fmtDate, fmtInt } from '../format.js';
 import { useSocketEvent } from '../socket.js';
 import { useI18n } from '../i18n.jsx';
-
-const statusTags = (t) => ({
-  ok: <Tag color="success">{t('runnable')}</Tag>,
-  partial: <Tooltip title={t('some leaf tasks have no local data')}><Tag color="warning">{t('partial')}</Tag></Tooltip>,
-  unavailable: <Tooltip title={t('cannot run here: no local data, or it fails to build offline (see the row)')}><Tag color="error">{t('unavailable')}</Tag></Tooltip>,
-  undefined: <Tooltip title={t('not checked yet: loaded from a JSON file and unknown to the eval_project catalog. "Sync from project" checks it if eval_project knows the name.')}><Tag>{t('not verified')}</Tag></Tooltip>,
-});
-const kindTags = (t) => ({ task: <Tag>{t('task')}</Tag>, group: <Tag color="geekblue">{t('group')}</Tag>, tag: <Tag color="cyan">{t('tag')}</Tag>, evaluation: <Tag color="purple">evalkit</Tag> });
-
-function DatasetDrawer({ name, onClose }) {
-  const { t } = useI18n();
-  const STATUS_TAG = statusTags(t);
-  const KIND_TAG = kindTags(t);
-  const { data, loading, setData } = useApi(name ? `/datasets/${encodeURIComponent(name)}` : null);
-  const { isAdmin } = useAuth();
-  const [inspecting, setInspecting] = useState(false);
-  const act = useAction();
-  const inspect = async () => {
-    setInspecting(true);
-    try {
-      setData(await act(() => api.post(`/datasets/${encodeURIComponent(name)}/inspect`), t('inspected')));
-    } finally {
-      setInspecting(false);
-    }
-  };
-  const inspected = data?.inspected?.tasks;
-  return (
-    <Drawer open={Boolean(name)} onClose={onClose} width={Math.min(900, window.innerWidth)} title={name} loading={loading}
-      extra={isAdmin && <Tooltip title={t('Build the dataset offline in eval_project (python) to get its exact leaf tasks, types and document counts')}>
-        <Button icon={<ExperimentOutlined />} loading={inspecting} onClick={inspect}>{t('Inspect')}</Button></Tooltip>}>
-      {data && (
-        <Space direction="vertical" style={{ width: '100%' }} size={16}>
-          <Descriptions size="small" bordered column={{ xs: 1, md: 2 }} items={[
-            { label: t('Kind'), children: KIND_TAG[data.kind] },
-            { label: t('Status'), children: STATUS_TAG[data.status] },
-            { label: t('Family'), children: data.family },
-            { label: t('Request types'), children: <RequestTypes types={data.requestTypes} /> },
-            { label: t('Dataset'), children: <span className="mono">{data.datasetPath}{data.datasetName ? ` / ${data.datasetName}` : ''}</span> },
-            { label: t('Documents'), children: fmtInt(data.nDocs) },
-            { label: t('Leaf tasks'), children: t('{n} runnable of {total}', { n: data.nAvailable ?? '–', total: data.nSubtasks ?? '–' }) },
-            { label: t('Default few-shot'), children: data.defaultNumFewshot ?? t('task default') },
-            { label: t('License'), children: data.license || '–' },
-            { label: t('Revision'), children: <span className="mono">{data.revision || '–'}</span> },
-            { label: t('Task YAML'), children: <span className="mono">{data.yamlPath || '–'}</span>, span: 2 },
-            { label: t('Used by suites'), span: 2, children: data.inSuites?.length ? <Space wrap>{data.inSuites.map((s) => <Tag key={s}>{s}</Tag>)}</Space> : t('none') },
-            { label: t('Detail'), span: 2, children: data.detail },
-            { label: t('Source'), children: data.source },
-            { label: t('Synced'), children: fromNow(data.syncedAt) },
-          ]} />
-          {data.unavailableSubtasks?.length > 0 && <Alert type="warning" showIcon style={{ marginBottom: 12 }}
-            message={t('{n} leaf task(s) cannot run here; a suite with this entry runs only the others or fails on them', { n: data.unavailableSubtasks.length })}
-            description={<><div style={{ marginBottom: 6 }}>{data.detail}</div><Space size={[4, 4]} wrap>
-              {data.unavailableSubtasks.map((u) => <Tag key={u}>{u}</Tag>)}</Space></>} />}
-          {data.needsJudge && <Alert type="info" showIcon message={t('Needs a judge model: pick one in the evaluation options.')} />}
-          {inspected ? (
-            <Table size="small" rowKey="name" dataSource={inspected} pagination={{ pageSize: 20, hideOnSinglePage: true }} columns={[
-              { title: t('Leaf task'), dataIndex: 'name' },
-              { title: t('Status'), dataIndex: 'status', render: (s, r) => (s === 'ok' ? <Tag color="success">ok</Tag> : <Tooltip title={r.error}><Tag color="error">{t('error')}</Tag></Tooltip>) },
-              { title: t('Type'), dataIndex: 'request_type', render: (rt) => <RequestTypes types={rt ? [rt] : []} /> },
-              { title: t('Docs'), dataIndex: 'n_docs', align: 'right', render: fmtInt },
-              { title: t('Split'), dataIndex: 'eval_split' },
-              { title: t('Few-shot split'), dataIndex: 'fewshot_split', responsive: ['xl'] },
-              { title: t('Choices'), dataIndex: 'avg_choices', align: 'right', render: (v) => (v > 1 ? v.toFixed(1) : '–') },
-            ]} />
-          ) : data.subtasks?.length > 0 && (
-            <div>
-              <Typography.Title level={5}>{t('Leaf tasks ({n})', { n: data.subtasks.length })}</Typography.Title>
-              <Space wrap size={[4, 4]}>{data.subtasks.map((u) => <Tag key={u}>{u}</Tag>)}</Space>
-            </div>
-          )}
-        </Space>
-      )}
-    </Drawer>
-  );
-}
+import DatasetDrawer, { isQ35, kindTags, statusTags } from './DatasetDrawer.jsx';
 
 /** "Add datasets": pick candidates (pending, runnable) and add them to the inventory. */
 function AddDatasetsDialog({ open, onClose, onAdded }) {
@@ -204,7 +130,9 @@ export default function Datasets() {
         onChange={(p, _f, sorter) => setPage({ page: p.current, pageSize: p.pageSize, sort: sorter.field || 'name', order: sorter.order === 'descend' ? 'desc' : 'asc' })}
         onRow={(r) => ({ onClick: () => setOpen(r.name), style: { cursor: 'pointer' } })}
         columns={[
-          { title: t('Name'), dataIndex: 'name', sorter: true, render: (n, r) => <Space direction="vertical" size={0}><b>{n}</b>
+          { title: t('Name'), dataIndex: 'name', sorter: true, render: (n, r) => <Space direction="vertical" size={0}><Space size={4} wrap><b>{n}</b>
+            {isQ35(n) && <Tooltip title={t('evalkit_q35_*: the task as the Qwen3.5 model card runs it (prompt, answer extraction, settings), to compare with the card\'s published scores')}><Tag color="gold" style={{ marginInlineEnd: 0 }}>{t('Qwen3.5 card')}</Tag></Tooltip>}
+            {r.genKwargs && <Tooltip title={<span className="mono">{JSON.stringify(r.genKwargs)}</span>}><Tag color="blue" style={{ marginInlineEnd: 0 }}>{t('generation settings')}</Tag></Tooltip>}</Space>
             {r.description && <Typography.Text type="secondary" style={{ fontSize: 12 }}>{r.description}</Typography.Text>}</Space> },
           { title: t('Kind'), dataIndex: 'kind', render: (k) => KIND_TAG[k] },
           { title: t('Status'), dataIndex: 'status', render: (s, r) => (s === 'ok' ? STATUS_TAG[s] : (

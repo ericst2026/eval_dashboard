@@ -31,6 +31,7 @@ import {
 } from './referenceStore.js';
 import { broadcast } from '../socket.js';
 import { isProportion as isProportionMetric } from './stats.js';
+import { dossierFor } from './dossiers.js';
 
 const isNum = (v) => typeof v === 'number' && Number.isFinite(v);
 const cacheDir = () => path.join(config.runtimeDir, 'references', 'cache');
@@ -653,7 +654,7 @@ export async function evaluationStandings(ev, { sources = [] } = {}) {
   };
   const names = [...new Set([...per.keys()])];
   const meta = await listReferenceModels({ names });
-  for (const m of meta) out.models[m.name] = { family: m.family, sizeB: m.sizeB, activeB: m.activeB, kind: m.kind, version: m.version };
+  for (const m of meta) out.models[m.name] = { family: m.family, sizeB: m.sizeB, activeB: m.activeB, kind: m.kind, version: m.version, ...dossierFacets(m) };
   return out;
 }
 
@@ -749,4 +750,16 @@ export async function benchmarkField({ source, benchmark, scope }) {
     note: spec.note || spec.why || null, mapped: Boolean(spec.evalkit?.length),
     needs: [spec.evalkit, ...(spec.evalkit_alt || [])].filter((x) => x?.length).map((set) => set.map(describe).join(' + ')),
     ranking, evaluations };
+}
+
+/**
+ * Filter facets of a reference model from its dossier (Compare with mine): organization, release month,
+ * dense or mixture-of-experts, context length (max_position_embeddings), license. null where unknown.
+ */
+function dossierFacets(m) {
+  const { architecture: a, family: f } = dossierFor(m.name, { family: m.family });
+  const released = f?.release_date?.value ? String(f.release_date.value).slice(0, 7) : null;
+  const moe = a ? Boolean(a.moe || a.num_experts || a.n_routed_experts) : (isNum(m.activeB) ? true : null);
+  return { organization: f?.organization || null, released, moe, context: a?.max_position_embeddings || null,
+    license: a?.license || f?.license?.value || null };
 }

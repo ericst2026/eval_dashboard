@@ -9,15 +9,15 @@
  * Data: GET /api/references/standings (server/src/services/references.js evaluationStandings).
  */
 import { useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
 import {
-  Alert, Card, Col, Empty, InputNumber, Row, Segmented, Select, Space, Statistic, Table, Tag, Tooltip, Typography,
+  Alert, Button, Card, Col, Empty, Input, InputNumber, Row, Segmented, Select, Space, Statistic, Table, Tag, Tooltip, Typography,
 } from 'antd';
 import { WarningOutlined } from '@ant-design/icons';
 import { Chart, fitPagination, PageTitle, useApi, useFitPageSize } from '../components/common.jsx';
 import { cpLabel, isNum } from '../format.js';
 import { useI18n } from '../i18n.jsx';
 import { categoryAxis, useThemeMode, valueAxis } from '../theme.js';
+import ReferenceModelDrawer from '../components/ReferenceModelDrawer.jsx';
 
 const fmt = (v, d = 1) => (isNum(v) ? (Math.abs(v) < 0.5 * 10 ** -d ? 0 : v).toFixed(d) : '–');
 const sizeLabel = (m) => (isNum(m?.sizeB) ? `${m.sizeB >= 10 ? Math.round(m.sizeB) : m.sizeB}B${isNum(m.activeB) ? `-A${m.activeB}B` : ''}` : '?');
@@ -28,6 +28,10 @@ const list = (v) => (v ? String(v).split(',').filter(Boolean) : []);
 
 /** Fewer published models than this in a ranking: warn that the rank is not representative. */
 const SMALL_FIELD = 10;
+/** The evaluation last picked here: the page opens with it again (e.g. from Reference models → Compare with my evaluation). */
+const LAST_EVALUATION = 'evd-compare-evaluation';
+const NO_FILTER = { q: '', orgs: [], arch: 'any', releasedFrom: null, minContext: null };
+const CONTEXTS = [4096, 8192, 32768, 131072];
 /** One key for spellings of the same model across sources: "DeepSeek-Coder-6.7B-base" = "deepseek-coder-6.7b-base", "CodeLlama-34b-hf" = "CodeLlama-34B". */
 const sameModel = (name) => String(name).toLowerCase().replace(/-hf$/, '').replace(/^meta-(?=llama)/, '').replace(/[^a-z0-9.]/g, '');
 
@@ -36,6 +40,15 @@ export default function ReferenceStandingsPage({ params, setParam }) {
   const { tokens } = useThemeMode();
   const evaluation = params.get('evaluation')?.split(',')[0] || '';
   const highlight = list(params.get('models'));
+  useEffect(() => {
+    if (evaluation) { try { sessionStorage.setItem(LAST_EVALUATION, evaluation); } catch { /* private mode */ } return; }
+    let last = null;
+    try { last = sessionStorage.getItem(LAST_EVALUATION); } catch { /* private mode */ }
+    if (last) setParam('evaluation', last);
+  }, [evaluation]); // eslint-disable-line react-hooks/exhaustive-deps
+  // a published model opened from the ranking: its drawer opens on this page, the evaluation stays picked
+  const [openModel, setOpenModel] = useState(null);
+  const [more, setMore] = useState(NO_FILTER);
   const evals = useApi('/evaluations', { status: 'completed', pageSize: 500 });
   // null = default, '' = all sources; ?source=<key>|all opens a given one
   const [source, setSource] = useState(() => { const q = params.get('source'); return q === null ? null : q === 'all' ? '' : q; });
@@ -61,16 +74,22 @@ export default function ReferenceStandingsPage({ params, setParam }) {
   const keep = useMemo(() => {
     const lo = sizeMode === 'similar' && isNum(guess?.sizeB) ? guess.sizeB / 2 : sizeMode === 'range' ? range.min : null;
     const hi = sizeMode === 'similar' && isNum(guess?.sizeB) ? guess.sizeB * 2 : sizeMode === 'range' ? range.max : null;
+    const q = more.q.trim().toLowerCase();
     return (name) => {
       const m = meta[name];
       if (kind !== 'any' && m?.kind !== kind) return false;
       if (families.length && !families.includes(m?.family)) return false;
+      if (q && !String(name).toLowerCase().includes(q)) return false;
+      if (more.orgs.length && !more.orgs.includes(m?.organization)) return false;
+      if (more.arch !== 'any' && (m?.moe == null || (more.arch === 'moe') !== m.moe)) return false;
+      if (more.releasedFrom && !(m?.released && Number(m.released.slice(0, 4)) >= more.releasedFrom)) return false;
+      if (more.minContext && !(m?.context >= more.minContext)) return false;
       if ((isNum(lo) || isNum(hi)) && !isNum(m?.sizeB)) return false;
       if (isNum(lo) && m.sizeB < lo) return false;
       if (isNum(hi) && m.sizeB > hi) return false;
       return true;
     };
-  }, [meta, sizeMode, range, kind, families, guess]);
+  }, [meta, sizeMode, range, kind, families, guess, more]);
 
   // One row per benchmark of YOUR evaluation (the suite entries a published number is computed from).
   // Every published result for it joins one ranking, from whatever source, as long as that source computes
@@ -138,6 +157,19 @@ export default function ReferenceStandingsPage({ params, setParam }) {
   }, [sessions]);
 
   const hasAvg = aggregate && aggregate.rows.length > 0;
+  // options of the extra filters: what the published models in this comparison have
+  const facets = useMemo(() => {
+    const ms = Object.values(meta);
+    const count = (xs) => [...xs.reduce((m, x) => m.set(x, (m.get(x) || 0) + 1), new Map())].sort((a, b) => b[1] - a[1] || String(a[0]).localeCompare(String(b[0])));
+    return {
+      orgs: count(ms.map((m) => m.organization).filter(Boolean)),
+      years: [...new Set(ms.map((m) => m.released && Number(m.released.slice(0, 4))).filter(Boolean))].sort((a, b) => b - a),
+      total: ms.length,
+      kept: Object.keys(meta).filter(keep).length,
+    };
+  }, [meta, keep]);
+  const filtered = sizeMode !== 'all' || kind !== 'any' || families.length > 0 || JSON.stringify(more) !== JSON.stringify(NO_FILTER);
+  const resetFilters = () => { setSizeMode('all'); setKind('any'); setFamilies([]); setRange({ min: null, max: null }); setMore(NO_FILTER); };
   const current = session === AVG && hasAvg ? AVG : sessions.find((s) => s.key === session) ? session : (hasAvg ? AVG : sessions[0]?.key);
   const sel = current === AVG ? null : sessions.find((s) => s.key === current);
   const titleOf = (key) => (probe.data?.sources || []).find((x) => x.key === key)?.title || key;
@@ -197,13 +229,13 @@ export default function ReferenceStandingsPage({ params, setParam }) {
   const [page, setPage] = useState(1);
   const fit = useFitPageSize({ rowHeight: 48 });
   const per = fit.pageSize;
-  useEffect(() => { setPage(myIndex >= 0 ? Math.floor(myIndex / per) + 1 : 1); }, [current, myIndex, sizeMode, kind, range, families, per]);
+  useEffect(() => { setPage(myIndex >= 0 ? Math.floor(myIndex / per) + 1 : 1); }, [current, myIndex, sizeMode, kind, range, families, more, per]);
   const columns = [
     { title: '#', width: 56, render: (_, r, i) => (page - 1) * per + i + 1 },
     { title: t('Model'), render: (_, r) => (r.mine
       ? <Space size={4} wrap><Tag color="blue" style={{ marginInlineEnd: 0 }}>{t('yours')}</Tag><b>{evInfo?.name}</b>
         <Typography.Text type="secondary" style={{ fontSize: 12 }}>{evInfo?.modelName}{cpLabel(evInfo) ? ` · ${cpLabel(evInfo)}` : ''}</Typography.Text></Space>
-      : <Space size={4} wrap><Link to={`/reference/models?model=${encodeURIComponent(r.model)}`}>{highlight.includes(r.model) ? <b>{r.model}</b> : r.model}</Link>
+      : <Space size={4} wrap><a onClick={() => setOpenModel(r.model)}>{highlight.includes(r.model) ? <b>{r.model}</b> : r.model}</a>
         <Typography.Text type="secondary" style={{ fontSize: 12 }}>{meta[r.model]?.family}</Typography.Text></Space>) },
     { title: t('Size'), width: 90, align: 'right', responsive: ['md'], render: (_, r) => (r.mine ? '' : sizeLabel(meta[r.model])) },
     { title: t('Kind'), width: 90, responsive: ['lg'], render: (_, r) => (r.mine ? '' : meta[r.model]?.kind) },
@@ -290,6 +322,26 @@ export default function ReferenceStandingsPage({ params, setParam }) {
             </div>
           </Col>
         </Row>
+        {data && (
+          <Space wrap size={[8, 6]} style={{ marginTop: 12 }}>
+            <Input.Search size="small" allowClear placeholder={t('model name contains')} style={{ width: 190 }}
+              onSearch={(v) => setMore((m) => ({ ...m, q: v }))} onChange={(e) => !e.target.value && setMore((m) => ({ ...m, q: '' }))} />
+            <Select size="small" mode="multiple" allowClear maxTagCount="responsive" style={{ minWidth: 170 }} placeholder={t('all organizations')}
+              value={more.orgs} onChange={(v) => setMore((m) => ({ ...m, orgs: v }))}
+              options={facets.orgs.map(([o, n]) => ({ value: o, label: `${o} (${n})` }))} />
+            <Tooltip title={t('dense: every parameter works on every token; MoE (mixture of experts): only some experts per token, so the active size is smaller than the total size. Known for models with a dossier.')}>
+              <Segmented size="small" value={more.arch} onChange={(v) => setMore((m) => ({ ...m, arch: v }))}
+                options={[{ value: 'any', label: t('any architecture') }, { value: 'dense', label: t('dense') }, { value: 'moe', label: 'MoE' }]} /></Tooltip>
+            <Select size="small" allowClear style={{ width: 150 }} placeholder={t('released any time')} value={more.releasedFrom}
+              onChange={(v) => setMore((m) => ({ ...m, releasedFrom: v ?? null }))}
+              options={facets.years.map((y) => ({ value: y, label: t('released {year} or later', { year: y }) }))} />
+            <Select size="small" allowClear style={{ width: 160 }} placeholder={t('any context length')} value={more.minContext}
+              onChange={(v) => setMore((m) => ({ ...m, minContext: v ?? null }))}
+              options={CONTEXTS.map((c) => ({ value: c, label: t('context ≥ {n}K', { n: c / 1024 }) }))} />
+            <Typography.Text type="secondary" style={{ fontSize: 12 }}>{t('{n} of {total} published models', { n: facets.kept, total: facets.total })}</Typography.Text>
+            {filtered && <Button size="small" type="link" onClick={resetFilters}>{t('reset filters')}</Button>}
+          </Space>
+        )}
       </Card>
 
       {!evaluation && <Empty description={t('Pick one of your completed evaluations to see where it ranks among published models.')} />}
@@ -352,7 +404,8 @@ export default function ReferenceStandingsPage({ params, setParam }) {
                 : <Space size={6} wrap><span className="mono">{sel.label}</span><Typography.Text type="secondary" style={{ fontSize: 12, fontWeight: 400 }}>
                   {t('{n} published models from {s}', { n: sel.refs.length, s: sel.sources.map(shortTitle).join(', ') })}</Typography.Text></Space>}
                 extra={ranking.length > 30 && <Typography.Text type="secondary" style={{ fontSize: 12 }}>{t('top 10 and the 10 around you of {n}', { n: ranking.length })}</Typography.Text>}>
-                <Chart option={option} height={Math.max(200, shown.length * 22 + 50)} />
+                <Chart option={option} height={Math.max(200, shown.length * 22 + 50)}
+                  onEvents={{ click: (p) => { const r = shown[p.dataIndex]; if (r && !r.mine) setOpenModel(r.model); } }} />
                 <Space size={12} wrap>
                   <Space size={4}><span className="swatch" style={{ background: tokens.series[0] }} /><Typography.Text type="secondary" style={{ fontSize: 12 }}>{t('your evaluation')}</Typography.Text></Space>
                   {highlight.length > 0 && <Space size={4}><span className="swatch" style={{ background: tokens.series[1] }} /><Typography.Text type="secondary" style={{ fontSize: 12 }}>{t('highlighted models')}</Typography.Text></Space>}
@@ -370,6 +423,10 @@ export default function ReferenceStandingsPage({ params, setParam }) {
           </Col>
         </Row>
       )}
+      <ReferenceModelDrawer name={openModel} onClose={() => setOpenModel(null)} onOpen={setOpenModel}
+        srcTitle={new Map((probe.data?.sources || []).map((s) => [s.key, s.title]))}
+        compareLabel={highlight.includes(openModel) ? t('Highlighted in this comparison') : t('Highlight in this comparison')}
+        onCompare={(n) => { setParam('models', [...new Set([...highlight, n])].join(',')); setOpenModel(null); }} />
     </>
   );
 }

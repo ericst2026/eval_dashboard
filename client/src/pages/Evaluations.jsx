@@ -37,7 +37,7 @@ export function EvalActions({ ev, onChange, size = 'small' }) {
         <Popconfirm title={t('Force stop?')} description={<div style={{ maxWidth: 300 }}>{t('Kills main.py and its child processes and frees the run slot at once. The evaluation is marked as stopped; finished tasks can be read again from the job folder or continued with Resume.')}</div>}
           okButtonProps={{ danger: true }} onConfirm={() => run(() => api.post(`/evaluations/${ev._id}/force-stop`), t('force-stopped; the run slot is free'))}>
           <Tooltip title={t('Stop was requested, but main.py is still running')}><Button size={size} danger icon={<ThunderboltOutlined />}>{t('Force stop')}</Button></Tooltip></Popconfirm>)}
-      {manage && ev.status === 'error' && ev.jobId && ev.origin !== 'imported' && <Tooltip title={t('Continue the evalkit job: finished tasks are skipped, cached requests reused')}>
+      {manage && ev.status === 'error' && ev.jobId && ev.origin !== 'imported' && <Tooltip title={<div style={{ maxWidth: 340 }}>{t('Continue the evalkit job: finished tasks are skipped, cached requests reused.')} {t("It uses the model's current connection settings (URLs, timeout, concurrency, retries). Settings that change the answers (generation settings, chat template, max length, model path) must be as when the job started; to change those, use Run again.")}</div>}>
         <Button size={size} icon={<RedoOutlined />} onClick={() => run(() => api.post(`/evaluations/${ev._id}/resume`), t('resuming'))}>{t('Resume')}</Button></Tooltip>}
       {manage && ev.status === 'error' && ev.origin !== 'imported' && (
         <Popconfirm title={t('Run this evaluation again from the start?')}

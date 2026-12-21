@@ -4,7 +4,7 @@ import { App as AntApp, Avatar, Badge, Button, ConfigProvider, Dropdown, Grid, L
 import {
   AppstoreOutlined, BarChartOutlined, BulbOutlined, CloudServerOutlined, DashboardOutlined, DatabaseOutlined,
   BookOutlined, DiffOutlined, ExperimentOutlined, FundOutlined, LinkOutlined, TableOutlined, ImportOutlined, LineChartOutlined, OrderedListOutlined,
-  AimOutlined, ControlOutlined, GlobalOutlined, KeyOutlined, LogoutOutlined, NodeIndexOutlined, RobotOutlined, SettingOutlined, TeamOutlined, TrophyOutlined,
+  AimOutlined, ControlOutlined, GlobalOutlined, HourglassOutlined, KeyOutlined, LogoutOutlined, NodeIndexOutlined, RobotOutlined, SettingOutlined, TeamOutlined, TrophyOutlined,
 } from '@ant-design/icons';
 import enUS from 'antd/locale/en_US';
 import jaJP from 'antd/locale/ja_JP';
@@ -29,6 +29,7 @@ import {
   ReferenceComparePage, ReferenceModelsPage, ReferenceScoresPage, ReferenceSourcesPage,
 } from './pages/ReferenceScores.jsx';
 import ImportJobs from './pages/ImportJobs.jsx';
+import RunQueue from './pages/RunQueue.jsx';
 import System from './pages/System.jsx';
 import Settings from './pages/Settings.jsx';
 import Users from './pages/Users.jsx';
@@ -45,6 +46,7 @@ const MENU = [
   { type: 'group', label: tk('Evaluate'), children: [
     { key: '/evaluations/new', icon: <ExperimentOutlined />, label: tk('New evaluation'), perm: 'run' },
     { key: '/evaluations', icon: <OrderedListOutlined />, label: tk('Evaluations') },
+    { key: '/queue', icon: <HourglassOutlined />, label: tk('Run queue') },
     { key: '/import', icon: <ImportOutlined />, label: tk('Import jobs'), admin: true },
   ] },
   { type: 'group', label: tk('Analyze'), children: [
@@ -92,7 +94,7 @@ function LegacyReferenceRedirect() {
 function selectedKey(pathname) {
   if (pathname === '/') return '/';
   if (pathname.startsWith('/evaluations/new')) return '/evaluations/new';
-  const keys = ['/models', '/datasets', '/suites', '/evaluations', '/import', '/analysis/leaderboard', '/analysis/compare',
+  const keys = ['/models', '/datasets', '/suites', '/evaluations', '/queue', '/import', '/analysis/leaderboard', '/analysis/compare',
     '/analysis/progress', '/analysis/benchmark', '/analysis/history', '/reference/models', '/reference/scores', '/reference/compare', '/reference/sources', '/users', '/settings', '/system'];
   return keys.find((k) => pathname.startsWith(k)) || '/';
 }
@@ -201,6 +203,7 @@ function Shell({ mode, setMode }) {
             <Route path="/evaluations" element={<Evaluations />} />
             <Route path="/evaluations/new" element={<NeedsPermission permission="run"><NewEvaluation /></NeedsPermission>} />
             <Route path="/evaluations/:id" element={<EvaluationDetail />} />
+            <Route path="/queue" element={<RunQueue />} />
             <Route path="/import" element={<AdminOnly><ImportJobs /></AdminOnly>} />
             <Route path="/analysis/leaderboard" element={<NeedsPermission permission="analysis"><Leaderboard /></NeedsPermission>} />
             <Route path="/analysis/compare" element={<NeedsPermission permission="analysis"><Compare /></NeedsPermission>} />

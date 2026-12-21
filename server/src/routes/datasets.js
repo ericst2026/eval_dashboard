@@ -2,10 +2,13 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { Router } from 'express';
 import { config } from '../config.js';
-import { Dataset } from '../models/index.js';
+import { Dataset, EntryResult, Evaluation } from '../models/index.js';
+import { evaluationFilter } from '../services/access.js';
+import { datasetInfo } from '../services/datasetInfo.js';
 import { inspectDataset, loadDatasets, syncCatalog, syncState } from '../services/datasets.js';
 import { requireAdmin, requirePermission } from '../services/auth.js';
 import { addToInventory, refreshInventory, removeFromInventory } from '../services/inventory.js';
+import { runPythonJson } from '../services/python.js';
 import { ah, escapeRegex, httpError, listParam } from './util.js';
 
 const router = Router();
@@ -96,10 +99,47 @@ router.post('/upload', requireAdmin, ah(async (req, res) => {
   res.json({ ...result, file: safe, names, addedToInventory: added.added, unverified });
 }));
 
+/**
+ * One dataset, with its background (datasets/info/benchmarks.json) and the models evaluated on it: the latest
+ * finished result per model of the evaluations the caller can see (the Benchmark view has the full history).
+ */
 router.get('/:name', ah(async (req, res) => {
   const d = await Dataset.findOne({ name: req.params.name }).lean();
   if (!d) throw httpError(404, 'dataset not found');
-  res.json(d);
+  const visible = await Evaluation.find(evaluationFilter(req.user), { _id: 1 }).lean();
+  const rows = await EntryResult.find({ entry: d.name, evaluation: { $in: visible.map((e) => e._id) }, 'headline.value': { $ne: null } },
+    { modelName: 1, suiteName: 1, headline: 1, finishedAt: 1, complete: 1, evaluation: 1 }).sort({ finishedAt: -1 }).lean();
+  const latest = new Map();
+  for (const r of rows) if (!latest.has(r.modelName)) latest.set(r.modelName, r);
+  const models = [...latest.values()].map((r) => ({ model: r.modelName, suite: r.suiteName, evaluation: r.evaluation, value: r.headline?.value,
+    metric: r.headline?.metric, complete: r.complete, finishedAt: r.finishedAt })).sort((a, b) => (b.value ?? -1) - (a.value ?? -1));
+  res.json({ ...d, info: datasetInfo(d.name), evaluated: { nEvaluations: new Set(rows.map((r) => String(r.evaluation))).size, models } });
+}));
+
+/**
+ * Example documents grouped by subject (subtasks of a group, or a subject field such as mmlu_pro's category):
+ * python/dataset_samples.py builds the task offline. ?per=3 samples per group, ?subtask= one leaf task.
+ * Kept for an hour per (name, per, subtask); ?refresh=1 builds it again.
+ */
+const sampleCache = new Map();
+const SAMPLE_TTL = 60 * 60 * 1000;
+router.get('/:name/samples', ah(async (req, res) => {
+  const d = await Dataset.findOne({ name: req.params.name }, { name: 1 }).lean();
+  if (!d) throw httpError(404, 'dataset not found');
+  const per = Math.max(1, Math.min(20, Number(req.query.per) || 3));
+  const subtask = req.query.subtask ? String(req.query.subtask) : '';
+  if (subtask && !/^[\w.\-:]+$/.test(subtask)) throw httpError(400, 'invalid subtask name');
+  const key = `${d.name}|${per}|${subtask}`;
+  const hit = sampleCache.get(key);
+  if (hit && Date.now() - hit.at < SAMPLE_TTL && !req.query.refresh) return res.json({ ...(await hit.result), cachedAt: new Date(hit.at) });
+  const result = runPythonJson('dataset_samples.py', [d.name, String(per), ...(subtask ? [subtask] : [])], { timeoutMs: 10 * 60 * 1000 });
+  sampleCache.set(key, { at: Date.now(), result });
+  try {
+    res.json(await result);
+  } catch (e) {
+    sampleCache.delete(key);
+    throw httpError(500, `cannot build ${d.name} offline: ${e.message}`.slice(0, 600));
+  }
 }));
 
 router.post('/:name/inspect', requireAdmin, ah(async (req, res) => {
