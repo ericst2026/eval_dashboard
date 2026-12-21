@@ -80,6 +80,13 @@
     <a href="#reference-scores">Reference scores</a>
     <a href="#ref-import" class="sub">Importers</a>
     <a href="#ref-compare" class="sub">Comparison</a>
+    <a href="#internals">Server internals</a>
+    <a href="#internals-runs" class="sub">Runs, restarts, queue</a>
+    <a href="#internals-trash" class="sub">Soft delete &amp; Trash</a>
+    <a href="#internals-approval" class="sub">Registration approval</a>
+    <a href="#internals-updates" class="sub">Reference updates</a>
+    <a href="#internals-report" class="sub">Analysis report</a>
+    <a href="#internals-datasets" class="sub">Dataset background</a>
     <a href="#api">REST API</a>
     <a href="#socket" class="sub">Socket.IO events</a>
     <a href="#frontend">Frontend</a>
@@ -876,7 +883,7 @@ mongosh "mongodb://127.0.0.1:27017/eval_dashboard" update-db.js           # or t
     <tr><td><code>models/Suite.js</code></td><td>Test suites (<code>tasks[]</code>, defaults, exclude); reference sources use <code>category: 'reference'</code>.</td></tr>
     <tr><td><code>models/Evaluation.js</code></td><td>Runs: snapshots, options, status, queue / watch flags, job info, live <code>progress</code>, <code>summary</code>, <code>checkpoint</code>, owner / visibility.</td></tr>
     <tr><td><code>models/TaskResult.js</code> · <code>EntryResult.js</code> · <code>Sample.js</code></td><td>Per leaf task metrics · per suite entry headline · per document records.</td></tr>
-    <tr><td><code>models/Setting.js</code></td><td>Key → value settings edited in the UI (<code>analysisLlm</code>).</td></tr>
+    <tr><td><code>models/Setting.js</code></td><td>Key → value settings edited in the UI (<code>analysisLlm</code>, <code>runQueue</code>, <code>registration</code>, <code>referenceUpdates</code>, <code>referenceUpdateLog</code>).</td></tr>
     <tr><td><code>models/Insight.js</code></td><td>Stored AI analyses.</td></tr>
     <tr><td><code>routes/util.js</code></td><td><code>ah()</code> async wrapper, <code>httpError()</code>, <code>errorHandler</code> (duplicate key → 409, Cast/Validation → 400), <code>escapeRegex</code>, <code>listParam</code>.</td></tr>
     <tr><td><code>routes/auth.js</code></td><td><code>/api/auth</code>: me, signup, login (throttled), logout, password.</td></tr>
@@ -901,6 +908,22 @@ mongosh "mongodb://127.0.0.1:27017/eval_dashboard" update-db.js           # or t
     <tr><td><code>services/datasets.js</code></td><td>Catalog: load <code>runtime/catalog/datasets.json</code> + <code>datasets/*.json</code> + uploads, <code>syncCatalog</code> (export / verify), file watcher, <code>inspectDataset</code>.</td></tr>
     <tr><td><code>services/evalkitSchema.js</code></td><td>Model / suite keys, backends, endpoints; <code>cleanModelConfig</code>, <code>validateModelConfig</code>, <code>cleanSuite</code>, <code>validateSuite</code>.</td></tr>
     <tr><td><code>services/yamlFiles.js</code></td><td>Content-addressed YAML: <code>dumpYaml</code>, <code>sameData</code>, <code>modelYamlData</code>, <code>modelYamlFor</code> (with the tokenizer resolved), <code>suiteYamlData</code>, <code>ensureYaml</code>.</td></tr>
+    <tr><td><code>supervisor.js</code></td><td>Keeps the server running: starts <code>index.js</code>, starts it again after a crash (2 s, doubling to 1 min), logs to <code>runtime/logs/server.log</code> (rotated at 20 MB). <code>scripts/start-services.ps1</code> starts this.</td></tr>
+    <tr><td><code>models/softDelete.js</code></td><td>Soft-delete plugin: <code>deletedAt</code> / <code>deletedBy</code> / <code>deletedNote</code>, hides deleted documents from reads; <code>WITH_DELETED</code>.</td></tr>
+    <tr><td><code>routes/users.js</code></td><td><code>/api/users</code> (administrators): list, role, permissions, registration setting, approval, delete.</td></tr>
+    <tr><td><code>routes/trash.js</code></td><td><code>/api/trash</code>: list, dependencies, restore, permanent delete.</td></tr>
+    <tr><td><code>services/trash.js</code></td><td>Delete rules per kind (<code>dependencies</code>, <code>assertDeletable</code>), <code>moveToTrash</code>, <code>restore</code>, <code>purge</code>, <code>listTrash</code>, <code>syncReferenceModels</code>.</td></tr>
+    <tr><td><code>services/registration.js</code></td><td>Registration approval: setting, <code>approvalBlock</code> (the one gate), <code>pendingCount</code>, <code>notifyAdmins</code>.</td></tr>
+    <tr><td><code>services/runSettings.js</code></td><td>Run queue settings <code>{maxConcurrent, paused}</code> (settings key <code>runQueue</code>).</td></tr>
+    <tr><td><code>services/logTail.js</code></td><td>Follows a run's log file from a byte offset (main.py writes it directly; survives server restarts).</td></tr>
+    <tr><td><code>services/liveJobs.js</code></td><td>Job folders of the runs in progress, so nothing reads their <code>job.json</code> while evalkit writes it.</td></tr>
+    <tr><td><code>services/referenceUpdates.js</code></td><td>Automatic updates of published scores: schedule, folder watch on <code>references/</code>, change log.</td></tr>
+    <tr><td><code>services/evaluationReport.js</code></td><td>Analysis report of one evaluation: reference levels, domains, weak subjects, setup warnings, training suggestions, optional teacher LLM.</td></tr>
+    <tr><td><code>services/trainingReport.js</code></td><td>Training report of one model across its training stages (Model progress).</td></tr>
+    <tr><td><code>services/datasetInfo.js</code></td><td>Dataset background from <code>datasets/info/benchmarks.json</code> (authors, paper, current vs recommended settings, verdict).</td></tr>
+    <tr><td><code>services/dossiers.js</code></td><td>Model dossiers: sourced background on published models (Reference models drawer).</td></tr>
+    <tr><td><code>services/oidc.js</code></td><td>External sign-in (OpenID Connect, authorization code with PKCE); see <a href="#oidc-connect">Connecting the account service</a>.</td></tr>
+    <tr><td><code>services/mockIdp.js</code></td><td>Virtual account service at <code>/mock-idp</code> when <code>OIDC_MOCK=true</code>, for testing external sign-in.</td></tr>
     <tr><td><code>services/tokenizers.js</code></td><td><code>tokenizer_path</code>: <code>tokenizerDir</code>, <code>findTokenizer</code> (evalkit's matching rules), <code>resolveTokenizer</code>.</td></tr>
     <tr><td><code>services/projectConfigs.js</code></td><td>Imports eval_project <code>configs/models</code>, <code>configs/suites</code>; <code>loadReferences</code>.</td></tr>
     <tr><td><code>services/python.js</code></td><td><code>pythonEnv()</code>, <code>runPythonJson(script, args)</code>.</td></tr>
@@ -940,6 +963,21 @@ mongosh "mongodb://127.0.0.1:27017/eval_dashboard" update-db.js           # or t
     <tr><td><code>pages/NewEvaluation.jsx</code></td><td>Create an evaluation: model, suite, documents, options, checkpoint.</td></tr>
     <tr><td><code>pages/Evaluations.jsx</code></td><td>Evaluation list (live) and <code>EvalActions</code> (start, stop, force stop, resume, run again, copy).</td></tr>
     <tr><td><code>components/RunSlots.jsx</code></td><td>Run slots panel (<code>useSlots</code>, <code>RunSlots</code>, <code>RunSlotsButton</code>) from <code>GET /evaluations/slots</code>: stop / force stop / force delete / unqueue. On Evaluations, the Progress tab (queued) and System.</td></tr>
+    <tr><td><code>pages/RunQueue.jsx</code></td><td>Run queue: running evaluations (slots) and the waiting ones; administrators set the number of parallel runs, pause, reorder.</td></tr>
+    <tr><td><code>pages/Trash.jsx</code></td><td>Trash: deleted items with restore and (administrators) delete permanently.</td></tr>
+    <tr><td><code>pages/Users.jsx</code></td><td>Users (administrators): roles, permissions, registration approval (approve / deny with a reason), delete.</td></tr>
+    <tr><td><code>pages/Settings.jsx</code></td><td>Settings (administrators): the analysis LLM.</td></tr>
+    <tr><td><code>pages/DatasetDrawer.jsx</code></td><td>Dataset drawer: background, samples per subject, generation settings of the task, models evaluated on it (history links).</td></tr>
+    <tr><td><code>pages/ReferenceStandings.jsx</code></td><td>Reference → Compare with mine: one evaluation among all published models, per benchmark and on average, with filters.</td></tr>
+    <tr><td><code>components/DeleteConfirm.jsx</code></td><td>Delete with a dependency check: asks <code>/trash/dependencies</code>, lists what blocks (OK disabled) and what is affected.</td></tr>
+    <tr><td><code>components/AnswerHighlight.jsx</code></td><td>Samples: marks where the extracted answer and the target occur in the model output.</td></tr>
+    <tr><td><code>components/EvaluationReportPanel.jsx</code></td><td>The evaluation's Analysis report tab (internal analysis, optional teacher LLM, history).</td></tr>
+    <tr><td><code>components/TrainingReportPanel.jsx</code></td><td>Training report on Model progress.</td></tr>
+    <tr><td><code>components/ReferenceUpdates.jsx</code></td><td>Reference → Sources: automatic updates card (settings, Run now, change log).</td></tr>
+    <tr><td><code>components/ReferenceModelDrawer.jsx</code></td><td>One published model: facts, dossier, similar models, scores per source.</td></tr>
+    <tr><td><code>components/ReferenceExtras.jsx</code></td><td>Similar reference models with a head-to-head on shared benchmarks.</td></tr>
+    <tr><td><code>components/ModelDossier.jsx</code></td><td>Sourced facts of a model dossier (quote tooltips, source links).</td></tr>
+    <tr><td><code>components/CopyDialog.jsx</code></td><td>Copy dialog for suites and model profiles (free name suggested).</td></tr>
     <tr><td><code>components/CopyEvaluationDialog.jsx</code></td><td>Copy dialog for an evaluation (name, model, checkpoint, notes, start).</td></tr>
     <tr><td><code>pages/EvaluationDetail.jsx</code></td><td>One evaluation: header (rename, <code>CheckpointTag</code>, notes, watch, reimport, delete) and the tabs.</td></tr>
     <tr><td><code>pages/evaluation/ProgressTab.jsx</code> · <code>ResultsTab.jsx</code> · <code>SamplesTab.jsx</code> · <code>BreakdownTab.jsx</code> · <code>PerformanceTab.jsx</code> · <code>LogTab.jsx</code></td><td>Live task progress · scores with intervals · per-document samples · per-category breakdown and distributions · latency / tokens / duration · run log (tail + live lines).</td></tr>
@@ -1005,9 +1043,9 @@ mongosh "mongodb://127.0.0.1:27017/eval_dashboard" update-db.js           # or t
       <code>prepareConfigs(ev, {dryRun: true})</code> validates without writing (on error the evaluation is deleted → 400); <code>emitEvaluation(id, 'evaluation:update')</code>;
       with <code>start</code> → <code>startEvaluation(id)</code>. Answers 201.</li>
     <li><strong>Runner</strong><code>startEvaluation</code> validates again (dry run) and queues (<code>queued: true</code>) when the <code>active</code> map already holds <code>maxConcurrentRuns</code> runs, else <code>launch()</code>: <code>prepareConfigs</code> writes / reuses the YAML,
-      <code>buildArgs</code>, <code>spawn(config.python, args, {cwd: eval_project})</code> running <code>python -u -B server/python/run_evalkit.py &lt;project&gt; run …</code>.</li>
+      <code>buildArgs</code>, <code>spawn(config.python, args, {cwd: eval_project})</code> running <code>python -u -B server/python/run_evalkit.py &lt;project&gt; run …</code>, detached, output in <code>runtime/logs/&lt;id&gt;.log</code> (Windows: the bridge hands <code>main.py</code> to a hidden console process; pid in <code>&lt;log&gt;.pid</code>, exit code in <code>&lt;log&gt;.exit</code>).</li>
     <li><strong>main.py</strong>evalkit logs <code>EVALKIT_PROGRESS {…}</code> lines and tqdm bars; writes <code>result.json</code> / <code>samples.jsonl</code> per task into the job folder.</li>
-    <li><strong>Progress</strong><code>lineSplitter</code> → <code>handleLine</code> (log file + <code>evaluation:log</code> to <code>eval:&lt;id&gt;</code>) → <code>parseProgressLine</code> → <code>handleEvent</code>
+    <li><strong>Progress</strong>the log file is followed (<code>logTail</code>) → <code>lineSplitter</code> → <code>handleLine</code> (<code>evaluation:log</code> to <code>eval:&lt;id&gt;</code>) → <code>parseProgressLine</code> → <code>handleEvent</code>
       updates <code>state.progress</code>; <code>scheduleSave</code> persists it and emits <code>evaluation:update</code>. A final <code>task_done</code> calls <code>queueImport</code>
       (chained per evaluation) → <code>importJobResults</code> with the <code>syntheticManifest</code> → <code>evaluation:results</code>.</li>
     <li><strong>Socket.IO → UI</strong><code>emitEvaluation</code> sends to <code>users</code> (public) or <code>user:&lt;owner&gt;</code> (private). <code>EvaluationDetail.jsx</code> joins the log room with
@@ -1126,7 +1164,7 @@ mongosh "mongodb://127.0.0.1:27017/eval_dashboard" update-db.js           # or t
   <div class="table-wrap"><table>
     <tr><th>Operation</th><th>Behaviour</th></tr>
     <tr><td>Start</td><td><code>startEvaluation</code>: validate (<code>prepareConfigs</code> with <code>dryRun</code>); if no slot is free, <code>queued = true</code> and status stays pending; else <code>launch</code>.</td></tr>
-    <tr><td>Live lines</td><td><code>handleLine</code> appends to <code>runtime/logs/&lt;id&gt;.log</code> and batches lines to room <code>eval:&lt;id&gt;</code>; progress events go through <code>handleEvent</code>; tqdm updates the current task's request progress; error lines and tracebacks are remembered for the final message.</td></tr>
+    <tr><td>Live lines</td><td><code>main.py</code> writes to <code>runtime/logs/&lt;id&gt;.log</code> (started detached); the server follows the file (<code>logTail</code>, <code>runLog.offset</code>) and <code>handleLine</code> batches lines to room <code>eval:&lt;id&gt;</code>; progress events go through <code>handleEvent</code>; tqdm updates the current task's request progress; error lines and tracebacks are remembered for the final message.</td></tr>
     <tr><td>Finish</td><td><code>finish()</code> waits for queued imports, imports the whole job, sets <i>completed</i> (exit 0, job not failed) or <i>error</i> (cancel / exit code / last error), then <code>pump()</code> starts the next queued evaluation.</td></tr>
     <tr><td>Cancel</td><td>Running: <code>cancelRequested</code>, kill the process tree (<code>taskkill /T /F</code>); <code>finish()</code> marks "cancelled by the user". Queued: clear <code>queued</code>.</td></tr>
     <tr><td>Resume</td><td><code>main.py run --resume &lt;jobId&gt;</code> on the same job; evalkit skips finished tasks (<code>task_skip</code>) and reuses cached requests; <code>attempts</code> + 1.</td></tr>
@@ -1136,9 +1174,9 @@ mongosh "mongodb://127.0.0.1:27017/eval_dashboard" update-db.js           # or t
     <tr><td>Run again</td><td><i>Error</i> only, in place: dry-run validation, <code>resetForRerun</code> (delete TaskResult / EntryResult / Sample, clear job, summary, progress, exclusions,
       <code>resumeRequested</code>), then <code>startEvaluation</code> on a new job. A completed evaluation answers 409 (copy it instead).</td></tr>
     <tr><td>Copy</td><td><code>POST /:id/duplicate</code>: a new evaluation owned by the caller, same suite and options, optional other model; the checkpoint is copied only for the same model.</td></tr>
-    <tr><td>Run slots</td><td>The <code>active</code> map is the slot set; <code>pump()</code> starts queued evaluations by <code>queuedAt</code> while <code>active.size &lt; maxConcurrentRuns</code>.
+    <tr><td>Run slots</td><td>The <code>active</code> map is the slot set; <code>pump()</code> starts queued evaluations by <code>queuedAt</code> while <code>active.size &lt; maxConcurrent</code> and the queue is not paused (<code>services/runSettings.js</code>, Run queue page).
       <code>runSlots()</code> feeds <code>GET /api/evaluations/slots</code>.</td></tr>
-    <tr><td>Recovery</td><td><code>recover()</code> at startup, for evaluations still <i>running</i>: job running and pid alive → followed; job finished → <i>completed</i>; otherwise → <i>error</i> "use Resume to continue".</td></tr>
+    <tr><td>Recovery</td><td><code>recover()</code> at startup (and <code>POST /:id/check</code> for one evaluation), for evaluations still <i>running</i>: pid alive and the run bridge → <code>reattach()</code> (slot taken again, log read from <code>runLog.offset</code>); otherwise <code>settleEnded()</code> from the log and <code>job.json</code>: <i>completed</i>, or <i>error</i> with finished tasks kept. See <a href="#internals-runs">Runs survive server restarts</a>.</td></tr>
     <tr><td>Follow</td><td><code>watchTick</code> every 20 s for <code>watch: true</code> evaluations: reads <code>job.json</code> only if its mtime changed <i>and</i> it has been quiet for 5 s; updates progress and imports newly finished tasks.</td></tr>
   </table></div>
 
@@ -1201,7 +1239,7 @@ mongosh "mongodb://127.0.0.1:27017/eval_dashboard" update-db.js           # or t
   <div class="table-wrap"><table>
     <tr><th>Model (collection)</th><th>Key fields</th></tr>
     <tr><td>ModelProfile <span class="muted">(modelprofiles)</span></td><td><code>category</code> own | reference, <code>reference</code> (family, size, kind of reference models), <code>name</code> (unique per category), <code>description</code>, <code>config</code> (evalkit keys), <code>source</code> project/dashboard, <code>projectFile</code>, <code>modified</code>, <code>tags</code></td></tr>
-    <tr><td>User <span class="muted">(users)</span> · Session <span class="muted">(sessions)</span></td><td><code>username</code> (unique, lowercase), <code>displayName</code>, <code>passwordHash</code>, <code>role</code> admin | user, <code>lastLoginAt</code> · <code>tokenHash</code>, <code>user</code>, <code>expiresAt</code> (TTL), <code>userAgent</code>. See <a href="#accounts">Accounts</a>.</td></tr>
+    <tr><td>User <span class="muted">(users)</span> · Session <span class="muted">(sessions)</span></td><td><code>username</code> (unique, lowercase), <code>displayName</code>, <code>passwordHash</code>, <code>role</code> admin | user, <code>permissions</code> {run, operate, analysis, configure}, <code>provider</code> + <code>externalId</code> (external sign-in), <code>approval</code> pending | approved | denied (missing = approved) with <code>approvalBy</code>, <code>approvalAt</code>, <code>approvalNote</code>, <code>deletedExternalId</code>, <code>lastLoginAt</code> · <code>tokenHash</code>, <code>user</code>, <code>expiresAt</code> (TTL), <code>userAgent</code>. See <a href="#accounts">Accounts</a>.</td></tr>
     <tr><td>Dataset <span class="muted">(datasets)</span></td><td><code>name</code>, <code>kind</code>, <code>status</code>, <code>requestTypes</code>, <code>nDocs</code>, <code>nSubtasks</code>, <code>subtasks</code>, <code>family</code>, <code>datasetPath</code>, <code>license</code>, <code>topLevel</code>, <code>inSuites</code>, <code>description</code>, <code>source</code> (catalog / json:&lt;file&gt; / upload), <code>inspected</code>, <code>verified</code>, <code>detail</code>, <code>unavailableSubtasks</code>;
       inventory: <code>inventory</code> active | pending (default pending, indexed), <code>inventoryReason</code> suite | manual | null, <code>activatedBy</code>, <code>activatedAt</code>. See <a href="#dataset-inventory">Dataset inventory</a>.</td></tr>
     <tr><td>Suite <span class="muted">(suites)</span></td><td><code>category</code> own | reference (= a reference source), <code>reference</code> (title, url, notes, benchmark specs), <code>name</code>, <code>description</code>, <code>priority</code>, <code>defaults</code>, <code>tasks[{name, num_fewshot, gen_kwargs, limit}]</code>, <code>exclude</code>, <code>source</code>, <code>modified</code></td></tr>
@@ -1210,10 +1248,10 @@ mongosh "mongodb://127.0.0.1:27017/eval_dashboard" update-db.js           # or t
     <tr><td>TaskResult <span class="muted">(taskresults)</span></td><td><code>evaluation</code>, <code>task</code>, <code>entry</code>, <code>rows</code> (metric × filter), <code>primary</code>, <code>stats</code></td></tr>
     <tr><td>EntryResult <span class="muted">(entryresults)</span></td><td><code>evaluation</code>, <code>entry</code>, <code>headline</code>, <code>metrics</code>, <code>complete</code></td></tr>
     <tr><td>Sample <span class="muted">(samples)</span></td><td><code>evaluation</code>, <code>task</code>, <code>docId</code>, <code>score</code>, <code>metrics</code>, <code>prompt</code>, <code>gold</code>, <code>outputs</code>, <code>extracted</code>, <code>options</code>, <code>tokens</code>, <code>latency</code>, <code>docMeta</code></td></tr>
-    <tr><td>Setting <span class="muted">(settings)</span></td><td><code>key</code> (unique), <code>value</code> (Mixed), <code>updatedBy</code>. Today one key: <code>analysisLlm</code> (the <a href="#analysis-llm">analysis LLM</a> config, never a key).</td></tr>
-    <tr><td>Insight <span class="muted">(insights)</span></td><td><code>scope</code> model | benchmark, <code>key</code> (model or benchmark name), <code>suite</code>, <code>language</code>, <code>text</code> (Markdown), <code>provider</code>, <code>model</code>, <code>usage</code>, <code>evaluationIds[]</code> (the evaluations it was based on), <code>user</code>; index <code>{scope, key, createdAt: -1}</code>.</td></tr>
+    <tr><td>Setting <span class="muted">(settings)</span></td><td><code>key</code> (unique), <code>value</code> (Mixed), <code>updatedBy</code>. Keys: <code>analysisLlm</code> (the <a href="#analysis-llm">analysis LLM</a> config, never a key), <code>runQueue</code> {maxConcurrent, paused}, <code>registration</code> {requireApproval}, <code>referenceUpdates</code> (schedule and sources), <code>referenceUpdateLog</code> (last 50 runs).</td></tr>
+    <tr><td>Insight <span class="muted">(insights)</span></td><td><code>scope</code> model | benchmark | training-report | evaluation-report, <code>key</code> (model, benchmark or evaluation id), <code>suite</code>, <code>language</code>, <code>text</code> (Markdown), <code>provider</code>, <code>model</code>, <code>usage</code>, <code>evaluationIds[]</code> (the evaluations it was based on), <code>user</code>; index <code>{scope, key, createdAt: -1}</code>.</td></tr>
   </table></div>
-  <p>Deleting an evaluation deletes its TaskResult, EntryResult and Sample documents, not its job folder.</p>
+  <p><b>Soft delete:</b> Evaluation, ModelProfile, Suite, Dataset, User, TaskResult, EntryResult and Sample also have <code>deletedAt</code>, <code>deletedBy</code> and <code>deletedNote</code> (<code>models/softDelete.js</code>). Deleting an evaluation moves it, with its results, to the Trash. Only <b>Delete permanently</b> in the Trash removes the documents. The job folder is never deleted. See <a href="#internals-trash">Soft delete and the Trash</a>. <code>Dataset.genKwargs</code> holds the dataset's own generation settings.</p>
 
   <!-- ============================================================ -->
   <h2 id="statistics">Statistics</h2>
@@ -1270,6 +1308,8 @@ mongosh "mongodb://127.0.0.1:27017/eval_dashboard" update-db.js           # or t
     <div class="ep"><span class="m put">PUT</span><code>/api/users/:id/role</code><span class="d"><code>{role}</code>; not your own; at least one admin stays</span></div>
     <div class="ep"><span class="m put">PUT</span><code>/api/users/:id/permissions</code><span class="d"><code>{run?, operate?, analysis?, configure?}</code> booleans; 400 unknown key / non-boolean, 409 for admins.
       Both PUTs send <code>auth:changed</code> (the new <code>publicUser</code>) to <code>user:&lt;id&gt;</code>; <code>auth.jsx</code> merges it, so menus and buttons change at once</span></div>
+    <div class="ep"><span class="m get">GET</span><code>/api/users/registration</code><span class="d"><code>{requireApproval, pending}</code>; <code>PUT</code> with <code>{requireApproval}</code> changes it</span></div>
+    <div class="ep"><span class="m put">PUT</span><code>/api/users/:id/approval</code><span class="d"><code>{decision: approve|deny, note?}</code>; deny ends the sessions (<a href="#internals-approval">details</a>)</span></div>
     <div class="ep"><span class="m del">DELETE</span><code>/api/users/:id</code><span class="d">not yourself or the last admin; transfers evaluations, models, suites to you; ends sessions and sockets</span></div>
   </div>
   <h3 id="oidc">External sign-in (OpenID Connect)</h3>
@@ -2130,6 +2170,80 @@ export async function sessionIdToken(token) {   // +
       Verified 2026-12-01 in Microsoft PowerPoint 16: all 21 equation shapes (12 in the lecture, 9 in lecture v2) contain math zones and render correctly.</p></div></div>
 
   <!-- ============================================================ -->
+  <h2 id="internals">Server internals added in December 2026</h2>
+  <p>How the newer server pieces work and where to change them. Each section names the files, the data, and the rules a change must keep.</p>
+  <h3 id="internals-runs">Runs survive server restarts; the run queue</h3>
+  <p><code>main.py</code> does not depend on the server process. <code>launch()</code> (<code>services/runner.js</code>) starts it <b>detached</b>, and its output goes straight to <code>runtime/logs/&lt;id&gt;.log</code>. The server <b>follows</b> that file (<code>services/logTail.js</code>) and stores how far it has read in <code>Evaluation.runLog.offset</code>, together with <code>pid</code> and <code>logFile</code>.</p>
+  <div class="table-wrap"><table>
+    <tr><th>Situation</th><th>What happens</th></tr>
+    <tr><td>Server stops normally</td><td><code>shutdownRunner()</code> saves progress, the log offset and the job id; <code>main.py</code> keeps running</td></tr>
+    <tr><td>Server crashes</td><td><code>index.js</code>: an unhandled promise rejection is logged and the server goes on; an uncaught exception is logged, the runner state is saved, and the process exits. <code>src/supervisor.js</code> starts it again after 2 s (doubling up to 1 min while it keeps failing), writing everything to <code>runtime/logs/server.log</code></td></tr>
+    <tr><td>Server starts</td><td><code>recover()</code> → <code>recoverRuns()</code> for every evaluation still <i>running</i>: if its pid is alive <b>and</b> that process is the dashboard's run bridge (<code>isRunProcess</code>: the command line contains <code>run_evalkit.py</code>, which runs <code>main.py</code>), <code>reattach()</code> takes a run slot again and reads the log from the stored offset. Otherwise <code>settleEnded()</code> decides from the log and <code>job.json</code>: <i>completed</i>, or <i>error</i> with the finished tasks kept (Resume continues)</td></tr>
+    <tr><td><b>Check status</b> button</td><td><code>POST /api/evaluations/:id/check</code> → <code>checkEvaluation()</code>: the same test for one evaluation, at any time</td></tr>
+  </table></div>
+  <p>The <b>run queue</b>: <code>startEvaluation()</code> sets <code>queued: true, queuedAt</code> when no slot is free. <code>pump()</code> starts queued evaluations, oldest <code>queuedAt</code> first, while <code>active.size &lt; maxConcurrent</code> and the queue is not paused.</p>
+  <ul>
+    <li><code>services/runSettings.js</code> keeps <code>{maxConcurrent, paused}</code> in <code>settings</code> (key <code>runQueue</code>). <code>MAX_CONCURRENT_RUNS</code> in <code>.env</code> is only the starting value (default 3, at most 64).</li>
+    <li><code>PUT /api/evaluations/queue/settings</code> (administrators) saves them, broadcasts <code>runs:changed</code> and pumps at once.</li>
+    <li><code>POST /api/evaluations/queue/move {id, to: top|up|down|bottom}</code> reorders the queue by renumbering <code>queuedAt</code>.</li>
+    <li><code>GET /api/evaluations/slots</code> feeds the <b>Run queue</b> page (<code>client/src/pages/RunQueue.jsx</code>) and the run-slot panel (<code>components/RunSlots.jsx</code>).</li>
+  </ul>
+  <p>Rules: never keep run state only in memory, because the next server must be able to pick it up from the evaluation document. Never hold <code>job.json</code> open (see <a href="#jobjson">The job.json rule</a>). <code>scripts/stop-services.ps1</code> refuses while something is running or queued.</p>
+  <h3 id="internals-trash">Soft delete and the Trash</h3>
+  <p><code>models/softDelete.js</code> is a Mongoose plugin. It adds <code>deletedAt</code>, <code>deletedBy</code> and <code>deletedNote</code>, and hides documents with <code>deletedAt</code> set from <code>find</code>, <code>findOne</code>, <code>countDocuments</code>, <code>distinct</code>, <code>findOneAndUpdate</code>, <code>findOneAndDelete</code> and <code>aggregate</code>. A missing <code>deletedAt</code> counts as not deleted, so old documents need no migration.</p>
+  <ul>
+    <li>To read deleted documents too: <code>.setOptions(WITH_DELETED)</code> (import <code>WITH_DELETED</code> from <code>models/softDelete.js</code>), or <code>.option({ withDeleted: true })</code> on an aggregate. A filter that names <code>deletedAt</code> itself is left alone.</li>
+    <li>Updates are <b>not</b> filtered.</li>
+    <li>The plugin is applied to Evaluation, ModelProfile, Suite, Dataset and User, and to TaskResult, EntryResult and Sample with <code>{ index: false }</code>, because their compound indexes already cover them.</li>
+    <li><b>New collection that users can delete?</b> Add <code>schema.plugin(softDelete)</code> and a kind in <code>services/trash.js</code>: <code>KINDS</code>, <code>modelFor</code>, <code>dependencies</code>, <code>moveToTrash</code>, <code>restore</code>, <code>purge</code>, <code>listTrash</code>. Then use <code>&lt;DeleteConfirm&gt;</code> in the client.</li>
+  </ul>
+  <p><code>services/trash.js</code> decides what a delete may do:</p>
+  <div class="table-wrap"><table>
+    <tr><th>Kind</th><th>Blocks the delete (409 with the list)</th><th>Affected (shown, not blocking)</th><th>Move to the Trash also</th></tr>
+    <tr><td>model, suite</td><td>running or queued evaluations that use it</td><td>its other evaluations (results stay; Run again, Resume and Copy need it back)</td><td>—</td></tr>
+    <tr><td>dataset</td><td>a catalog dataset (it comes from eval_project); suites that contain it</td><td>—</td><td>—</td></tr>
+    <tr><td>evaluation</td><td>running (the route's <code>?force=1</code> force-stops it first)</td><td>leaves the queue; its results; its analysis reports</td><td>hides TaskResult, EntryResult and Sample</td></tr>
+    <tr><td>user</td><td>the last administrator</td><td>owned evaluations, models and suites are transferred to the deleting admin</td><td><code>externalId</code> → <code>deletedExternalId</code>; its sessions are deleted</td></tr>
+    <tr><td>reference source</td><td>—</td><td>its models and scores</td><td>hides its evaluations and scores; <code>syncReferenceModels()</code></td></tr>
+  </table></div>
+  <ul>
+    <li>Routes: <code>GET /api/trash</code>; <code>GET /api/trash/dependencies/:kind/:id</code>, which the delete dialog calls when it opens; <code>POST /api/trash/:kind/:id/restore</code>; <code>DELETE /api/trash/:kind/:id</code>, which is permanent and for administrators.</li>
+    <li>A deleted item <b>keeps its name</b>. Create and rename checks query <code>WITH_DELETED</code>, and restore refuses a name that is in use by now.</li>
+    <li>Owners, and whoever deleted the item, restore their evaluations, models and suites. Users, datasets and reference sources are restored by administrators, who can restore everything (<code>canRestore</code>).</li>
+    <li>Job folders are never removed.</li>
+  </ul>
+  <h3 id="internals-approval">Registration approval</h3>
+  <p>The User fields are <code>approval</code> (<code>pending | approved | denied</code>, where missing means approved), <code>approvalBy</code>, <code>approvalAt</code> and <code>approvalNote</code>. The setting <code>requireApproval</code> is stored in <code>settings</code> (key <code>registration</code>); its default comes from <code>REGISTRATION_APPROVAL</code> (anything but <code>false</code> means on).</p>
+  <ul>
+    <li><code>services/auth.js</code> <code>createAccount()</code>: the first account is the administrator and is approved. Every later account, local sign-up or first external sign-in, is <i>pending</i> while approval is required, and <code>notifyAdmins()</code> sends <code>users:pending {pending}</code> to the socket room <code>admins</code>.</li>
+    <li><b>One gate</b>, <code>approvalBlock(user)</code> in <code>services/registration.js</code>, returns a 403 with code <code>approval_pending</code> or <code>approval_denied</code>. It is checked in <code>routes/auth.js</code>: sign-up answers <code>202 {pending: true}</code> without a session; login checks the password first, then the block; the OIDC callback redirects to <code>/login?notice=</code> or <code>?error=</code>. <code>userFromToken()</code> returns null for a blocked user, so a session that somehow exists does not work either.</li>
+    <li>Administrators decide with <code>PUT /api/users/:id/approval {decision: approve|deny, note?}</code>. <i>Deny</i> deletes the user's sessions and disconnects their sockets. An administrator cannot decide on their own account, and an administrator account must be made a regular user before it can be denied.</li>
+    <li><code>GET</code> and <code>PUT /api/users/registration</code> read and change the setting. <code>GET /api/auth/me</code> returns <code>requireApproval</code>, and for administrators also <code>pendingApprovals</code>, which drives the badge on the Users menu.</li>
+  </ul>
+  <h3 id="internals-updates">Automatic updates of published scores</h3>
+  <p><code>services/referenceUpdates.js</code>, started by <code>startReferenceUpdates()</code> in <code>index.js</code>:</p>
+  <ul>
+    <li><b>Settings</b> in <code>settings</code> key <code>referenceUpdates</code>: <code>{enabled: false, everyHours: 24, sources: [cards, project, evalplus], watchFolder: true}</code>. The available sources are <code>cards</code> (<code>references/*.yaml</code>), <code>project</code> (eval_project <code>configs/references</code>), <code>evalplus</code>, <code>leaderboard_v2</code> and <code>leaderboard_v1</code>. The online ones fail with an error entry when there is no network; their cached copy stays.</li>
+    <li><b>Schedule</b>: a <code>setTimeout</code> to the next run, capped at 6 h so that a changed clock or setting is picked up.</li>
+    <li><b>Folder watch</b>: <code>fs.watch</code> on <code>references/</code>. A changed <code>*.yaml</code> is imported 1.5 s after the last change (source <code>cards</code>, trigger <code>folder</code>; one retry after 30 s).</li>
+    <li><b>A run</b> (<code>runReferenceUpdate</code>) takes a snapshot of every published EntryResult, imports the sources, and compares. The log entry holds, per source, the scores added, changed and removed, plus <code>newModels</code>. It goes into <code>settings</code> key <code>referenceUpdateLog</code> (the last 50 runs). When something changed, the run broadcasts <code>references:updated {newModels, sources}</code>.</li>
+    <li>Sources in the Trash are skipped (<code>skipTrashed</code> in <code>services/references.js</code>).</li>
+    <li>Routes: <code>GET /api/references/updates</code> returns settings, state and log; <code>PUT /api/references/updates</code> and <code>POST /api/references/updates/run</code> are for administrators. UI: <code>components/ReferenceUpdates.jsx</code>, on Reference → Sources.</li>
+  </ul>
+  <h3 id="internals-report">Analysis report of one evaluation</h3>
+  <p><code>services/evaluationReport.js</code> <code>buildEvaluationReport()</code>, called by <code>POST /api/analysis/evaluation-report {evaluation, language, teacher, perTask}</code>:</p>
+  <ol>
+    <li><b>Internal analysis, no LLM.</b> Each benchmark is compared against the reference levels in <code>references/standards/llm-thresholds.json</code>: random baseline, <i>minimum</i>, <i>usable</i> and <i>strong</i>, with aliases that map dashboard dataset names. The file's README says where the levels come from; no standard sets fixed numbers. The analysis computes the score above chance, a summary per domain, the weakest subjects (subtasks or a document field), setup warnings (cut-off answers, no answer extracted, request errors) and training suggestions per weak domain.</li>
+    <li><b>Teacher LLM, optional.</b> The analysis LLM from Settings labels failed samples of the weakest benchmarks with an error category and the decisive part of the output, then writes the narrative. Benchmark scores stay authoritative.</li>
+  </ol>
+  <p>The result is stored as an Insight (<code>scope: 'evaluation-report'</code>, <code>key</code> = the evaluation id); <code>GET /api/analysis/evaluation-report?evaluation=</code> lists the stored reports. <code>GET /api/analysis/standards</code> returns the levels; the Leaderboard uses it to group by domain. To change levels, edit the JSON file (it is read again when it changes) and keep <code>aliases</code> in step with dataset names.</p>
+  <h3 id="internals-datasets">Dataset background and per-dataset generation settings</h3>
+  <ul>
+    <li><code>datasets/info/benchmarks.json</code> is maintained by hand and read by <code>services/datasetInfo.js</code>, which reloads it when its time stamp changes. Per dataset it holds the authors, organization, release, paper, homepage, licence, description and subjects; <code>current</code> (what this project runs); <code>recommended</code> (what the paper or model cards use); and <code>verdict</code> with <code>reason</code> (ok, check or change). It feeds the Datasets drawer and the suite editor's <b>Task defaults</b> line (<code>taskDefaults</code> in <code>/api/suites/preview</code>). Entries marked <code>unverified: true</code> were not checked online.</li>
+    <li><code>Dataset.genKwargs</code>, set with <code>PUT /api/datasets/:name/generation</code> (permission <i>Models &amp; suites</i>), holds the task's own generation settings. <code>runner.withTaskSettings()</code> merges them into every suite entry of that dataset, under the entry's own <code>gen_kwargs</code>. The full order of all layers is in the user guide, <a href="user-guide.html#generation-settings">Generation settings</a>, and in evalkit's <code>src/evalkit/generation.py</code>.</li>
+    <li><b>Samples highlight</b> (<code>client/src/components/AnswerHighlight.jsx</code>) finds where the extracted answer, or the target, occurs in the model output and marks it. Nothing is stored for it.</li>
+  </ul>
+
   <h2 id="api">REST API</h2>
   <p>Everything is under <code>/api</code>. Errors are <code>{ "error": "message" }</code> with an HTTP status (<code>routes/util.js</code>: <code>httpError</code>, <code>errorHandler</code>); async handlers are wrapped with <code>ah()</code>.</p>
   <div class="ep-group"><h4>System</h4>
@@ -2150,6 +2264,7 @@ export async function sessionIdToken(token) {   // +
     <div class="ep"><span class="m post">POST</span><code>/api/datasets/sync</code> <code>{verify?}</code> · <code>/:name/inspect</code><span class="d">sync: admin</span></div>
     <div class="ep"><span class="m post">POST</span><code>/api/datasets/upload</code><span class="d">admin. Body <code>{filename, payload, addToInventory?}</code>: payload = the parsed dataset JSON. Merges it into the catalog (<code>loadDatasets</code>, source <code>json:&lt;file&gt;</code>), saves it to <code>DATASET_JSON_DIR</code>, adds the names to the inventory unless <code>addToInventory: false</code>. Returns <code>{loaded, file, names, addedToInventory, unverified}</code> (<code>unverified</code> = names without a catalog <code>status</code>).</span></div>
     <div class="ep"><span class="m put">PUT</span><code>/api/datasets/:name</code></div>
+    <div class="ep"><span class="m put">PUT</span><code>/api/datasets/:name/generation</code><span class="d"><code>{genKwargs | null}</code>: the dataset's own generation settings (permission <i>Models &amp; suites</i>)</span></div>
     <div class="ep"><span class="m del">DEL</span><code>/api/datasets/:name</code></div>
   </div>
   <div class="ep-group"><h4>Suites</h4>
@@ -2165,6 +2280,9 @@ export async function sessionIdToken(token) {   // +
     <div class="ep"><span class="m post">POST</span><code>/:id/force-stop</code><span class="d">kill and free the slot at once (manage rights)</span></div>
     <div class="ep"><span class="m post">POST</span><code>/:id/duplicate</code><span class="d">body <code>{name?, model?, checkpoint?, notes?, start?}</code>; copy owned by the caller; 201</span></div>
     <div class="ep"><span class="m del">DEL</span><code>/api/evaluations/:id?force=1</code><span class="d">a running evaluation: force stop, then delete (without <code>force</code>: 409)</span></div>
+    <div class="ep"><span class="m put">PUT</span><code>/api/evaluations/queue/settings</code><span class="d">admin: <code>{maxConcurrent?, paused?}</code>; starts queued evaluations at once</span></div>
+    <div class="ep"><span class="m post">POST</span><code>/api/evaluations/queue/move</code><span class="d">admin: <code>{id, to: top|up|down|bottom}</code></span></div>
+    <div class="ep"><span class="m post">POST</span><code>/:id/check</code><span class="d">is main.py still running? follow it again or settle it</span></div>
     <div class="ep"><span class="m get">GET</span><code>/api/evaluations/slots</code><span class="d"><code>{max, used, runs, queue}</code>; others' private evaluations as <code>{hidden: true}</code></span></div>
     <div class="ep"><span class="m post">POST</span><code>/:id/exclude</code> · <code>/:id/restore</code><span class="d">owner / admin, not while running. Body <code>{entries, reason?}</code>.
       Exclude deletes the entries' EntryResult / TaskResult / Sample docs and records them in <code>Evaluation.excludedEntries</code> (<code>importTask</code> skips them);
@@ -2187,7 +2305,17 @@ export async function sessionIdToken(token) {   // +
       <code>/compare</code> (pick-models comparison) is still used by Model progress's reference gaps.</span></div>
     <div class="ep"><span class="m post">POST</span><code>/api/references/import</code> <code>{kind: project | leaderboard_v2 | leaderboard_v1}</code> · <code>/upload</code> · <code>/scores</code><span class="d">admin</span></div>
     <div class="ep"><span class="m put">PUT</span><code>/api/references/sources/:key/benchmarks/:benchmark</code><span class="d">admin: label, setting, note, evalkit mapping</span></div>
-    <div class="ep"><span class="m del">DEL</span><code>/api/references/sources/:key</code><span class="d">admin</span></div>
+    <div class="ep"><span class="m del">DEL</span><code>/api/references/sources/:key</code><span class="d">admin; moves the source to the Trash</span></div>
+    <div class="ep"><span class="m get">GET</span><code>/api/references/models/:name/similar?limit=</code><span class="d">similar reference models</span></div>
+    <div class="ep"><span class="m get">GET</span><code>/api/references/dossiers</code><span class="d">dossier coverage</span></div>
+    <div class="ep"><span class="m get">GET</span><code>/api/references/updates</code><span class="d">automatic updates: settings, state, log</span></div>
+    <div class="ep"><span class="m put">PUT</span><code>/api/references/updates</code><span class="d">admin: <code>{enabled?, everyHours?, sources?, watchFolder?}</code>; <code>POST /updates/run {sources?}</code> runs one now</span></div>
+  </div>
+  <div class="ep-group"><h4>Trash</h4>
+    <div class="ep"><span class="m get">GET</span><code>/api/trash</code><span class="d">items in the Trash the caller may see</span></div>
+    <div class="ep"><span class="m get">GET</span><code>/api/trash/dependencies/:kind/:id</code><span class="d"><code>{blocking, affected}</code> for the delete dialog</span></div>
+    <div class="ep"><span class="m post">POST</span><code>/api/trash/:kind/:id/restore</code><span class="d">owner, deleter or admin</span></div>
+    <div class="ep"><span class="m del">DEL</span><code>/api/trash/:kind/:id</code><span class="d">admin: delete permanently</span></div>
   </div>
   <div class="ep-group"><h4>Analysis</h4>
     <div class="ep"><span class="m get">GET</span><code>/api/analysis/overview</code> · <code>/leaderboard</code> · <code>/compare?ids=</code> · <code>/history?model=</code></div>
@@ -2207,6 +2335,10 @@ export async function sessionIdToken(token) {   // +
     <div class="ep"><span class="m get">GET</span><code>/report?scope=model|benchmark&amp;key=&amp;suite=</code><span class="d">the factual report (<code>text/markdown</code>)</span></div>
     <div class="ep"><span class="m get">GET</span><code>/ai?scope=&amp;key=&amp;suite=</code><span class="d">up to 10 stored Insights, visibility-filtered</span></div>
     <div class="ep"><span class="m post">POST</span><code>/ai</code><span class="d">body <code>{scope, key, suite?, language}</code>: run an analysis</span></div>
+    <div class="ep"><span class="m post">POST</span><code>/evaluation-report</code><span class="d">body <code>{evaluation, language, teacher, perTask}</code>: analysis report of one evaluation (<a href="#internals-report">details</a>)</span></div>
+    <div class="ep"><span class="m get">GET</span><code>/evaluation-report?evaluation=</code><span class="d">stored reports, newest first</span></div>
+    <div class="ep"><span class="m get">GET</span><code>/standards</code><span class="d">reference levels per benchmark</span></div>
+    <div class="ep"><span class="m post">POST</span><code>/training-report</code><span class="d">body <code>{model, suite?, language, useLlm}</code>; <code>GET /training-report?model=&amp;suite=</code> lists earlier ones</span></div>
   </div>
   <pre><code class="lang-sh">curl localhost:4000/api/system                      # setup check + last runtime warmup
 curl localhost:4000/api/evaluations/&lt;id&gt;            # status, progress, error, command
@@ -2222,6 +2354,12 @@ curl -X POST localhost:4000/api/evaluations/&lt;id&gt;/cancel</code></pre>
     <tr><td><code>evaluation:alert</code></td><td>who can see it*</td><td>Checkpoint alert (see <a href="#checkpoint-alerts">Checkpoint alerts</a>).</td></tr>
     <tr><td><code>evaluation:log</code></td><td><code>eval:&lt;id&gt;</code></td><td><code>{ id, lines }</code>, batched log lines.</td></tr>
     <tr><td><code>datasets:sync</code></td><td>all</td><td>The dataset catalog was reloaded.</td></tr>
+    <tr><td><code>datasets:changed</code></td><td>all</td><td>A dataset JSON file in <code>datasets/</code> was loaded again.</td></tr>
+    <tr><td><code>runs:changed</code></td><td>all</td><td>Run slots or the queue changed (settings, check, move).</td></tr>
+    <tr><td><code>references:import</code></td><td>all</td><td>Progress of a reference import (<code>importState</code>).</td></tr>
+    <tr><td><code>references:updated</code></td><td>all</td><td><code>{newModels, sources}</code>: an automatic update found changes.</td></tr>
+    <tr><td><code>users:pending</code></td><td><code>admins</code></td><td><code>{pending}</code>: accounts waiting for approval.</td></tr>
+    <tr><td><code>auth:changed</code></td><td><code>user:&lt;id&gt;</code></td><td>The user's role or permissions changed (new <code>publicUser</code>).</td></tr>
   </table></div>
   <p>* <code>emitEvaluation()</code>: room <code>users</code> for public evaluations, <code>user:&lt;owner&gt;</code> for private ones. Client → server: <code>eval:join</code>, <code>eval:leave</code>.</p>
   <p>The client joins <code>eval:&lt;id&gt;</code> with <code>useEvaluationRoom(id)</code> while an evaluation page is open.</p>

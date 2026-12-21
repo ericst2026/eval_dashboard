@@ -31,6 +31,7 @@ internationalization, conventions, and step-by-step recipes to extend and debug 
 11f. [Analysis LLM](#11f-analysis-llm)
 11g. [Internationalization](#11g-internationalization)
 11h. [Connecting the real account service (offline network)](#11h-connecting-the-real-account-service-offline-network)
+11i. [Server internals: runs, Trash, approval, updates, reports](#11i-server-internals-runs-trash-approval-updates-reports)
 12. [REST API and Socket.IO](#12-rest-api-and-socketio)
 13. [Frontend](#13-frontend)
 14. [Runtime folder and warmup](#14-runtime-folder-and-warmup)
@@ -290,7 +291,7 @@ Every source file with its responsibility. Start with `server/src/app.js` (what 
 | `models/Suite.js` | Test suites (`tasks[]`, defaults, exclude); reference sources use `category: 'reference'`. |
 | `models/Evaluation.js` | Runs: snapshots, options, status, queue / watch flags, job info, live `progress`, `summary`, `checkpoint`, owner / visibility. |
 | `models/TaskResult.js` · `EntryResult.js` · `Sample.js` | Per leaf task metrics · per suite entry headline · per document records. |
-| `models/Setting.js` | Key → value settings edited in the UI (`analysisLlm`). |
+| `models/Setting.js` | Key → value settings edited in the UI (`analysisLlm`, `runQueue`, `registration`, `referenceUpdates`, `referenceUpdateLog`). |
 | `models/Insight.js` | Stored AI analyses. |
 | `routes/util.js` | `ah()` async wrapper, `httpError()`, `errorHandler` (duplicate key → 409, Cast/Validation → 400), `escapeRegex`, `listParam`. |
 | `routes/auth.js` | `/api/auth`: me, signup, login (throttled), logout, password. |
@@ -315,6 +316,22 @@ Every source file with its responsibility. Start with `server/src/app.js` (what 
 | `services/datasets.js` | Catalog: load `runtime/catalog/datasets.json` + `datasets/*.json` + uploads, `syncCatalog` (export / verify), file watcher, `inspectDataset`. |
 | `services/evalkitSchema.js` | Model / suite keys, backends, endpoints; `cleanModelConfig`, `validateModelConfig`, `cleanSuite`, `validateSuite`. |
 | `services/yamlFiles.js` | Content-addressed YAML: `dumpYaml`, `sameData`, `modelYamlData`, `modelYamlFor` (with the tokenizer resolved), `suiteYamlData`, `ensureYaml`. |
+| `supervisor.js` | Keeps the server running: starts `index.js`, starts it again after a crash (2 s, doubling to 1 min), logs to `runtime/logs/server.log` (rotated at 20 MB). `scripts/start-services.ps1` starts this. |
+| `models/softDelete.js` | Soft-delete plugin: `deletedAt` / `deletedBy` / `deletedNote`, hides deleted documents from reads; `WITH_DELETED`. |
+| `routes/users.js` | `/api/users` (administrators): list, role, permissions, registration setting, approval, delete. |
+| `routes/trash.js` | `/api/trash`: list, dependencies, restore, permanent delete. |
+| `services/trash.js` | Delete rules per kind (`dependencies`, `assertDeletable`), `moveToTrash`, `restore`, `purge`, `listTrash`, `syncReferenceModels`. |
+| `services/registration.js` | Registration approval: setting, `approvalBlock` (the one gate), `pendingCount`, `notifyAdmins`. |
+| `services/runSettings.js` | Run queue settings `{maxConcurrent, paused}` (settings key `runQueue`). |
+| `services/logTail.js` | Follows a run's log file from a byte offset (main.py writes it directly; survives server restarts). |
+| `services/liveJobs.js` | Job folders of the runs in progress, so nothing reads their `job.json` while evalkit writes it. |
+| `services/referenceUpdates.js` | Automatic updates of published scores: schedule, folder watch on `references/`, change log. |
+| `services/evaluationReport.js` | Analysis report of one evaluation: reference levels, domains, weak subjects, setup warnings, training suggestions, optional teacher LLM. |
+| `services/trainingReport.js` | Training report of one model across its training stages (Model progress). |
+| `services/datasetInfo.js` | Dataset background from `datasets/info/benchmarks.json` (authors, paper, current vs recommended settings, verdict). |
+| `services/dossiers.js` | Model dossiers: sourced background on published models (Reference models drawer). |
+| `services/oidc.js` | External sign-in (OpenID Connect, authorization code with PKCE); see [Connecting the account service](#11h-connecting-the-real-account-service-offline-network). |
+| `services/mockIdp.js` | Virtual account service at `/mock-idp` when `OIDC_MOCK=true`, for testing external sign-in. |
 | `services/tokenizers.js` | `tokenizer_path`: `tokenizerDir`, `findTokenizer` (evalkit's matching rules), `resolveTokenizer`. |
 | `services/projectConfigs.js` | Imports eval_project `configs/models`, `configs/suites`; `loadReferences`. |
 | `services/python.js` | `pythonEnv()`, `runPythonJson(script, args)`. |
@@ -354,6 +371,21 @@ Every source file with its responsibility. Start with `server/src/app.js` (what 
 | `pages/NewEvaluation.jsx` | Create an evaluation: model, suite, documents, options, checkpoint. |
 | `pages/Evaluations.jsx` | Evaluation list (live) and `EvalActions` (start, stop, force stop, resume, run again, copy). |
 | `components/RunSlots.jsx` | Run slots panel (`useSlots`, `RunSlots`, `RunSlotsButton`): slot holders and queue from `GET /evaluations/slots`, with stop / force stop / force delete / unqueue. Used on Evaluations, the Progress tab (queued) and System. |
+| `pages/RunQueue.jsx` | Run queue: running evaluations (slots) and the waiting ones; administrators set the number of parallel runs, pause, reorder. |
+| `pages/Trash.jsx` | Trash: deleted items with restore and (administrators) delete permanently. |
+| `pages/Users.jsx` | Users (administrators): roles, permissions, registration approval (approve / deny with a reason), delete. |
+| `pages/Settings.jsx` | Settings (administrators): the analysis LLM. |
+| `pages/DatasetDrawer.jsx` | Dataset drawer: background, samples per subject, generation settings of the task, models evaluated on it (history links). |
+| `pages/ReferenceStandings.jsx` | Reference → Compare with mine: one evaluation among all published models, per benchmark and on average, with filters. |
+| `components/DeleteConfirm.jsx` | Delete with a dependency check: asks `/trash/dependencies`, lists what blocks (OK disabled) and what is affected. |
+| `components/AnswerHighlight.jsx` | Samples: marks where the extracted answer and the target occur in the model output. |
+| `components/EvaluationReportPanel.jsx` | The evaluation's Analysis report tab (internal analysis, optional teacher LLM, history). |
+| `components/TrainingReportPanel.jsx` | Training report on Model progress. |
+| `components/ReferenceUpdates.jsx` | Reference → Sources: automatic updates card (settings, Run now, change log). |
+| `components/ReferenceModelDrawer.jsx` | One published model: facts, dossier, similar models, scores per source. |
+| `components/ReferenceExtras.jsx` | Similar reference models with a head-to-head on shared benchmarks. |
+| `components/ModelDossier.jsx` | Sourced facts of a model dossier (quote tooltips, source links). |
+| `components/CopyDialog.jsx` | Copy dialog for suites and model profiles (free name suggested). |
 | `components/CopyEvaluationDialog.jsx` | Copy dialog for an evaluation (name, model, checkpoint, notes, start). |
 | `pages/EvaluationDetail.jsx` | One evaluation: header (rename, `CheckpointTag`, notes, watch, reimport, delete) and the tabs. |
 | `pages/evaluation/ProgressTab.jsx` · `ResultsTab.jsx` · `SamplesTab.jsx` · `BreakdownTab.jsx` · `PerformanceTab.jsx` · `LogTab.jsx` | Live task progress · scores with intervals · per-document samples · per-category breakdown and distributions · latency / tokens / duration · run log (tail + live lines). |
@@ -400,9 +432,9 @@ Three walkthroughs through the layers, with the functions to set breakpoints in.
 
 1. **UI**: `pages/NewEvaluation.jsx` builds `{model, suite, name, notes, options, checkpoint, start}` and calls `api.post('/evaluations', body)` inside `useAction()`, then navigates to `/evaluations/:id`.
 2. **Route**: `POST /api/evaluations` (`routes/evaluations.js`): `usableModel()` (the user must see the model), suite lookup, `cleanOptions`, `cleanCheckpoint`, `Evaluation.create` with `owner` = user and `visibility` from the model; `prepareConfigs(ev, {dryRun: true})` validates without writing (on error the evaluation is deleted → 400); `emitEvaluation(id, 'evaluation:update')`; with `start` → `startEvaluation(id)`. Answers 201.
-3. **Runner**: `startEvaluation` validates again (dry run) and queues (`queued: true`) when the `active` map already holds `maxConcurrentRuns` runs, else `launch()`: `prepareConfigs` writes / reuses the YAML, `buildArgs`, `spawn(config.python, args, {cwd: eval_project})` running `python -u -B server/python/run_evalkit.py <project> run …`.
+3. **Runner**: `startEvaluation` validates again (dry run) and queues (`queued: true`) when the `active` map already holds `maxConcurrent` runs or the queue is paused, else `launch()`: `prepareConfigs` writes / reuses the YAML, `buildArgs`, `spawn(config.python, args, {cwd: eval_project})` running `python -u -B server/python/run_evalkit.py <project> run …`, detached, with its output in `runtime/logs/<id>.log` (on Windows the bridge hands `main.py` to a hidden console process and writes its pid to `<log>.pid`, its exit code to `<log>.exit`).
 4. **main.py**: evalkit logs `EVALKIT_PROGRESS {…}` lines and tqdm bars; writes `result.json` / `samples.jsonl` per task into the job folder.
-5. **Progress**: `lineSplitter` → `handleLine` (log file + `evaluation:log` to `eval:<id>`) → `parseProgressLine` → `handleEvent` updates `state.progress`; `scheduleSave` persists it and emits `evaluation:update`. A final `task_done` calls `queueImport` (chained per evaluation) → `importJobResults` with the `syntheticManifest` → `evaluation:results`.
+5. **Progress**: the log file is followed (`logTail`) → `lineSplitter` → `handleLine` (`evaluation:log` to `eval:<id>`) → `parseProgressLine` → `handleEvent` updates `state.progress`; `scheduleSave` persists it and emits `evaluation:update`. A final `task_done` calls `queueImport` (chained per evaluation) → `importJobResults` with the `syntheticManifest` → `evaluation:results`.
 6. **Socket.IO → UI**: `emitEvaluation` sends to `users` (public) or `user:<owner>` (private). `EvaluationDetail.jsx` joins the log room with `useEvaluationRoom(id)` and patches its state in `useSocketEvent('evaluation:update' | 'evaluation:results')`; `LogTab` listens to `evaluation:log`.
 7. **Finish**: On exit `finish()` waits for `importChain`, imports the whole job, sets completed / error, emits, calls `notifyCheckpointChanges` (completed only; see [Checkpoint alerts](#checkpoint-alerts)) and `pump()` for the next queued evaluation.
 
@@ -525,15 +557,15 @@ POST /evaluations (start=true) or /:id/start
        └─ yes ─► launch(ev)
                   ├─ prepareConfigs(ev)              write / reuse YAML; snapshot model + suite into ev
                   ├─ buildArgs(ev)                   --model --suite --limit --sample --seed --tasks --exclude --judge ...
-                  ├─ spawn python -u -B run_evalkit.py <project> run ...   (cwd = eval_project)
+                  ├─ start python -u -B run_evalkit.py <project> run ...   (cwd = eval_project; detached, output -> runtime/logs/<id>.log)
                   ├─ status = running, pid, command, logFile
-                  └─ stdout/stderr ─► lineSplitter ─► handleLine
-                                         ├─ append to runtime/logs/<id>.log, batch lines to room eval:<id>
+                  └─ follow the log file (logTail, runLog.offset) ─► lineSplitter ─► handleLine
+                                         ├─ batch lines to room eval:<id>
                                          ├─ EVALKIT_PROGRESS ─► handleEvent ─► ev.progress ─► evaluation:update
                                          │        └─ task_done/done ─► queueImport(task)
                                          ├─ tqdm ─► current task's request progress
                                          └─ error / traceback ─► remembered for the final error message
-  child exit ─► finish(state, code)
+  process ended (pid check; exit code from <log>.exit) ─► finish(state, code)
                  ├─ wait for queued imports, final import of the whole job
                  ├─ status = completed (exit 0 and job not failed) | error (cancel / exit code / last error)
                  └─ pump()  start the next queued evaluation
@@ -541,7 +573,7 @@ POST /evaluations (start=true) or /:id/start
 
 **Run slots.** The `active` map (evaluation id → run state) *is* the set of run slots; `pump()`
 starts queued evaluations (`status: pending, queued: true`, by `queuedAt`) while
-`active.size < maxConcurrentRuns`. A state is **released** exactly once (`state.released = true`,
+`active.size < maxConcurrent` and the queue is not paused (`services/runSettings.js`, set on the Run queue page). A state is **released** exactly once (`state.released = true`,
 `active.delete(id)`, log closed): normally at the end of `finish()` (in a `finally`, followed by
 `pump()`), or earlier by a force stop. Once released, everything that could still arrive from the
 old process (`handleLine`, `scheduleSave`, `queueImport`, the late `finish()`) is a no-op, so a
@@ -568,13 +600,14 @@ progress, `cancelRequested`).
   original): same suite and options (without subset / resume flags), optional other `model`, `name`
   (default "&lt;name&gt; (copy)"), `notes`, `checkpoint` (copied only when the model is unchanged),
   `start` (default true). Reference evaluations cannot be copied.
-* **Recovery** (`recover()`, at startup). For each evaluation still marked *running* (from a
-  server that stopped), it reads the job's `job.json`:
-  * the job is still running and the pid is alive → it is followed (`watch`);
-  * the job finished → *completed*;
-  * otherwise → *error* with "use Resume to continue".
-* **Follow / watch** (`watchTick`, every 20 s). Covers evaluations with `watch: true`: recovered
-  runs, and imported jobs where the user switched *follow* on. For these it reads `job.json`,
+* **Recovery** (`recover()`, at startup; `POST /:id/check` for one evaluation at any time). For each
+  evaluation still marked *running* (from a server that stopped or crashed):
+  * its pid is alive and is the run bridge (`run_evalkit.py`) → `reattach()`: it takes a run slot
+    again and reads the log from `runLog.offset`;
+  * otherwise → `settleEnded()` from the log and `job.json`: *completed*, or *error* with the
+    finished tasks kept (Resume continues).
+  See [Server internals](#11i-server-internals-runs-trash-approval-updates-reports).
+* **Follow / watch** (`watchTick`, every 20 s). Covers evaluations with `watch: true`: imported jobs where the user switched *follow* on. For these it reads `job.json`,
   but **only** if its mtime changed *and* the file has then been quiet for 5 s. It updates
   progress and imports newly finished tasks.
 
@@ -622,7 +655,7 @@ Schemas live in `server/src/models/`, one file per collection (`<Model>.js`, sha
 
 | Model (collection) | Key fields |
 |---|---|
-| `User` (`users`) · `Session` (`sessions`) | `username` (unique, lowercase), `displayName`, `passwordHash`, `role` admin\|user, `lastLoginAt` · `tokenHash`, `user`, `expiresAt` (TTL), `userAgent` |
+| `User` (`users`) · `Session` (`sessions`) | `username` (unique, lowercase), `displayName`, `passwordHash`, `role` admin\|user, `permissions` {run, operate, analysis, configure}, `provider` + `externalId` (external sign-in), `approval` pending\|approved\|denied (missing = approved) with `approvalBy`, `approvalAt`, `approvalNote`, `deletedExternalId`, `lastLoginAt` · `tokenHash`, `user`, `expiresAt` (TTL), `userAgent` |
 | `ModelProfile` (`modelprofiles`) | `category` own\|reference, `reference` (family, size, kind of reference models), `name` (unique per category), `description`, `config` (evalkit keys), `source` `project`/`dashboard`/`reference`, `projectFile`, `modified`, `tags`, `owner`, `visibility` |
 | `Dataset` (`datasets`) | `name`, `kind`, `status`, `requestTypes`, `nDocs`, `nSubtasks`, `subtasks`, `family`, `datasetPath`, `license`, `topLevel`, `inSuites`, `description`, `source` (`catalog`, `json:<file>`, `upload`), `inspected`, `verified`, `detail`, `unavailableSubtasks`; inventory: `inventory` active\|pending (default pending), `inventoryReason` suite\|manual\|null, `activatedBy`, `activatedAt` |
 | `Suite` (`suites`) | `category` own\|reference, `reference`, `owner`, `name`, `description`, `priority`, `defaults`, `tasks[{name, num_fewshot, gen_kwargs, limit}]`, `exclude`, `source`, `modified` |
@@ -630,11 +663,14 @@ Schemas live in `server/src/models/`, one file per collection (`<Model>.js`, sha
 | `TaskResult` (`taskresults`) | `evaluation`, `task`, `entry`, `rows` (metric × filter), `primary` (headline metric, value, stderr, n), `stats`; unique on (evaluation, task) |
 | `EntryResult` (`entryresults`) | `evaluation`, `entry`, `headline`, `metrics`, `complete`; unique on (evaluation, entry) |
 | `Sample` (`samples`) | `evaluation`, `task`, `docId`, `score`, `metrics`, `prompt`, `gold`, `outputs`, `extracted`, `options`, `tokens`, `latency`, `docMeta`; unique on (evaluation, task, docId) |
-| `Setting` (`settings`) | `key` (unique), `value` (Mixed), `updatedBy`. Today one key: `analysisLlm` (the analysis LLM config, never a key) |
-| `Insight` (`insights`) | `scope` model\|benchmark, `key`, `suite`, `language`, `text` (Markdown), `provider`, `model`, `usage`, `evaluationIds[]`, `user`; index `{scope, key, createdAt: -1}` |
+| `Setting` (`settings`) | `key` (unique), `value` (Mixed), `updatedBy`. Keys: `analysisLlm` (the analysis LLM config, never a key), `runQueue` {maxConcurrent, paused}, `registration` {requireApproval}, `referenceUpdates` (schedule and sources), `referenceUpdateLog` (last 50 runs) |
+| `Insight` (`insights`) | `scope` model\|benchmark\|training-report\|evaluation-report, `key`, `suite`, `language`, `text` (Markdown), `provider`, `model`, `usage`, `evaluationIds[]`, `user`; index `{scope, key, createdAt: -1}` |
 
-Deleting an evaluation deletes its `TaskResult`, `EntryResult` and `Sample` documents. It does not
-delete the job folder.
+**Soft delete:** Evaluation, ModelProfile, Suite, Dataset, User, TaskResult, EntryResult and Sample also have
+`deletedAt`, `deletedBy` and `deletedNote` (`models/softDelete.js`). Deleting an evaluation moves it, with its results,
+to the Trash. Only **Delete permanently** in the Trash removes the documents. The job folder is never deleted. See
+[Server internals](#11i-server-internals-runs-trash-approval-updates-reports). `Dataset.genKwargs` holds the dataset's own
+generation settings.
 
 ---
 
@@ -1847,6 +1883,145 @@ itself appear on the service's page.
 
 ---
 
+## 11i. Server internals: runs, Trash, approval, updates, reports
+
+How the newer server pieces work and where to change them. Each section names the files, the data, and the rules
+a change must keep.
+
+### Runs survive server restarts; the run queue
+
+`main.py` does not depend on the server process. `launch()` (`services/runner.js`) starts it **detached**, and its
+output goes straight to `runtime/logs/<id>.log`. The server **follows** that file (`services/logTail.js`) and stores
+how far it has read in `Evaluation.runLog.offset`, together with `pid` and `logFile`.
+
+| Situation | What happens |
+|---|---|
+| Server stops normally | `shutdownRunner()` saves progress, the log offset and the job id; `main.py` keeps running |
+| Server crashes | `index.js`: an unhandled promise rejection is logged and the server goes on; an uncaught exception is logged, the runner state is saved, and the process exits. `src/supervisor.js` starts it again after 2 s (doubling up to 1 min while it keeps failing), writing everything to `runtime/logs/server.log` |
+| Server starts | `recover()` → `recoverRuns()` for every evaluation still *running*: if its pid is alive **and** that process is the dashboard's run bridge (`isRunProcess`: the command line contains `run_evalkit.py`, which runs `main.py`), `reattach()` takes a run slot again and reads the log from the stored offset. Otherwise `settleEnded()` decides from the log and `job.json`: *completed*, or *error* with the finished tasks kept (Resume continues) |
+| **Check status** button | `POST /api/evaluations/:id/check` → `checkEvaluation()`: the same test for one evaluation, at any time |
+
+The **run queue**: `startEvaluation()` sets `queued: true, queuedAt` when no slot is free. `pump()` starts queued
+evaluations, oldest `queuedAt` first, while `active.size < maxConcurrent` and the queue is not paused.
+
+- `services/runSettings.js` keeps `{maxConcurrent, paused}` in `settings` (key `runQueue`). `MAX_CONCURRENT_RUNS` in
+  `.env` is only the starting value (default 3, at most 64).
+- `PUT /api/evaluations/queue/settings` (administrators) saves them, broadcasts `runs:changed` and pumps at once.
+- `POST /api/evaluations/queue/move {id, to: top|up|down|bottom}` reorders the queue by renumbering `queuedAt`.
+- `GET /api/evaluations/slots` feeds the **Run queue** page (`client/src/pages/RunQueue.jsx`) and the run-slot
+  panel (`components/RunSlots.jsx`).
+
+Rules: never keep run state only in memory, because the next server must be able to pick it up from the
+evaluation document. Never hold `job.json` open (see [The job.json rule](#the-jobjson-rule)).
+`scripts/stop-services.ps1` refuses while something is running or queued.
+
+### Soft delete and the Trash
+
+`models/softDelete.js` is a Mongoose plugin. It adds `deletedAt`, `deletedBy` and `deletedNote`, and hides documents
+with `deletedAt` set from `find`, `findOne`, `countDocuments`, `distinct`, `findOneAndUpdate`, `findOneAndDelete` and
+`aggregate`. A missing `deletedAt` counts as not deleted, so old documents need no migration.
+
+- To read deleted documents too: `.setOptions(WITH_DELETED)` (import `WITH_DELETED` from `models/softDelete.js`), or
+  `.option({ withDeleted: true })` on an aggregate. A filter that names `deletedAt` itself is left alone.
+- Updates are **not** filtered.
+- The plugin is applied to Evaluation, ModelProfile, Suite, Dataset and User, and to TaskResult, EntryResult and Sample
+  with `{ index: false }`, because their compound indexes already cover them.
+- **New collection that users can delete?** Add `schema.plugin(softDelete)` and a kind in `services/trash.js`:
+  `KINDS`, `modelFor`, `dependencies`, `moveToTrash`, `restore`, `purge`, `listTrash`. Then use `<DeleteConfirm>` in
+  the client.
+
+`services/trash.js` decides what a delete may do:
+
+| Kind | Blocks the delete (409 with the list) | Affected (shown, not blocking) | Move to the Trash also |
+|---|---|---|---|
+| model, suite | running or queued evaluations that use it | its other evaluations (results stay; Run again, Resume and Copy need it back) | — |
+| dataset | a catalog dataset (it comes from eval_project); suites that contain it | — | — |
+| evaluation | running (the route's `?force=1` force-stops it first) | leaves the queue; its results; its analysis reports | hides TaskResult, EntryResult and Sample |
+| user | the last administrator | owned evaluations, models and suites are transferred to the deleting admin | `externalId` → `deletedExternalId`; its sessions are deleted |
+| reference source | — | its models and scores | hides its evaluations and scores; `syncReferenceModels()` |
+
+- Routes: `GET /api/trash`; `GET /api/trash/dependencies/:kind/:id`, which the delete dialog calls when it opens;
+  `POST /api/trash/:kind/:id/restore`; `DELETE /api/trash/:kind/:id`, which is permanent and for administrators.
+- A deleted item **keeps its name**. Create and rename checks query `WITH_DELETED`, and restore refuses a name that is
+  in use by now.
+- Owners, and whoever deleted the item, restore their evaluations, models and suites. Users, datasets and reference sources are restored by administrators, who can restore everything (`canRestore`).
+- Job folders are never removed.
+
+### Registration approval
+
+The User fields are `approval` (`pending | approved | denied`, where missing means approved), `approvalBy`,
+`approvalAt` and `approvalNote`. The setting `requireApproval` is stored in `settings` (key `registration`); its
+default comes from `REGISTRATION_APPROVAL` (anything but `false` means on).
+
+- `services/auth.js` `createAccount()`: the first account is the administrator and is approved. Every later account,
+  local sign-up or first external sign-in, is *pending* while approval is required, and `notifyAdmins()` sends
+  `users:pending {pending}` to the socket room `admins`.
+- **One gate**, `approvalBlock(user)` in `services/registration.js`, returns a 403 with code `approval_pending` or
+  `approval_denied`. It is checked in `routes/auth.js`: sign-up answers `202 {pending: true}` without a session;
+  login checks the password first, then the block; the OIDC callback redirects to `/login?notice=` or `?error=`.
+  `userFromToken()` returns null for a blocked user, so a session that somehow exists does not work either.
+- Administrators decide with `PUT /api/users/:id/approval {decision: approve|deny, note?}`. *Deny* deletes the
+  user's sessions and disconnects their sockets. An administrator cannot decide on their own account, and an
+  administrator account must be made a regular user before it can be denied.
+- `GET` and `PUT /api/users/registration` read and change the setting. `GET /api/auth/me` returns
+  `requireApproval`, and for administrators also `pendingApprovals`, which drives the badge on the Users menu.
+
+### Automatic updates of published scores
+
+`services/referenceUpdates.js`, started by `startReferenceUpdates()` in `index.js`:
+
+- **Settings** in `settings` key `referenceUpdates`: `{enabled: false, everyHours: 24, sources: [cards, project,
+  evalplus], watchFolder: true}`. The available sources are `cards` (`references/*.yaml`), `project` (eval_project
+  `configs/references`), `evalplus`, `leaderboard_v2` and `leaderboard_v1`. The online ones fail with an error entry
+  when there is no network; their cached copy stays.
+- **Schedule**: a `setTimeout` to the next run, capped at 6 h so that a changed clock or setting is picked up.
+- **Folder watch**: `fs.watch` on `references/`. A changed `*.yaml` is imported 1.5 s after the last change (source `cards`, trigger `folder`; one retry after 30 s).
+- **A run** (`runReferenceUpdate`) takes a snapshot of every published EntryResult, imports the sources, and compares.
+  The log entry holds, per source, the scores added, changed and removed, plus `newModels`. It goes into `settings`
+  key `referenceUpdateLog` (the last 50 runs). When something changed, the run broadcasts
+  `references:updated {newModels, sources}`.
+- Sources in the Trash are skipped (`skipTrashed` in `services/references.js`).
+- Routes: `GET /api/references/updates` returns settings, state and log; `PUT /api/references/updates` and
+  `POST /api/references/updates/run` are for administrators. UI: `components/ReferenceUpdates.jsx`, on
+  Reference → Sources.
+
+### Analysis report of one evaluation
+
+`services/evaluationReport.js` `buildEvaluationReport()`, called by `POST /api/analysis/evaluation-report
+{evaluation, language, teacher, perTask}`:
+
+1. **Internal analysis, no LLM.** Each benchmark is compared against the reference levels in
+   `references/standards/llm-thresholds.json`: random baseline, *minimum*, *usable* and *strong*, with aliases that
+   map dashboard dataset names. The file's README says where the levels come from; no standard sets fixed numbers.
+   The analysis computes the score above chance, a summary per domain, the weakest subjects (subtasks or a document
+   field), setup warnings (cut-off answers, no answer extracted, request errors) and training suggestions per weak
+   domain.
+2. **Teacher LLM, optional.** The analysis LLM from Settings labels failed samples of the weakest benchmarks with an
+   error category and the decisive part of the output, then writes the narrative. Benchmark scores stay
+   authoritative.
+
+The result is stored as an Insight (`scope: 'evaluation-report'`, `key` = the evaluation id); `GET
+/api/analysis/evaluation-report?evaluation=` lists the stored reports. `GET /api/analysis/standards` returns the
+levels; the Leaderboard uses it to group by domain. To change levels, edit the JSON file (it is read again when it
+changes) and keep `aliases` in step with dataset names.
+
+### Dataset background and per-dataset generation settings
+
+- `datasets/info/benchmarks.json` is maintained by hand and read by `services/datasetInfo.js`, which reloads it when
+  its time stamp changes. Per dataset it holds the authors, organization, release, paper, homepage, licence,
+  description and subjects; `current` (what this project runs); `recommended` (what the paper or model cards use);
+  and `verdict` with `reason` (ok, check or change). It feeds the Datasets drawer and the suite editor's
+  **Task defaults** line (`taskDefaults` in `/api/suites/preview`). Entries marked `unverified: true` were not checked
+  online.
+- `Dataset.genKwargs`, set with `PUT /api/datasets/:name/generation` (permission *Models & suites*), holds the task's
+  own generation settings. `runner.withTaskSettings()` merges them into every suite entry of that dataset, under the
+  entry's own `gen_kwargs`. The full order of all layers is in the user guide,
+  [Generation settings](USER_GUIDE.md), and in evalkit's `src/evalkit/generation.py`.
+- **Samples highlight** (`client/src/components/AnswerHighlight.jsx`) finds where the extracted answer, or the target,
+  occurs in the model output and marks it. Nothing is stored for it.
+
+---
+
 ## 12. REST API and Socket.IO
 
 All endpoints are under `/api`. Errors are returned as `{ "error": "message" }` with an HTTP status
@@ -1878,6 +2053,9 @@ POST   /api/evaluations/:id/force-stop             kill + free the slot at once 
 POST   /api/evaluations/:id/duplicate {name?, model?, checkpoint?, notes?, start?}   copy; 201 with the new evaluation
 DELETE /api/evaluations/:id?force=1                 running: force stop, then delete (without force: 409)
 GET    /api/evaluations/slots                       {max, used, runs: [...], queue: [...]}; others' private ones as {hidden: true}
+PUT    /api/evaluations/queue/settings {maxConcurrent?, paused?}   (admin) run queue settings; starts queued runs at once
+POST   /api/evaluations/queue/move {id, to: top|up|down|bottom}  (admin) reorder the queue
+POST   /api/evaluations/:id/check                   is main.py still running? follow it again or settle it (recoverRuns)
 POST   /api/evaluations/:id/exclude {entries, reason?} | /restore {entries}   remove wrong benchmark results (Evaluation.excludedEntries; importer skips them) / bring them back from the job folder
 GET    /api/evaluations/:id/log | /yaml | /results | /tasks/:task | /samples | /samples/:task/:docId/full
 GET    /api/evaluations/:id/export?format=csv|json
@@ -1896,13 +2074,29 @@ PUT    /api/analysis/llm             POST /api/analysis/llm/test          (admin
 GET    /api/analysis/report?scope=model|benchmark&key=&suite=   factual report (text/markdown)
 GET    /api/analysis/ai?scope=&key=&suite=                   up to 10 stored Insights, visibility-filtered
 POST   /api/analysis/ai {scope, key, suite?, language}      run an AI analysis
+POST   /api/analysis/evaluation-report {evaluation, language, teacher, perTask}   analysis report of one evaluation (Insight scope evaluation-report)
+GET    /api/analysis/evaluation-report?evaluation=          stored reports, newest first (20)
+GET    /api/analysis/standards                              reference levels per benchmark (references/standards/llm-thresholds.json)
+POST   /api/analysis/training-report {model, suite?, language, useLlm}   GET /api/analysis/training-report?model=&suite=
 
 GET    /api/references/sources | /families | /table?source= | /models | /models/:name | /scores
 GET    /api/references/compare?evaluations=&models=&sources= | /suggest?evaluation= | /import
 GET    /api/references/standings?evaluation=&sources=   one evaluation ranked among all published models per benchmark + average (evaluationStandings)
 POST   /api/references/import {kind} | /upload | /scores      (admin)
 PUT    /api/references/sources/:key/benchmarks/:benchmark     (admin)
-DELETE /api/references/sources/:key                           (admin)
+DELETE /api/references/sources/:key                           (admin; moves the source to the Trash)
+GET    /api/references/models/:name/similar?limit=   similar reference models      GET /api/references/dossiers   dossier coverage
+GET    /api/references/updates                        automatic updates: settings, state, log
+PUT    /api/references/updates {enabled?, everyHours?, sources?, watchFolder?}   POST /api/references/updates/run {sources?}   (admin)
+
+PUT    /api/datasets/:name/generation {genKwargs | null}   the dataset's own generation settings (permission configure)
+
+GET    /api/users/registration    PUT /api/users/registration {requireApproval}   (admin)
+PUT    /api/users/:id/approval {decision: approve|deny, note?}               (admin; deny ends the sessions)
+
+GET    /api/trash                                     items in the Trash the caller may see
+GET    /api/trash/dependencies/:kind/:id              {blocking, affected} for the delete dialog
+POST   /api/trash/:kind/:id/restore                   DELETE /api/trash/:kind/:id (admin, permanent)
 ```
 
 Socket.IO (`server/src/socket.js`; client hooks in `client/src/socket.js`):
@@ -1915,6 +2109,12 @@ Socket.IO (`server/src/socket.js`; client hooks in `client/src/socket.js`):
 | `evaluation:alert` | who can see it* | checkpoint alert (see [Training progress analysis](#11e-training-progress-analysis)) |
 | `evaluation:log` | `eval:<id>` | `{ id, lines }`, batched log lines |
 | `datasets:sync` | all clients | the dataset catalog was reloaded |
+| `datasets:changed` | all clients | a dataset JSON file in `datasets/` was loaded again |
+| `runs:changed` | all clients | run slots or the queue changed (settings, check, move) |
+| `references:import` | all clients | progress of a reference import (`importState`) |
+| `references:updated` | all clients | `{newModels, sources}`: an automatic update found changes |
+| `users:pending` | `admins` | `{pending}`: number of accounts waiting for approval |
+| `auth:changed` | `user:<id>` | the user's role or permissions changed (new `publicUser`) |
 
 \* `emitEvaluation()`: room `users` for public evaluations, `user:<owner>` for private ones.
 The client joins `eval:<id>` with `useEvaluationRoom(id)` (`eval:join` / `eval:leave`) while an
