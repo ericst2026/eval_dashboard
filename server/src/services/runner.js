@@ -445,9 +445,26 @@ function stopFollowing(state) {
  * main.py ended. `code` is its exit code, or null when this server did not start it (followed again
  * after a restart: the exit code is lost) or noticed the end only through the pid.
  */
+/**
+ * Files of the Windows hand-off (python/run_evalkit.py): the process the server starts runs main.py in a new
+ * hidden console process, writes that process's pid to <log>.pid and exits, so no process holding the
+ * server's inherited handles (its listening port) outlives the start. <log>.exit: main.py's exit code.
+ */
+const handoffFiles = (logFile) => ({ pidFile: `${logFile}.pid`, exitFile: `${logFile}.exit` });
+function takeFile(file) {
+  try {
+    const text = fs.readFileSync(file, 'utf8').trim();
+    fs.rmSync(file, { force: true });
+    return /^-?\d+$/.test(text) ? Number(text) : null;
+  } catch { return null; }
+}
+
 async function finish(state, code, signal) {
   if (state.finishing) return;
   state.finishing = true;
+  // the code main.py wrote itself (after a hand-off, or when the run was followed again after a restart)
+  const written = state.logFile ? takeFile(handoffFiles(state.logFile).exitFile) : null;
+  if (code == null && written != null) code = written;
   state.exited = true; // main.py is gone: job.json is safe to read again (liveJobs.js)
   if (state.released) return; // force-stopped: the run slot was freed and the evaluation saved already
   try {
@@ -586,9 +603,11 @@ async function launch(ev, { resume = false } = {}) {
     // Detached, output straight into the log file: main.py does not depend on this server (it keeps running
     // when the server stops or crashes; on Windows a child that is not detached is killed with the server).
     // Linux / macOS: also its own process group, so Cancel (killTree -> kill(-pid)) stops evalkit's children.
+    const { pidFile, exitFile } = handoffFiles(logFile);
+    for (const f of [pidFile, exitFile]) fs.rmSync(f, { force: true }); // from an earlier attempt
     fd = fs.openSync(logFile, 'a');
-    child = spawn(config.python, args, { cwd: config.evalProject, env: pythonEnv({ TQDM_MININTERVAL: '1' }), windowsHide: true,
-      detached: true, stdio: ['ignore', fd, fd] });
+    child = spawn(config.python, args, { cwd: config.evalProject, windowsHide: true, detached: true, stdio: ['ignore', fd, fd],
+      env: pythonEnv({ TQDM_MININTERVAL: '1', EVD_PID_FILE: pidFile, EVD_EXIT_FILE: exitFile }) });
   } catch (err) {
     active.delete(id);
     throw err;
@@ -602,7 +621,21 @@ async function launch(ev, { resume = false } = {}) {
     state.lastError = `cannot start ${config.python}: ${e.message}`;
     finish(state, null, null).catch((er) => console.error('finish failed', er));
   });
-  child.on('exit', (code, signal) => { finish(state, code, signal).catch((e) => console.error('finish failed', e)); });
+  child.on('exit', (code, signal) => {
+    // Windows hand-off: the started process only launched main.py's own process; follow that one from now on
+    const handedTo = takeFile(handoffFiles(logFile).pidFile);
+    if (handedTo && code === 0 && !state.finishing) {
+      state.child = null;
+      state.pid = handedTo;
+      if (pidAlive(handedTo)) {
+        Promise.resolve(state.ready).then(() => Evaluation.updateOne({ _id: id }, { $set: { pid: handedTo } }))
+          .catch((e) => console.error('save pid', e));
+        return;
+      }
+      code = null; // ended already: finish() reads the code it wrote
+    }
+    finish(state, code, signal).catch((e) => console.error('finish failed', e));
+  });
   followRun(state, offset);
 
   ev.set({

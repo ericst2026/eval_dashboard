@@ -24,7 +24,15 @@ from pathlib import Path
 
 
 def _rerun_in_hidden_console() -> int | None:
-    """Windows without a console: run this script again in a hidden console; returns its exit code."""
+    """Windows without a console: run this script again in a hidden console; returns its exit code.
+
+    Hand-off (the dashboard sets EVD_PID_FILE): write the new process's pid there and return at once instead
+    of waiting. This process inherited the dashboard server's handles, its listening socket among them
+    (Windows passes every inheritable handle to a child); while it lives, the server's port stays taken
+    and a restarted server cannot listen. The new process gets only its output handles (Popen close_fds),
+    so once this one is gone nothing of the server is left in the run. The dashboard then follows the new
+    pid, and the new process writes its exit code to EVD_EXIT_FILE when it ends.
+    """
     if os.name != "nt" or os.environ.get("EVD_HIDDEN_CONSOLE") == "1":
         return None
     import ctypes
@@ -38,6 +46,10 @@ def _rerun_in_hidden_console() -> int | None:
     child = subprocess.Popen([sys.executable, "-u", "-B", *sys.argv], env={**os.environ, "EVD_HIDDEN_CONSOLE": "1"},
                              stdin=subprocess.DEVNULL, stdout=sys.stdout.fileno(), stderr=sys.stderr.fileno(),
                              creationflags=subprocess.CREATE_NEW_CONSOLE, startupinfo=info)
+    pid_file = os.environ.get("EVD_PID_FILE")
+    if pid_file:
+        Path(pid_file).write_text(str(child.pid), encoding="ascii")
+        return 0
     try:
         return child.wait()
     except KeyboardInterrupt:
@@ -55,4 +67,17 @@ if __name__ == "__main__":
         raise SystemExit(code)
     root = _bootstrap.setup(sys.argv[1])
     sys.argv = [str(root / "main.py"), *sys.argv[2:]]
-    runpy.run_path(str(root / "main.py"), run_name="__main__")
+    exit_file = os.environ.get("EVD_EXIT_FILE")
+    exit_code = 1
+    try:
+        runpy.run_path(str(root / "main.py"), run_name="__main__")
+        exit_code = 0
+    except SystemExit as stop:
+        exit_code = stop.code if isinstance(stop.code, int) else (0 if stop.code is None else 1)
+        raise
+    finally:
+        if exit_file:  # the dashboard's only way to learn the exit code after a hand-off (see above)
+            try:
+                Path(exit_file).write_text(str(exit_code), encoding="ascii")
+            except OSError:
+                pass

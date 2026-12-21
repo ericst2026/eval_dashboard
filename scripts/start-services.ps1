@@ -2,7 +2,10 @@
 #   powershell -ExecutionPolicy Bypass -File scripts\start-services.ps1            # MongoDB + server on Windows, then the Docker stack
 #   powershell -ExecutionPolicy Bypass -File scripts\start-services.ps1 -NoDocker  # Windows only
 # Windows: runtime warmup, MongoDB 4.4 on 27017 (data runtime\mongo\data, log runtime\mongo\mongod.log), dashboard on PORT
-# (default 4000, log runtime\logs\server.out.log / server.err.log). Docker: docker compose up -d with .env.docker.
+# (default 4000) under its supervisor (server\src\supervisor.js: starts the server again after a crash; log
+# runtime\logs\server.log, kept across restarts). Docker: docker compose up -d with .env.docker.
+# MongoDB and the supervisor are created through WMI, outside the process tree of whoever runs this script:
+# closing that terminal, editor or remote session does not stop them (a child process would be ended with it).
 # Services already running are left as they are.
 param([switch]$NoDocker)
 $ErrorActionPreference = 'Stop'
@@ -20,6 +23,13 @@ function Invoke-Docker([string[]]$dargs, [int]$seconds = 180) {
   return ($p.ExitCode -eq 0)
 }
 function Test-Port([int]$port) { [bool](Get-NetTCPConnection -LocalPort $port -State Listen -ErrorAction SilentlyContinue) }
+function Start-Detached([string]$commandLine, [string]$directory) {
+  # hidden, and not a child of this shell (Win32_Process.Create): it survives the end of the calling session
+  $startup = New-CimInstance -ClassName Win32_ProcessStartup -ClientOnly -Property @{ ShowWindow = [uint16]0 }
+  $r = Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{ CommandLine = $commandLine; CurrentDirectory = $directory; ProcessStartupInformation = $startup }
+  if ($r.ReturnValue -ne 0) { throw "could not start: $commandLine (Win32_Process.Create returned $($r.ReturnValue))" }
+  return $r.ProcessId
+}
 function Wait-Health([string]$url) {
   for ($i = 0; $i -lt 80; $i++) { try { $r = Invoke-WebRequest -UseBasicParsing -TimeoutSec 2 $url; if ($r.StatusCode -eq 200) { return $r.Content } } catch { }; Start-Sleep -Milliseconds 750 }
   return $null
@@ -34,8 +44,8 @@ if (Test-Port 27017) { 'MongoDB (27017): already running' } else {
   & $node (Join-Path $root 'server\src\warmup.js')
   if ($LASTEXITCODE -ne 0) { throw 'runtime warmup failed (see above)' }
   $data = Join-Path $root 'runtime\mongo\data'; $log = Join-Path $root 'runtime\mongo\mongod.log'
-  Start-Process -FilePath (Join-Path $root '.tools\mongodb\bin\mongod.exe') -WindowStyle Hidden `
-    -ArgumentList "--dbpath `"$data`" --port 27017 --bind_ip 127.0.0.1 --logpath `"$log`" --logappend" | Out-Null
+  $mongod = Join-Path $root '.tools\mongodb\bin\mongod.exe'
+  $null = Start-Detached "`"$mongod`" --dbpath `"$data`" --port 27017 --bind_ip 127.0.0.1 --logpath `"$log`" --logappend" $root
   for ($i = 0; $i -lt 40 -and -not (Test-Port 27017); $i++) { Start-Sleep -Milliseconds 500 }
   if (-not (Test-Port 27017)) { throw 'MongoDB did not start (see runtime\mongo\mongod.log)' }
   'MongoDB started (27017)'
@@ -44,10 +54,10 @@ if (Test-Port 27017) { 'MongoDB (27017): already running' } else {
 # 2. dashboard server
 if (Test-Port $port) { "dashboard (port $port): already running" } else {
   $logs = Join-Path $root 'runtime\logs'; New-Item -ItemType Directory -Force $logs | Out-Null
-  Start-Process -FilePath $node -ArgumentList 'src/index.js' -WorkingDirectory (Join-Path $root 'server') -WindowStyle Hidden `
-    -RedirectStandardOutput (Join-Path $logs 'server.out.log') -RedirectStandardError (Join-Path $logs 'server.err.log') | Out-Null
+  $sup = Get-CimInstance Win32_Process -Filter "Name = 'node.exe'" | Where-Object { $_.CommandLine -match 'src[\\/]supervisor\.js' }
+  if (-not $sup) { $null = Start-Detached "`"$node`" src\supervisor.js" (Join-Path $root 'server') }
   $h = Wait-Health "http://localhost:$port/api/health"
-  if (-not $h) { throw "dashboard did not answer on port $port (see runtime\logs\server.err.log)" }
+  if (-not $h) { throw "dashboard did not answer on port $port (see runtime\logs\server.log)" }
   "dashboard started: http://localhost:$port  $h"
 }
 

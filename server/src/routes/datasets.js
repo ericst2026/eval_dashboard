@@ -4,7 +4,7 @@ import { Router } from 'express';
 import { config } from '../config.js';
 import { Dataset } from '../models/index.js';
 import { inspectDataset, loadDatasets, syncCatalog, syncState } from '../services/datasets.js';
-import { requireAdmin } from '../services/auth.js';
+import { requireAdmin, requirePermission } from '../services/auth.js';
 import { addToInventory, refreshInventory, removeFromInventory } from '../services/inventory.js';
 import { ah, escapeRegex, httpError, listParam } from './util.js';
 
@@ -112,6 +112,44 @@ router.put('/:name', requireAdmin, ah(async (req, res) => {
   const d = await Dataset.findOne({ name: req.params.name });
   if (!d) throw httpError(404, 'dataset not found');
   if (req.body.description !== undefined) d.description = String(req.body.description);
+  await d.save();
+  res.json(d);
+}));
+
+/**
+ * Generation settings that belong to the task (benchmark), not to a model: e.g. a long max_gen_toks for
+ * competition maths, or the stop sequences a format needs. New runs put them into every suite entry of this
+ * task, between the suite defaults and the entry's own gen_kwargs (services/runner.js withTaskSettings).
+ * Body {genKwargs: {...} | null}; null or {} removes them.
+ */
+export function validateGenKwargs(value) {
+  if (value === null || value === undefined) return null;
+  if (typeof value !== 'object' || Array.isArray(value)) throw httpError(400, 'genKwargs must be an object of generation settings');
+  const out = {};
+  for (const [k, v] of Object.entries(value)) {
+    if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(k)) throw httpError(400, `invalid setting name: ${k}`);
+    if (v === null || v === undefined || v === '') continue;
+    if (['max_gen_toks', 'max_tokens', 'top_k', 'n', 'seed'].includes(k) && !(Number.isInteger(v) && v >= (k === 'top_k' || k === 'seed' ? -1 : 1))) {
+      throw httpError(400, `${k} must be a whole number`);
+    }
+    if (['temperature', 'top_p', 'min_p', 'presence_penalty', 'frequency_penalty', 'repetition_penalty'].includes(k) && typeof v !== 'number') {
+      throw httpError(400, `${k} must be a number`);
+    }
+    if (k === 'until' && !(typeof v === 'string' || (Array.isArray(v) && v.every((s) => typeof s === 'string')))) {
+      throw httpError(400, 'until must be a text or a list of texts');
+    }
+    out[k] = v;
+  }
+  if (JSON.stringify(out).length > 20000) throw httpError(400, 'genKwargs is too large');
+  return Object.keys(out).length ? out : null;
+}
+
+router.put('/:name/generation', requirePermission('configure'), ah(async (req, res) => {
+  const d = await Dataset.findOne({ name: req.params.name });
+  if (!d) throw httpError(404, 'dataset not found');
+  d.genKwargs = validateGenKwargs(req.body?.genKwargs);
+  d.genKwargsBy = d.genKwargs ? req.user?._id || null : null;
+  d.markModified('genKwargs');
   await d.save();
   res.json(d);
 }));

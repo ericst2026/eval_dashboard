@@ -189,7 +189,7 @@ Useful breakpoints:
 |---|---|
 | Server console | startup (warmup, MongoDB, imports), unexpected errors, `[eval_dashboard]` prefix |
 | `runtime/logs/<evaluationId>.log` | everything `main.py` printed, plus `[dashboard]` lines (YAML generated or reused, command, exit code, cancel) |
-| `runtime/outputs/jobs/<job_id>/` | evalkit's `job.json` and, per task, `result.json` and `samples.jsonl` |
+| `runtime/outputs/jobs/<job_id>/` | evalkit's `job.json` and, per task, `result.json` and `samples.jsonl`. evalkit names jobs `<model>_<suite>_<YYYYMMDD-HHMMSS>` (e.g. `mock_smoke_20261221-150000`; before 2026-12-21: `<time>_<model>_<suite>`). The dashboard never reads meaning from the name: it orders jobs by `job.json`'s `created_at` and shows the time with `jobTimeLabel()` (client/src/format.js), which handles both formats |
 | `runtime/mongo/mongod.log` | MongoDB |
 | `GET /api/evaluations/:id` | status, progress, error, command, pid, exit code |
 | `.tools\mongodb\bin\mongo.exe eval_dashboard` | MongoDB shell, e.g. `db.evaluations.find({status:'error'}).pretty()` |

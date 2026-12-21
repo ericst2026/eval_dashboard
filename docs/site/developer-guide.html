@@ -622,7 +622,7 @@ PORT=4100 MONGO_URI=mongodb://127.0.0.1:27017/eval_dashboard_uitest node src/ind
 npm run e2e                                                 # mock model: smoke + code suites, limit 3
 # expected:  ok   smoke: completed …, 3 entries   /   ok   code: completed …, 4 entries   (exit code 0)</code></pre>
       Then stop the test server, drop <code>eval_dashboard_uitest</code> (the copy command prints how) and delete the two job folders and logs it lists
-      (<code>runtime/outputs/jobs/…_mock_smoke</code>, <code>…_mock_code</code>). <code>e2e-check.mjs</code> refuses port 4000 so it cannot write into the real
+      (<code>runtime/outputs/jobs/mock_smoke_…</code>, <code>mock_code_…</code>; jobs from before 2026-12-21 are named <code>…_mock_smoke</code>). <code>e2e-check.mjs</code> refuses port 4000 so it cannot write into the real
       database by accident. Scores near 0 are expected — the mock model answers randomly.</li>
     <li><strong>Data and backup</strong><code>npm --prefix server run db:backups</code> and <code>node server/scripts/backup.mjs verify &lt;folder&gt;</code>; take a fresh
       backup when the last one is older than the latest changes (<code>npm --prefix server run db:backup -- --files --label ready</code>).</li>

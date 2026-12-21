@@ -8,6 +8,14 @@ dayjs.extend(duration);
 const NOT_PROPORTIONS = ['perplexity', 'bits_per_byte', 'bleu', 'rouge', 'ter', 'chrf', 'mt_bench'];
 
 export const isNum = (v) => typeof v === 'number' && Number.isFinite(v);
+/**
+ * The start time (YYYYMMDD-HHMMSS) inside an evalkit job id. evalkit names jobs <model>_<suite>_<time> since
+ * 2026-12-21 and <time>_<model>_<suite> before (evalkit.runner.job.job_time_label); the id itself when it has none.
+ */
+export const jobTimeLabel = (jobId) => {
+  const found = String(jobId || '').match(/\d{8}-\d{6}/g);
+  return found ? found.at(-1) : jobId || '';
+};
 /** Display text for an evaluation's training checkpoint ({label, step}), or null. */
 export const cpLabel = (e) => e?.checkpoint?.label || (isNum(e?.checkpoint?.step) ? `step ${e.checkpoint.step}` : null);
 export const isProportion = (metric) => !NOT_PROPORTIONS.some((p) => String(metric || '').toLowerCase().includes(p));

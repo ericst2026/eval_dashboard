@@ -5,7 +5,7 @@ import { ArrowDownOutlined, ArrowUpOutlined, MinusOutlined, QuestionOutlined } f
 import { Chart, ColumnPager, PageTitle, useApi, useColumnPager } from '../components/common.jsx';
 import { chartHeight, dotCi, forest } from '../components/charts.js';
 import { seriesColor, useTokens } from '../theme.js';
-import { fmtDate, fmtDiff, fmtMetric, fmtP, isNum } from '../format.js';
+import { fmtDate, fmtDiff, fmtMetric, fmtP, isNum, jobTimeLabel } from '../format.js';
 import { useI18n } from '../i18n.jsx';
 
 const MAX = 8; // categorical palette size: never generate a 9th hue
@@ -40,7 +40,7 @@ export default function Compare() {
 
   const options = useMemo(() => (evals.data?.items || []).map((e) => ({ value: e._id,
     label: `${e.name} — ${e.modelName} · ${e.suiteName} · ${e.subset} · ${fmtDate(e.createdAt)}` })), [evals.data]);
-  const nameOf = (i) => (data?.evaluations?.[i] ? `${i === 0 ? '◆ ' : ''}${data.evaluations[i].modelName} · ${data.evaluations[i].jobId?.slice(0, 15) || data.evaluations[i].name}` : '');
+  const nameOf = (i) => (data?.evaluations?.[i] ? `${i === 0 ? '◆ ' : ''}${data.evaluations[i].modelName} · ${(data.evaluations[i].jobId && jobTimeLabel(data.evaluations[i].jobId)) || data.evaluations[i].name}` : '');
   const rows = data?.rows || [];
   const percent = rows.every((r) => r.proportion);
   const chartRows = rows.filter((r) => r.proportion);

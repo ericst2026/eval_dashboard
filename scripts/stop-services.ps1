@@ -1,7 +1,9 @@
 # Stop every eval_dashboard service cleanly, e.g. before copying the project folder for a backup.
 #   powershell -ExecutionPolicy Bypass -File scripts\stop-services.ps1            # Windows server + MongoDB, then the Docker stack
 #   powershell -ExecutionPolicy Bypass -File scripts\stop-services.ps1 -NoDocker  # Windows only
-# Refuses while an evaluation is running or queued (pass -Force to stop anyway; the run ends with Error and can be resumed).
+# Refuses while an evaluation is running or queued (pass -Force to stop anyway: running evaluations keep running, since
+# main.py does not depend on the dashboard, and the dashboard follows them again when it starts; stop them in the
+# dashboard first if they must end).
 # MongoDB is shut down through its own command, so its data files are consistent for a file copy.
 param([switch]$NoDocker, [switch]$Force)
 $ErrorActionPreference = 'Stop'
@@ -33,7 +35,11 @@ if (-not $Force) {
   }
 }
 
-# 2. Windows dashboard server (the process listening on PORT, default 4000)
+# 2. Windows dashboard server: its supervisor first (it would start the server again), then the process on PORT
+foreach ($s in (Get-CimInstance Win32_Process -Filter "Name = 'node.exe'" | Where-Object { $_.CommandLine -match 'src[\\/]supervisor\.js' })) {
+  Stop-Process -Id $s.ProcessId -Confirm:$false -ErrorAction SilentlyContinue; "dashboard supervisor stopped"
+}
+Start-Sleep -Milliseconds 500
 $port = 4000
 $envFile = Join-Path $root '.env'
 if (Test-Path $envFile) { $m = Select-String -Path $envFile -Pattern '^PORT=(\d+)' | Select-Object -First 1; if ($m) { $port = [int]$m.Matches[0].Groups[1].Value } }

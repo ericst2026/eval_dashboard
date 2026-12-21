@@ -363,7 +363,6 @@ test('external sign-in: ID token signature, claims and redirect checks', async (
 test('force stop kills the run, frees its slot at once, and the late process end changes nothing', async () => {
   const { spawn } = await import('node:child_process');
   const fs = await import('node:fs');
-  const os = await import('node:os');
   const path = await import('node:path');
   const { default: Evaluation } = await import('../src/models/Evaluation.js');
   const runner = await import('../src/services/runner.js');
@@ -376,8 +375,9 @@ test('force stop kills the run, frees its slot at once, and the late process end
   Evaluation.findOne = () => ({ sort: async () => null }); // the queue (pump) is empty
   const child = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { stdio: ['ignore', 'pipe', 'pipe'] });
   const exited = new Promise((r) => child.on('exit', r));
-  const logFile = path.join(os.tmpdir(), `evd-force-${process.pid}.log`);
-  const state = { id: 'f1', child, log: fs.createWriteStream(logFile), ring: [], pendingLines: [], progress: doc.progress,
+  const logFile = path.join(DASHBOARD_ROOT, 'runtime', `.force-test-${process.pid}.log`);
+  fs.writeFileSync(logFile, '');
+  const state = { id: 'f1', child, pid: child.pid, logFile, tail: null, ring: [], pendingLines: [], progress: doc.progress,
     importChain: Promise.resolve(), saveTimer: null, logTimer: null, released: false, jobId: 'j1', jobDir: null };
   active.set('f1', state);
   try {
@@ -398,7 +398,66 @@ test('force stop kills the run, frees its slot at once, and the late process end
     Object.assign(Evaluation, originals);
     active.delete('f1');
     try { child.kill(); } catch { /* gone */ }
-    await new Promise((r) => (state.log.writableFinished ? r() : state.log.on('finish', r)));
     fs.rmSync(logFile, { force: true });
+  }
+});
+
+test('log tail: complete lines only, tqdm redraws, offsets to continue from, last line at the end', async () => {
+  const fs = await import('node:fs');
+  const path = await import('node:path');
+  const { createTail, lastLineEnd } = await import('../src/services/logTail.js');
+  assert.equal(lastLineEnd(Buffer.from('ab\ncd')), 2);
+  assert.equal(lastLineEnd(Buffer.from('abc')), -1);
+  const file = path.join(DASHBOARD_ROOT, 'runtime', `.tail-test-${process.pid}.log`);
+  fs.writeFileSync(file, 'old line\n');
+  const start = fs.statSync(file).size;
+  const got = [];
+  const tail = createTail(file, start, (line, cr) => got.push([line, cr]), { interval: 50 });
+  try {
+    fs.appendFileSync(file, 'first\r\nbar 1/3\rbar 2/3\rpartial');
+    await tail.drain();
+    assert.deepEqual(got, [['first', false], ['bar 1/3', true], ['bar 2/3', true]], 'nothing before the offset; a line without end waits');
+    assert.equal(tail.offset(), fs.statSync(file).size - 'partial'.length);
+    fs.appendFileSync(file, ' done\nnäive ünïcode\n');
+    await tail.drain();
+    assert.deepEqual(got.slice(3), [['partial done', false], ['näive ünïcode', false]]);
+    const resumeAt = tail.offset();
+    tail.stop();
+    // a restarted server continues from the saved offset
+    fs.appendFileSync(file, 'later\nunterminated');
+    const again = [];
+    const tail2 = createTail(file, resumeAt, (line) => again.push(line), { interval: 50 });
+    await tail2.drain({ final: true });
+    assert.deepEqual(again, ['later', 'unterminated']);
+    assert.equal(tail2.offset(), fs.statSync(file).size);
+    tail2.stop();
+  } finally {
+    tail.stop();
+    fs.rmSync(file, { force: true });
+  }
+});
+
+test('resume: settings that change answers must stay; dataset generation settings sit between suite defaults and entry', async () => {
+  const runner = await import('../src/services/runner.js');
+  const before = { name: 'm', backend: 'vllm', base_urls: ['http://a/v1'], timeout_s: 300, max_gen_toks: 1024, gen_kwargs: { temperature: 0 } };
+  let d = runner.modelSettingChanges(before, { ...before, timeout_s: 900, base_urls: ['http://b/v1'], description: 'x' });
+  assert.deepEqual(d.generation, []);
+  assert.deepEqual(d.other.sort(), ['base_urls ["http://a/v1"] → ["http://b/v1"]', 'timeout_s 300 → 900']);
+  d = runner.modelSettingChanges(before, { ...before, max_gen_toks: 2048, gen_kwargs: { temperature: 0.6 } });
+  assert.deepEqual(d.generation.sort(), ['gen_kwargs', 'max_gen_toks']);
+  // evalkit's defaults: an unset value equals its default
+  assert.deepEqual(runner.modelSettingChanges({ name: 'm' }, { name: 'm', max_length: 4096, endpoint: 'completions' }).generation, []);
+  const { default: Dataset } = await import('../src/models/Dataset.js');
+  const original = Dataset.find;
+  Dataset.find = () => ({ lean: async () => [{ name: 'aime24', genKwargs: { max_gen_toks: 32768, temperature: 0.6 } }, { name: 'empty', genKwargs: {} }] });
+  try {
+    const suite = { name: 's', defaults: { gen_kwargs: { max_gen_toks: 2048, top_p: 0.9 } },
+      tasks: [{ name: 'aime24', gen_kwargs: { temperature: 0 } }, { name: 'gsm8k' }, { name: 'empty' }] };
+    const r = await runner.withTaskSettings(suite);
+    assert.deepEqual(r.applied, ['aime24']);
+    assert.deepEqual(r.suiteData.tasks[0].gen_kwargs, { max_gen_toks: 32768, top_p: 0.9, temperature: 0 }, 'defaults < dataset < entry');
+    assert.deepEqual(r.suiteData.tasks[1], { name: 'gsm8k' }, 'others untouched (they keep the suite defaults)');
+  } finally {
+    Dataset.find = original;
   }
 });

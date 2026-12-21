@@ -345,7 +345,9 @@ router.get('/:id/log', ah(async (req, res) => {
   const ring = logRing(req.params.id);
   if (ev.logFile && fs.existsSync(ev.logFile)) {
     const text = await fsp.readFile(ev.logFile, 'utf8');
-    const lines = text.split(/\r?\n/).filter(Boolean);
+    // the file is the process's raw output: a tqdm bar redraws itself with \r, keep only its last state per line
+    const lines = text.split(/\r?\n/).map((l) => (l.includes('\r') ? l.slice(l.lastIndexOf('\r', l.length - 1) + 1) || l.split('\r').filter(Boolean).pop() || '' : l))
+      .filter(Boolean);
     return res.json({ lines: lines.slice(-tail), total: lines.length });
   }
   return res.json({ lines: ring || [], total: ring?.length || 0 });
